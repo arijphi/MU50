@@ -19,6 +19,20 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## UTIL complet, Bulk Dump, textes à l'écran (0.10.0)
+
+- **UTIL > System** : en plus de M.Tune et DevNo :
+  - **MuteLock** : off, un GM/XG System On reçu efface les mutes ; on, il les garde.
+  - **RcvGMExc** : recevoir ou non GM On, XG System On et GS Reset.
+  - **RcvSysEx** : recevoir ou non les autres SysEx.
+  - **RcvBnkSl** : recevoir ou non les Bank Select.
+  - **Contrast** (1 à 8) : le contraste de l'écran.
+  Les réglages faits sur la façade passent toujours, même avec la réception coupée. Tout est sauvé avec le projet.
+- **UTIL > Init** : choisis avec VALUE ce qu'on initialise, puis ENTER : XG Init, GM Init, DrumInit (Drum Setup seulement) ou FactSet (réglages d'usine, y compris ceux de System).
+- **Bulk Dump XG** reçus (`F0 43 0n 4C …`) : un bloc entier de réglages d'un coup, avec vérification de la somme de contrôle.
+- **Drum Setup Reset** (`00 00 7D`) et **Master Volume universel** (`F0 7F 7F 04 01 …`).
+- **Textes et dessins à l'écran** : les messages XG Display Letter (`06 00 00`, 32 caractères) et Display Bitmap (`07 00 00`, 16 × 16 points) envoyés par un morceau s'affichent quelques secondes sur la page Play, ou jusqu'au prochain bouton.
+
 ## Limites, vélocité, portamento, charleston (0.9.0)
 
 - **Note Limit Low / High** et **Velocity Limit Low / High** (EDIT > Others) : la partie ne joue que les notes et vélocités dans ces limites. Pratique pour faire un split clavier avec deux parties sur le même canal.

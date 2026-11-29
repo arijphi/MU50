@@ -75,6 +75,12 @@ public:
         juce::String line1, line2;
         bool hasPartBars = false;        // params page of a per-part parameter
         std::array<float, 16> partBars {};
+
+        // XG Display Letter / Bitmap sent by a song, shown over the Play page.
+        bool showLetters = false, showBitmap = false;
+        juce::String letters;            // 32 characters: two lines of 16
+        std::array<juce::uint8, 48> bitmap {};
+        int contrast = 2;                // UTIL > System > Contrast, 1-8
     };
 
     Screen getScreen() const;
@@ -128,6 +134,8 @@ public:
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
                      revType, choType, varType, varConnect, varPart, pan, devNo,
                      drumNote, drumPan, altGroup, keyAssign };
+
+    static constexpr int unitSetting = -3;   // EditParam.hh: a setting of the unit (ll = Mu50Engine::Setting)
 
     struct EditParam
     {
@@ -222,6 +230,15 @@ private:
 
     // Drum Setup
     int drumNote = 36;                         // C1, the bass drum
+
+    // UTIL > Init: what to initialise (XG Init, GM Init, DrumInit, FactSet)
+    int initChoice = 0;
+    void runInit();
+
+    // Display Letter / Bitmap: shown until this time, or until a button is pressed.
+    int seenLetterCount = 0, seenBitmapCount = 0;
+    juce::uint32 lettersUntil = 0, bitmapUntil = 0;
+    void clearDisplayMessages() noexcept { lettersUntil = bitmapUntil = 0; }
     std::array<int, 16> seenNoteCount {};
     PendingEdit pendingEdit;
 };

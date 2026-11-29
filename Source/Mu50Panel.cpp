@@ -97,6 +97,25 @@ void Mu50Panel::followPlayedNotes()
         if (onDrumSetup())
             drumNote = juce::jlimit (13, 84, engine.lastNoteOn[(size_t) part].load());
     }
+
+    // A GM / XG System On received with Mute Lock off cleared the mutes.
+    if (engine.muteMask.load() == 0)
+        muteMode = MuteMode::normal;
+
+    // Display Letter / Bitmap from a song: shown for a few seconds.
+    const auto now = juce::Time::getMillisecondCounter();
+
+    if (const int c = engine.displayLetterCount.load(); c != seenLetterCount)
+    {
+        seenLetterCount = c;
+        lettersUntil = now + 4000;
+    }
+
+    if (const int c = engine.displayBitmapCount.load(); c != seenBitmapCount)
+    {
+        seenBitmapCount = c;
+        bitmapUntil = now + 4000;
+    }
 }
 
 const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumPart)
@@ -187,7 +206,12 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumP
     static const std::vector<MenuItem> util {
         { "System", ItemKind::params, {
             { "M.Tune",   0x00, 0x00, 0x00, 0, 2047, F::masterTune },
-            { "DevNo.",   -1,   0,    0,    0, 16,   F::devNo } } },
+            { "DevNo.",   -1,   0,    0,    0, 16,   F::devNo },
+            { "MuteLock", unitSetting, 0, Mu50Engine::muteLock,   0, 1, F::onOff },
+            { "RcvGMExc", unitSetting, 0, Mu50Engine::rcvGmExcl,  0, 1, F::onOff },
+            { "RcvSysEx", unitSetting, 0, Mu50Engine::rcvSysExcl, 0, 1, F::onOff },
+            { "RcvBnkSl", unitSetting, 0, Mu50Engine::rcvBankSel, 0, 1, F::onOff },
+            { "Contrast", unitSetting, 0, Mu50Engine::contrast,   1, 8, F::plain } } },
         { "DumpOut",  ItemKind::notEmulated, {} },
         { "Init",     ItemKind::initialize, {} },
         { "Demo",     ItemKind::notEmulated, {} } };
@@ -447,6 +471,9 @@ int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
     if (p.hh == -2)
         return drumNote;
 
+    if (p.hh == unitSetting)
+        return engine.settings[(size_t) p.ll].load();
+
     if (p.hh == 0x30)
     {
         const int raw = engine.getDrumRaw (engine.getDrumSetupOfPart (partIndex), drumNote, p.ll);
@@ -572,6 +599,12 @@ void Mu50Panel::setEditValue (const EditParam& p, int v)
         return;
     }
 
+    if (p.hh == unitSetting)
+    {
+        engine.settings[(size_t) p.ll] = v;
+        return;
+    }
+
     pendingEdit = { part, drumNote, &p, v, juce::Time::getMillisecondCounter() };
     send (editMessage (p, v));
 }
@@ -627,26 +660,30 @@ void Mu50Panel::showInfo (const juce::String& title, const juce::String& text)
 //==============================================================================
 void Mu50Panel::pressPlay()
 {
+    clearDisplayMessages();
     page = Page::play;
 }
 
 void Mu50Panel::pressEdit()
 {
+    clearDisplayMessages();
     allPart = false;
     openArea (Area::edit);
 }
 
-void Mu50Panel::pressEffect() { openArea (Area::effect); }
-void Mu50Panel::pressUtil()   { openArea (Area::util); }
+void Mu50Panel::pressEffect() { clearDisplayMessages(); openArea (Area::effect); }
+void Mu50Panel::pressUtil()   { clearDisplayMessages(); openArea (Area::util); }
 
 void Mu50Panel::pressMode()
 {
+    clearDisplayMessages();
     modeCursor = soundModuleMode;
     page = Page::mode;
 }
 
 void Mu50Panel::pressMuteSolo()
 {
+    clearDisplayMessages();
     if (page != Page::play || allPart)
         return;
 
@@ -673,6 +710,7 @@ void Mu50Panel::pressMuteSolo()
 
 void Mu50Panel::pressEnter()
 {
+    clearDisplayMessages();
     const auto now = juce::Time::getMillisecondCounter();
 
     switch (page)
@@ -705,9 +743,7 @@ void Mu50Panel::pressEnter()
         }
 
         case Page::confirm:
-            engine.resetRequested = true;
-            page = Page::menu;
-            showInfo ("Init All", "Termine !");
+            runInit();
             return;
 
         case Page::mode:
@@ -736,8 +772,37 @@ void Mu50Panel::applyModeCursor()
     }
 }
 
+namespace
+{
+    const char* const initNames[] = { "XG Init", "GM Init", "DrumInit", "FactSet" };
+    constexpr int numInits = 4;
+}
+
+void Mu50Panel::runInit()
+{
+    switch (initChoice)
+    {
+        case 2:  engine.drumResetRequested = true; break;          // Drum Setup only
+        case 3:                                                    // factory settings
+            for (int id = 0; id < Mu50Engine::numSettings; ++id)
+                engine.settings[(size_t) id] = Mu50Engine::settingDefault (id);
+
+            engine.deviceNumber = deviceAll;
+            soundModuleMode = 0;
+            engine.muteMask = 0;
+            muteMode = MuteMode::normal;
+            engine.resetRequested = true;
+            break;
+        default: engine.resetRequested = true; break;              // XG / GM Init
+    }
+
+    page = Page::menu;
+    showInfo (initNames[initChoice], "Termine !");
+}
+
 void Mu50Panel::pressExit()
 {
+    clearDisplayMessages();
     switch (page)
     {
         case Page::play:    allPart = ! allPart; return;
@@ -752,6 +817,7 @@ void Mu50Panel::pressExit()
 
 void Mu50Panel::pressPart (int delta)
 {
+    clearDisplayMessages();
     if (page == Page::params && onDrumSetup())
     {
         // Drum Setup: PART chooses the drum note, like on the real unit.
@@ -788,12 +854,14 @@ void Mu50Panel::pressPart (int delta)
 
 void Mu50Panel::pressBothParts()
 {
+    clearDisplayMessages();
     page = Page::play;
     allPart = ! allPart;
 }
 
 void Mu50Panel::pressSelect (int delta)
 {
+    clearDisplayMessages();
     switch (page)
     {
         case Page::play:
@@ -817,6 +885,10 @@ void Mu50Panel::pressSelect (int delta)
             return;
         }
 
+        case Page::confirm:
+            initChoice = juce::jlimit (0, numInits - 1, initChoice + delta);
+            return;
+
         case Page::mode:
             // VALUE and SELECT both change the mode at once, like the real unit.
             modeCursor = juce::jlimit (0, numModes - 1, modeCursor + delta);
@@ -830,6 +902,7 @@ void Mu50Panel::pressSelect (int delta)
 
 void Mu50Panel::pressValue (int delta)
 {
+    clearDisplayMessages();
     // On the SysEx page VALUE still changes the parameter, and the message
     // shown follows it live, like on the real unit.
     if (page == Page::sysex)
@@ -857,6 +930,7 @@ void Mu50Panel::pressValue (int delta)
         }
 
         case Page::menu:
+        case Page::confirm:
             pressSelect (delta > 0 ? 1 : -1);
             return;
 
@@ -1019,6 +1093,15 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
             break;
         }
 
+        case Page::confirm:
+            list.title = "Init";
+
+            for (int i = 0; i < numInits; ++i)
+                list.items.push_back ({ i, initNames[i] });
+
+            list.current = initChoice;
+            break;
+
         case Page::mode:
             list.title = "MODE";
 
@@ -1051,6 +1134,7 @@ void Mu50Panel::chooseValue (int value)
         case Page::params:  setEditValue (currentEditParam(), value); break;
         case Page::menu:    menuIndex[(size_t) area] = value; lastEnterTime = 0; pressEnter(); break;
         case Page::mode:    modeCursor = value; pressEnter(); break;
+        case Page::confirm: initChoice = juce::jlimit (0, numInits - 1, value); break;
         default: break;
     }
 }
@@ -1142,7 +1226,15 @@ juce::String Mu50Panel::getCurrentMessageHex() const
     }
 
     if (page == Page::confirm)
-        return "F0 43 10 4C 00 00 7E 00 F7"; // what Init All does: XG System On
+    {
+        switch (initChoice)
+        {
+            case 1:  return "F0 7E 7F 09 01 F7";              // GM System On
+            case 2:  return "F0 43 10 4C 00 00 7D 00 F7";     // Drum Setup Reset
+            case 3:  return {};                               // factory settings: no message
+            default: return "F0 43 10 4C 00 00 7E 00 F7";     // XG System On
+        }
+    }
 
     const auto p = currentParam();
     return toHex (messageFor (p, getValue (p)));
@@ -1152,6 +1244,20 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
 {
     Screen s;
     s.page = page;
+    s.contrast = engine.settings[Mu50Engine::contrast].load();
+
+    if (page == Page::play)
+    {
+        const auto now = juce::Time::getMillisecondCounter();
+        s.showLetters = now < lettersUntil;
+        s.showBitmap = now < bitmapUntil;
+
+        for (size_t i = 0; i < engine.displayLetters.size(); ++i)
+            s.letters += juce::String::charToString ((juce::juce_wchar) juce::jlimit (32, 126, engine.displayLetters[i].load()));
+
+        for (size_t i = 0; i < s.bitmap.size(); ++i)
+            s.bitmap[i] = (juce::uint8) engine.displayBitmap[i].load();
+    }
     s.allPart = allPart;
     s.part = part;
 
@@ -1274,7 +1380,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
         case Page::confirm:
             s.leftTitle = "UTIL";
             s.leftSub = "Init";
-            s.line1 = "Init All";
+            s.line1 = juce::String::charToString ((juce::juce_wchar) 0x25B6) + initNames[initChoice];
             s.line2 = "Sure?ENT";
             break;
 

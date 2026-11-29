@@ -194,7 +194,7 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // Messages from the MIDI port and the front panel apply at the start of the block.
     portMidi.drain  ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
-    panelMidi.drain ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
+    panelMidi.drain ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size, true); });
 
     // Messages from Logic apply at their exact position in the block.
     int position = 0;
@@ -337,6 +337,11 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
     xml.setAttribute ("soundModuleMode", panel.getSoundModuleMode());
 
+    static const char* const settingNames[] = { "muteLock", "rcvGmExcl", "rcvSysExcl", "rcvBankSel", "contrast" };
+
+    for (int id = 0; id < Mu50Engine::numSettings; ++id)
+        xml.setAttribute (settingNames[id], engine.settings[(size_t) id].load());
+
     juce::StringArray lines;
 
     for (const auto& m : buildSetupMessages())
@@ -360,6 +365,11 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
     panel.setSoundModuleMode (xml->getIntAttribute ("soundModuleMode", 0));
+
+    static const char* const settingNames[] = { "muteLock", "rcvGmExcl", "rcvSysExcl", "rcvBankSel", "contrast" };
+
+    for (int id = 0; id < Mu50Engine::numSettings; ++id)
+        engine.settings[(size_t) id] = xml->getIntAttribute (settingNames[id], Mu50Engine::settingDefault (id));
 
     // Replay the setup through the engine, in order, on the audio thread.
     if (auto* setup = xml->getChildByName ("Setup"))

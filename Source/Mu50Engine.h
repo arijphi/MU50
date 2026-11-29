@@ -56,7 +56,9 @@ public:
 
     // Audio thread.
     void prepare (double sampleRate, int maxBlockSize);
-    void handleMidi (const juce::uint8* data, int size) noexcept;
+    // fromPanel: a message made by the front panel (or a saved setup), which the
+    // UTIL > System receive switches do not filter.
+    void handleMidi (const juce::uint8* data, int size, bool fromPanel = false) noexcept;
     void render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept;
 
     // Audio thread, once per block: silences parts that have just been muted,
@@ -97,6 +99,18 @@ public:
     // Front panel "Initialize" and MODE change: everything back to defaults,
     // done by the audio thread at its next block.
     std::atomic<bool> resetRequested { false };
+    std::atomic<bool> drumResetRequested { false };   // UTIL > Init > DrumInit
+
+    // UTIL > System settings of the unit itself (not MIDI parameters).
+    enum Setting { muteLock, rcvGmExcl, rcvSysExcl, rcvBankSel, contrast, numSettings };
+    static int settingDefault (int id) noexcept { return id == muteLock ? 0 : id == contrast ? 2 : 1; }
+    std::array<std::atomic<int>, numSettings> settings { { {0}, {1}, {1}, {1}, {2} } };
+
+    // XG Display Letter / Display Bitmap (06 00 00 / 07 00 00): what a song
+    // writes on the LCD. The counters change at each new message.
+    std::array<std::atomic<int>, 32> displayLetters {};
+    std::array<std::atomic<int>, 48> displayBitmap {};
+    std::atomic<int> displayLetterCount { 0 }, displayBitmapCount { 0 };
 
     // Device number (front panel "DevNo."): 0-15, or 16 = "all".
     // XG SysEx whose device number does not match is ignored, like the real unit.
@@ -124,6 +138,9 @@ public:
 private:
     void handleChannelMessage (const juce::uint8* data, int size) noexcept;
     void handleSysEx (const juce::uint8* data, int size) noexcept;
+    void handleDisplay (int hh, const juce::uint8* data, int count) noexcept;
+    void systemOnReceived() noexcept;
+    bool currentFromPanel = false;
     void setXgParameter (int hh, int mm, int ll, int value) noexcept;
     void setMultiPartParameter (int partIndex, int ll, int value) noexcept;
 

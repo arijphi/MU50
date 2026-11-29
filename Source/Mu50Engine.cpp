@@ -351,13 +351,27 @@ void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
 }
 
 //==============================================================================
-void Mu50Engine::handleMidi (const juce::uint8* data, int size) noexcept
+void Mu50Engine::handleMidi (const juce::uint8* data, int size, bool fromPanel) noexcept
 {
     if (size <= 0)
         return;
 
+    currentFromPanel = fromPanel;
+
     if (data[0] == 0xF0)
+    {
+        // UTIL > System: RcvGMExcl (GM / XG System On, GS Reset) and RcvSysExcl (the rest).
+        const bool isSystemOn = (size >= 6 && data[1] == 0x7E && data[3] == 0x09)
+                             || (size >= 9 && data[1] == 0x43 && data[3] == 0x4C && data[4] == 0 && data[5] == 0 && data[6] == 0x7E)
+                             || (size >= 11 && data[1] == 0x41);
+
+        if (! fromPanel && ! (isSystemOn ? settings[rcvGmExcl].load() : settings[rcvSysExcl].load()))
+            return;
+
         handleSysEx (data, size);
+    }
+    else if (! fromPanel && ! settings[rcvBankSel].load() && (data[0] & 0xF0) == 0xB0 && size > 1 && (data[1] == 0 || data[1] == 32))
+        return; // RcvBankSel off
     else if (data[0] >= 0x80 && data[0] < 0xF0)
         handleChannelMessage (data, size);
 }
@@ -523,7 +537,50 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
     // GM System On: F0 7E <dev> 09 01 F7
     if (n >= 6 && d[1] == 0x7E && d[3] == 0x09 && d[4] == 0x01)
     {
-        resetAll();
+        systemOnReceived();
+        return;
+    }
+
+    // Universal Master Volume: F0 7F <dev> 04 01 ll mm F7
+    if (n >= 8 && d[1] == 0x7F && d[3] == 0x04 && d[4] == 0x01)
+    {
+        masterVolume = d[6] & 0x7F;
+        systemRaw[0x04] = masterVolume.load();
+        applyMasterVolume();
+        return;
+    }
+
+    // XG bulk dump: F0 43 0n 4C bh bl hh mm ll data... cs F7
+    if (n >= 11 && d[1] == 0x43 && (d[2] & 0xF0) == 0x00 && d[3] == 0x4C && d[n - 1] == 0xF7)
+    {
+        const int dev = deviceNumber.load();
+
+        if (dev != 16 && (d[2] & 0x0F) != dev)
+            return;
+
+        const int count = (d[4] << 7) | d[5];
+        const int hh = d[6], mm = d[7], ll = d[8];
+
+        if (count <= 0 || 9 + count + 2 > n)
+            return; // incomplete
+
+        int sum = 0;
+
+        for (int i = 4; i < 9 + count + 1; ++i)
+            sum += d[i];
+
+        if ((sum & 0x7F) != 0)
+            return; // bad checksum: ignored, like the real unit
+
+        if (hh == 0x06 || hh == 0x07)
+        {
+            handleDisplay (hh, d + 9, count);
+            return;
+        }
+
+        for (int i = 0; i < count && ll + i < 128; ++i)
+            setXgParameter (hh, mm, ll + i, d[9 + i]);
+
         return;
     }
 
@@ -531,7 +588,7 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
     if (n >= 11 && d[1] == 0x41 && d[3] == 0x42 && d[4] == 0x12
         && d[5] == 0x40 && d[6] == 0x00 && d[7] == 0x7F && d[8] == 0x00)
     {
-        resetAll();
+        systemOnReceived();
         return;
     }
 
@@ -545,6 +602,12 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
 
         const int hh = d[4], mm = d[5], ll = d[6];
         const int numData = n - 8;
+
+        if (hh == 0x06 || hh == 0x07)
+        {
+            handleDisplay (hh, d + 7, numData);
+            return;
+        }
 
         // Consecutive bytes go to consecutive addresses (effect type MSB/LSB,
         // detune nibbles, master tune nibbles...).
@@ -564,8 +627,9 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
         {
             case 0x04: masterVolume = value; applyMasterVolume(); break;
             case 0x06: masterTranspose = juce::jlimit (0x28, 0x58, value); break;
-            case 0x7E: resetAll(); break;  // XG System On
-            case 0x7F: resetAll(); break;  // All Parameter Reset
+            case 0x7D: resetDrumSetup(); break;  // Drum Setup Reset (value: setup number)
+            case 0x7E: systemOnReceived(); break;  // XG System On
+            case 0x7F: systemOnReceived(); break;  // All Parameter Reset
             case 0x00: case 0x01: case 0x02: case 0x03:      // master tune nibbles
                 for (int p = 0; p < numParts; ++p)
                     applyTuning (p);
@@ -638,6 +702,9 @@ void Mu50Engine::applyMutes() noexcept
     if (resetRequested.exchange (false))
         resetAll();
 
+    if (drumResetRequested.exchange (false))
+        resetDrumSetup();
+
     const auto mask = muteMask.load();
 
     if (mask == appliedMuteMask)
@@ -652,6 +719,35 @@ void Mu50Engine::applyMutes() noexcept
     for (int p = 0; p < numParts; ++p)
         if ((newlyMuted >> p) & 1u)
             tsf_channel_note_off_all (synth, p);
+}
+
+// XG Display Letter (06): up to 32 characters. Display Bitmap (07): 16 x 16 dots.
+void Mu50Engine::handleDisplay (int hh, const juce::uint8* data, int count) noexcept
+{
+    if (hh == 0x06)
+    {
+        for (int i = 0; i < 32; ++i)
+            displayLetters[(size_t) i] = i < count ? (data[i] & 0x7F) : ' ';
+
+        displayLetterCount.fetch_add (1);
+    }
+    else
+    {
+        for (int i = 0; i < 48; ++i)
+            displayBitmap[(size_t) i] = i < count ? (data[i] & 0x7F) : 0;
+
+        displayBitmapCount.fetch_add (1);
+    }
+}
+
+// GM / XG System On, GS Reset received from MIDI. With Mute Lock off
+// (UTIL > System), it also clears the part mutes.
+void Mu50Engine::systemOnReceived() noexcept
+{
+    if (! currentFromPanel && settings[muteLock].load() == 0)
+        muteMask = 0;
+
+    resetAll();
 }
 
 void Mu50Engine::resetAll() noexcept

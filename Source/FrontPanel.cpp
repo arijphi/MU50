@@ -1217,6 +1217,36 @@ void FrontPanel::renderDots (const Mu50Panel::Screen& s)
         return;
     }
 
+    // XG Display Letter / Bitmap sent by a song: a 16 x 16 picture on the
+    // left and/or two lines of 16 characters.
+    if (s.showLetters || s.showBitmap)
+    {
+        int textX = 1;
+
+        if (s.showBitmap)
+        {
+            for (int block = 0; block < 3; ++block)
+                for (int row = 0; row < 16; ++row)
+                    for (int bit = 0; bit < 7; ++bit)
+                    {
+                        const int x = block * 7 + bit;
+
+                        if (x < 16 && ((s.bitmap[(size_t) (block * 16 + row)] >> (6 - bit)) & 1))
+                            dot (1 + x, 7 + row, black);
+                    }
+
+            textX = 22;
+        }
+
+        if (s.showLetters)
+        {
+            text (s.letters.substring (0, 16), textX, line1y, 16, black);
+            text (s.letters.substring (16, 32), textX, line2y, 16, black);
+        }
+
+        return;
+    }
+
     // Play page: 16 level meters on the left
     partBars ([this] (int p) { return meters[(size_t) p]; }, false);
 
@@ -1315,7 +1345,11 @@ void FrontPanel::paintLcd (juce::Graphics& g)
             if (drawn && ! on)
                 continue;
 
-            g.setColour (ink.withAlpha (on ? 0.86f : 0.055f));
+            // UTIL > System > Contrast (1-8, 2 = normal): darker dots, and
+            // "off" dots more visible, as on a real LCD.
+            const float c = (float) (screen.contrast - 2);
+            g.setColour (ink.withAlpha (on ? juce::jlimit (0.5f, 1.0f, 0.86f + c * 0.05f)
+                                           : juce::jlimit (0.0f, 0.25f, 0.055f + c * 0.02f)));
             g.fillRoundedRectangle (ox + (float) x * pitch, oy + (float) y * pitch, size, size, 0.5f);
         }
     }

@@ -26,6 +26,10 @@ MU50EmuProcessor::MU50EmuProcessor()
 {
     loadSoundFont();
     openMidiPorts();
+
+    panel.dumpOut = [this] { return sendBulkDump(); };
+    panel.runDemo = [this] (bool start) { demoRequest = start ? 1 : 2; };
+    panel.demoPlaying = [this] { return demoActive.load() || demoRequest.load() == 1; };
 }
 
 juce::File MU50EmuProcessor::getSoundFontFolder()
@@ -90,6 +94,9 @@ void MU50EmuProcessor::openMidiPorts()
 
     if (virtualInput != nullptr)
         virtualInput->start();
+
+    // ... and a virtual MIDI output, "MU50 Emu Out", for UTIL > DumpOut.
+    virtualOutput = juce::MidiOutput::createNewDevice ("MU50 Emu Out");
 
     // Every IAC bus ("Gestionnaire IAC" / "IAC Driver") that is enabled on the Mac.
     for (const auto& info : juce::MidiInput::getAvailableDevices())
@@ -198,6 +205,9 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // Messages from Logic apply at their exact position in the block.
     int position = 0;
+
+    // UTIL > Demo
+    runDemo (buffer, position);
 
     for (const auto metadata : midi)
     {
@@ -401,4 +411,162 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
                 panelMidi.push (static_cast<const juce::uint8*> (bytes.getData()), (int) bytes.getSize());
         }
     }
+}
+
+//==============================================================================
+// UTIL > Demo
+void MU50EmuProcessor::runDemo (juce::AudioBuffer<float>& buffer, int& position)
+{
+    const int request = demoRequest.exchange (0);
+    const auto xgOn = Mu50Demo::xg (0x00, 0x00, 0x7E, { 0x00 });
+
+    if (request == 1)
+    {
+        demoBeat = 0.0;
+        demoIndex = 0;
+        demoActive = true;
+    }
+    else if (request == 2 && demoActive.load())
+    {
+        demoActive = false;
+        engine.handleMidi (xgOn.data(), (int) xgOn.size(), true);   // silence, back to XG defaults
+    }
+
+    if (! demoActive.load())
+        return;
+
+    const double samplesPerBeat = getSampleRate() * 60.0 / Mu50Demo::tempo;
+    const int numSamples = buffer.getNumSamples();
+    const double endBeat = demoBeat + numSamples / samplesPerBeat;
+
+    // Events at their exact place in the block
+    while (demoIndex < demoEvents.size() && demoEvents[demoIndex].beat < endBeat)
+    {
+        const auto& e = demoEvents[demoIndex++];
+        const int at = juce::jlimit (position, numSamples,
+                                     (int) ((e.beat - demoBeat) * samplesPerBeat));
+        engine.render (buffer, position, at - position);
+        position = at;
+        engine.handleMidi (e.message.data(), (int) e.message.size(), true);
+    }
+
+    demoBeat = endBeat;
+
+    if (demoBeat >= Mu50Demo::lengthInBeats())
+    {
+        demoActive = false;
+        engine.render (buffer, position, numSamples - position);
+        position = numSamples;
+        engine.handleMidi (xgOn.data(), (int) xgOn.size(), true);
+    }
+}
+
+//==============================================================================
+// UTIL > DumpOut
+std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildBulkDump() const
+{
+    using Bytes = std::vector<juce::uint8>;
+    std::vector<Bytes> out;
+    const int dev = engine.deviceNumber.load();
+    const auto devByte = (juce::uint8) (dev >= 16 ? 0 : dev);
+
+    auto block = [&] (int hh, int mm, int ll, const std::vector<int>& data)
+    {
+        const int count = (int) data.size();
+        Bytes b { 0xF0, 0x43, devByte, 0x4C, (juce::uint8) ((count >> 7) & 0x7F), (juce::uint8) (count & 0x7F),
+                  (juce::uint8) hh, (juce::uint8) mm, (juce::uint8) ll };
+        int sum = b[4] + b[5] + hh + mm + ll;
+
+        for (int d : data)
+        {
+            b.push_back ((juce::uint8) (d & 0x7F));
+            sum += d & 0x7F;
+        }
+
+        b.push_back ((juce::uint8) ((128 - (sum & 0x7F)) & 0x7F));
+        b.push_back (0xF7);
+        out.push_back (std::move (b));
+    };
+
+    // System: master tune, volume, transpose
+    {
+        std::vector<int> d;
+        for (int ll = 0; ll <= 0x06; ++ll)
+            d.push_back (engine.getSystemRaw (ll));
+        block (0x00, 0x00, 0x00, d);
+    }
+
+    // Effect 1: types, parameters, returns, sends, variation connection
+    {
+        std::vector<int> d;
+        for (int ll = 0; ll < 0x76; ++ll)
+            d.push_back (engine.getEffectRaw (ll));
+        block (0x02, 0x01, 0x00, d);
+    }
+
+    // Multi Part, with the values that MIDI controllers change live
+    for (int p = 0; p < Mu50Engine::numParts; ++p)
+    {
+        const auto& pt = engine.getPart (p);
+        std::vector<int> d;
+
+        for (int ll = 0; ll < 0x6F; ++ll)
+            d.push_back (engine.getPartRaw (p, ll));
+
+        d[0x01] = pt.bankMsb.load();  d[0x02] = pt.bankLsb.load();  d[0x03] = pt.program.load();
+        d[0x04] = pt.receiveChannel.load();  d[0x05] = pt.monoPoly.load();  d[0x07] = pt.partMode.load();
+        d[0x08] = pt.noteShift.load();  d[0x0B] = pt.volume.load();  d[0x0E] = pt.pan.load();
+        d[0x11] = pt.dryLevel.load();  d[0x12] = pt.chorusSend.load();  d[0x13] = pt.reverbSend.load();
+        d[0x14] = pt.variationSend.load();
+        block (0x08, p, 0x00, d);
+    }
+
+    // Drum Setup 1 and 2: the notes that differ from the kit's defaults
+    for (int setup = 0; setup < 2; ++setup)
+        for (int note = 0; note < 128; ++note)
+        {
+            bool changed = false;
+            std::vector<int> d;
+
+            for (int ll = 0; ll < Mu50Engine::numDrumParams; ++ll)
+            {
+                const int v = engine.getDrumRaw (setup, note, ll);
+                changed = changed || v != Mu50Engine::drumDefault (note, ll);
+                d.push_back (v);
+            }
+
+            if (changed)
+                block (0x30 + setup, note, 0x00, d);
+        }
+
+    return out;
+}
+
+juce::String MU50EmuProcessor::sendBulkDump()
+{
+    const auto dump = buildBulkDump();
+
+    // MIDI out: Logic can record it from "MU50 Emu Out" on a MIDI track.
+    if (virtualOutput != nullptr)
+        for (const auto& m : dump)
+            virtualOutput->sendMessageNow (juce::MidiMessage (m.data(), (int) m.size()));
+
+    // ... and a .syx file, to keep or to send to another XG unit.
+    const auto folder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("MU50 Dumps");
+    folder.createDirectory();
+    const auto file = folder.getChildFile ("MU50 " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ".syx");
+
+    juce::MemoryOutputStream data;
+
+    for (const auto& m : dump)
+        data.write (m.data(), m.size());
+
+    file.replaceWithData (data.getData(), data.getDataSize());
+
+    // The monitor shows the first block.
+    if (! dump.empty())
+        monitor.push (SysExMonitor::Source::panel, dump.front().data(), (int) dump.front().size());
+
+    return juce::String ((int) dump.size()) + " blocs -> " + (virtualOutput != nullptr ? "MU50 Emu Out" : "fichier") + "\n"
+         + "Documents/MU50 Dumps";
 }

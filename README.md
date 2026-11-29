@@ -19,6 +19,14 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## DumpOut et morceau de démo (0.15.0)
+
+- **UTIL > DumpOut** (ENTER) : tous les réglages (System, effets, les 16 parties, et les notes de Drum Setup modifiées) partent en **Bulk Dump XG** :
+  - sur la sortie MIDI virtuelle **MU50 Emu Out** : dans Logic, une piste MIDI dont l'entrée est « MU50 Emu Out » peut les enregistrer ;
+  - et dans un fichier `.syx` du dossier `Documents/MU50 Dumps`.
+  Renvoyer ce dump au plugin (ou à un vrai MU50) remet tout en place.
+- **UTIL > Demo** (ENTER) : un morceau XG de 45 secondes, composé pour Venus Audio. Les parties entrent une à une (piano, cordes, basse et batterie, flûte avec écho, piano électrique avec chorus, cuivres), avec un balayage de filtre (CC74) et des textes et un dessin envoyés à l'écran par SysEx. N'importe quel bouton l'arrête, et le module revient aux réglages XG de départ.
+
 ## Pédales, aftertouch, moniteur aux couleurs du MU50 (0.14.0)
 
 - **Sostenuto** (CC66) : les notes tenues au moment où on appuie restent jusqu'au relâchement. **Soft** (CC67) : notes plus douces.

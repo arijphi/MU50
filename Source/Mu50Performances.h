@@ -182,8 +182,10 @@ namespace Mu50Pfm
 
         static juce::File file()
         {
+            // userApplicationDataDirectory is ~/Library on the Mac
             return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                       .getChildFile ("Venus Audio").getChildFile ("MU50").getChildFile ("Performances.xml");
+                       .getChildFile ("Application Support").getChildFile ("Venus Audio")
+                       .getChildFile ("MU50").getChildFile ("Performances.xml");
         }
 
     private:

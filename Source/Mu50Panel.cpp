@@ -373,9 +373,9 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumP
             { "RcvSysEx", unitSetting, 0, Mu50Engine::rcvSysExcl, 0, 1, F::onOff },
             { "RcvBnkSl", unitSetting, 0, Mu50Engine::rcvBankSel, 0, 1, F::onOff },
             { "Contrast", unitSetting, 0, Mu50Engine::contrast,   1, 8, F::plain } } },
-        { "DumpOut",  ItemKind::notEmulated, {} },
+        { "DumpOut",  ItemKind::dumpOut, {} },
         { "Init",     ItemKind::initialize, {} },
-        { "Demo",     ItemKind::notEmulated, {} } };
+        { "Demo",     ItemKind::demo, {} } };
 
     switch (a)
     {
@@ -992,6 +992,13 @@ void Mu50Panel::pressEnter()
 
             if (item.kind == ItemKind::params)
                 page = Page::params;
+            else if (item.kind == ItemKind::dumpOut)
+                showInfo ("DumpOut", dumpOut ? dumpOut() : juce::String ("Pas disponible"));
+            else if (item.kind == ItemKind::demo && runDemo)
+            {
+                runDemo (true);
+                page = Page::play;   // the demo writes on the LCD; any button stops it
+            }
             else if (item.kind == ItemKind::initialize)
                 page = Page::confirm;
             else

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Mu50Demo.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "SysExMonitor.h"
@@ -91,6 +92,20 @@ private:
     void openMidiPorts();
     void loadSoundFont();
     std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
+
+    // UTIL > DumpOut: the whole setup as XG Bulk Dump blocks, sent to the
+    // virtual MIDI output "MU50 Emu Out" and saved as a .syx file.
+    std::vector<std::vector<juce::uint8>> buildBulkDump() const;
+    juce::String sendBulkDump();
+    std::unique_ptr<juce::MidiOutput> virtualOutput;
+
+    // UTIL > Demo, played on the audio thread.
+    std::vector<Mu50Demo::Event> demoEvents = Mu50Demo::build();
+    std::atomic<int> demoRequest { 0 };     // 1 start, 2 stop (message thread -> audio thread)
+    std::atomic<bool> demoActive { false };
+    double demoBeat = 0.0;
+    size_t demoIndex = 0;
+    void runDemo (juce::AudioBuffer<float>&, int& position);
 
     SysExMonitor monitor;
     Mu50Engine engine;

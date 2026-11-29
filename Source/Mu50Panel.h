@@ -97,6 +97,12 @@ public:
     int getSoundModuleMode() const noexcept { return engine.soundMode.load(); }
     void setSoundModuleMode (int m) noexcept { engine.soundMode = juce::jlimit (0, 4, m); }
 
+    // UTIL > DumpOut and Demo are carried out by the plugin (MIDI output, file,
+    // playback). dumpOut returns a short text for the LCD.
+    std::function<juce::String()> dumpOut;
+    std::function<void (bool start)> runDemo;
+    std::function<bool()> demoPlaying;
+
     // PERFORM mode: the current performance (bank 0 = Preset, 1 = Internal),
     // and its name being edited. Saved with the project.
     int getPerformBank() const noexcept { return perfBank; }
@@ -166,7 +172,7 @@ public:
         int unit = 0;       // fxParam / fxParam2: a Mu50FxParams::Unit
     };
 
-    enum class ItemKind { params, initialize, notEmulated };
+    enum class ItemKind { params, initialize, notEmulated, dumpOut, demo };
 
     struct MenuItem
     {
@@ -276,7 +282,14 @@ private:
     // Display Letter / Bitmap: shown until this time, or until a button is pressed.
     int seenLetterCount = 0, seenBitmapCount = 0;
     juce::uint32 lettersUntil = 0, bitmapUntil = 0;
-    void clearDisplayMessages() noexcept { lettersUntil = bitmapUntil = 0; }
+    void clearDisplayMessages() noexcept
+    {
+        lettersUntil = bitmapUntil = 0;
+
+        // Like the real unit: any button stops the demo.
+        if (demoPlaying && demoPlaying() && runDemo)
+            runDemo (false);
+    }
     std::array<int, 16> seenNoteCount {};
     PendingEdit pendingEdit;
 };

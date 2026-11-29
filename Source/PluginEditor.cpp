@@ -26,7 +26,7 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     addAndMakeVisible (copyButton);
     addAndMakeVisible (clearButton);
 
-    setSize (1100, 560);
+    setSize (1140, 560);
     startTimerHz (20);
 }
 
@@ -83,7 +83,7 @@ void MU50EmuEditor::paint (juce::Graphics& g)
     area.removeFromBottom (44); // buttons
 
     // Right: the 16 parts as the engine sees them.
-    auto partsArea = area.removeFromRight (440);
+    auto partsArea = area.removeFromRight (480);
     area.removeFromRight (12);
     paintParts (g, partsArea);
 
@@ -125,7 +125,7 @@ void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
     g.setColour (lcdInkColour);
     g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::plain));
 
-    g.drawText ("Pt Ca Bnk Prg Vol Pan Rev Son", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
+    g.drawText ("Pt Ca Bnk Prg Vol Exp Pan Rev Son", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
 
     const auto& engine = processor.getEngine();
 
@@ -143,6 +143,7 @@ void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
              << juce::String (part.isDrum() ? 127 : part.bankLsb.load()).paddedLeft (' ', 3) << ' '
              << juce::String (part.program.load() + 1).paddedLeft (' ', 3) << ' '
              << juce::String (part.volume.load()).paddedLeft (' ', 3) << ' '
+             << juce::String (part.expression.load()).paddedLeft (' ', 3) << ' '
              << panText.paddedLeft (' ', 3) << ' '
              << juce::String (part.reverbSend.load()).paddedLeft (' ', 3) << ' '
              << engine.getVoiceName (p);

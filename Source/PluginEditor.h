@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "FrontPanel.h"
+#include "MasterKeyboard.h"
 #include <deque>
 #include <array>
 #include <vector>
@@ -55,7 +56,9 @@ private:
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
     juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
-    juce::TextButton monitorToggle;
+    juce::TextButton monitorToggle, keyboardToggle;
+    MasterKeyboard keyboard;
+    juce::Rectangle<int> keyboardArea;
 
     static constexpr int toggleHeight = 28;
     static constexpr int monitorHeight = 470;

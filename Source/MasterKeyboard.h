@@ -1,0 +1,59 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+#include "SysExMonitor.h"
+#include <bitset>
+#include <deque>
+#include <functional>
+
+// A small master keyboard, under the MU50 in the same case: three octaves to
+// play with the mouse, the MIDI channel, the octave, the velocity, and a
+// horizontal aftertouch slider (channel or polyphonic), with a little LCD on
+// the right listing the messages it sends. For teaching: you see the MIDI
+// that each gesture produces, and you hear what the MU50 does with it.
+class MasterKeyboard : public juce::Component
+{
+public:
+    // send: one complete MIDI message, called on the message thread.
+    explicit MasterKeyboard (std::function<void (const juce::uint8*, int)> send);
+    ~MasterKeyboard() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    // Every note off, e.g. when the keyboard is folded away.
+    void releaseAll();
+
+    static constexpr int preferredHeight = 196;
+
+private:
+    class Keys;
+
+    void sendMessage (std::initializer_list<int> bytes);
+    void noteOn (int note);
+    void noteOff (int note);
+    void sendAftertouch();
+    void showChannelMenu();
+    void updateLabels();
+
+    std::function<void (const juce::uint8*, int)> send;
+    std::unique_ptr<juce::LookAndFeel_V4> look;
+    std::unique_ptr<Keys> keys;
+
+    int channel = 0;             // 0-15
+    int lowestNote = 48;         // C2 (Yamaha: C3 = 60)
+    static constexpr int numWhiteKeys = 22;   // three octaves and the top C
+    std::bitset<128> held;       // notes we sent a Note On for
+
+    juce::TextButton channelButton, octaveDown { "-" }, octaveUp { "+" };
+    juce::TextButton holdButton { "HOLD" }, polyButton { "POLY" };
+    juce::Slider velocity, aftertouch;
+
+    // The little monitor: what the keyboard sent, newest first.
+    std::deque<juce::String> sent;
+    static constexpr int maxSent = 8;
+
+    juce::Rectangle<int> controlsArea, keysArea, lcdArea;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasterKeyboard)
+};

@@ -19,6 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Clavier maître (0.19.0)
+
+- Nouveau bouton « CLAVIER MAITRE » à côté de « MONITEUR MIDI » : il ouvre sous la façade un clavier de trois octaves, dans le même boîtier.
+- Réglages : canal MIDI, octave (- / +), vélocité, et un curseur d'aftertouch. POLY éteint, le curseur envoie de l'aftertouch de canal (Dn). POLY allumé, il envoie de l'aftertouch polyphonique (An) pour chaque note tenue.
+- HOLD : un clic tient la note, un second clic la relâche. On peut ainsi tenir un accord et bouger l'aftertouch.
+- Un petit écran à droite montre les messages envoyés par le clavier. Ils apparaissent aussi dans le moniteur MIDI, avec la source « Clavier » (CLAV).
+
 ## Contrôleur assignable AC1 (0.18.0)
 
 - Comme sur le vrai MU50, chaque part a un contrôleur assignable AC1 : un numéro de CC (CC 16 par défaut, de 0 à 95), et ce qu'il commande : hauteur, filtre, volume, vibrato (PMod), wah (FMod) et trémolo (AMod).

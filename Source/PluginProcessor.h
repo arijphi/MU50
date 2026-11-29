@@ -52,6 +52,13 @@ public:
     void setStateInformation (const void*, int) override;
 
     SysExMonitor& getMonitor() noexcept { return monitor; }
+
+    // The master keyboard plays the MU50 like the front panel does (message thread).
+    void sendFromKeyboard (const juce::uint8* bytes, int size)
+    {
+        monitor.push (SysExMonitor::Source::keyboard, bytes, size);
+        panelMidi.push (bytes, size);
+    }
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }
 
@@ -75,6 +82,7 @@ public:
 
     // MIDI monitor under the front panel: folded by default.
     bool monitorVisible = false;
+    bool keyboardVisible = false;   // master keyboard under the front panel
 
     // Window zoom chosen from its corner (1 = native size).
     float uiScale = 1.0f;

@@ -1,0 +1,413 @@
+#include "MasterKeyboard.h"
+#include "FrontPanel.h"
+
+namespace
+{
+    bool isBlack (int note) noexcept
+    {
+        const int n = note % 12;
+        return n == 1 || n == 3 || n == 6 || n == 8 || n == 10;
+    }
+
+    juce::String noteName (int n)   // Yamaha: C3 = 60
+    {
+        static const char* const names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        return juce::String (names[n % 12]) + juce::String (n / 12 - 2);
+    }
+
+    const juce::Colour lcdGreen { 0xffc4ec5a };
+}
+
+//==============================================================================
+// The keys themselves: ivory and ebony, lit in the LCD's green while they sound.
+class MasterKeyboard::Keys : public juce::Component
+{
+public:
+    explicit Keys (MasterKeyboard& o) : owner (o) {}
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat();
+        const float w = area.getWidth() / (float) numWhiteKeys;
+
+        // shadow of the case under the keys
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillRoundedRectangle (area.expanded (3.0f, 2.0f).translated (0.0f, 2.0f), 4.0f);
+
+        int white = 0;
+        for (int note = owner.lowestNote; white < numWhiteKeys; ++note)
+        {
+            if (isBlack (note))
+                continue;
+
+            auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.5f, 0.0f);
+            const bool on = owner.held[(size_t) note];
+
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff4f0e4), 0, r.getY(),
+                                                     on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd8d2c2), 0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.drawRoundedRectangle (r, 3.0f, 0.8f);
+
+            if (note % 12 == 0)
+            {
+                g.setColour (juce::Colour (0xff15210a).withAlpha (0.7f));
+                g.setFont (FrontPanel::panelFont (9.0f));
+                g.drawText (noteName (note), r.removeFromBottom (16.0f), juce::Justification::centred);
+            }
+
+            ++white;
+        }
+
+        white = 0;
+        for (int note = owner.lowestNote; white < numWhiteKeys; ++note)
+        {
+            if (! isBlack (note))
+            {
+                ++white;
+                continue;
+            }
+
+            const float bw = w * 0.62f;
+            auto r = juce::Rectangle<float> (area.getX() + (float) white * w - bw * 0.5f, area.getY(), bw, area.getHeight() * 0.6f);
+            const bool on = owner.held[(size_t) note];
+
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.3f) : juce::Colour (0xff3a3a3e), 0, r.getY(),
+                                                     on ? lcdGreen.darker (0.6f) : juce::Colour (0xff0a0a0b), 0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 2.0f);
+            g.setColour (juce::Colours::white.withAlpha (on ? 0.0f : 0.12f));
+            g.drawLine (r.getX() + 2.0f, r.getY() + 1.0f, r.getX() + 2.0f, r.getBottom() - 4.0f, 1.0f);
+            g.setColour (juce::Colours::black);
+            g.drawRoundedRectangle (r, 2.0f, 0.8f);
+        }
+    }
+
+    int noteAt (juce::Point<float> p) const
+    {
+        const auto area = getLocalBounds().toFloat();
+        const float w = area.getWidth() / (float) numWhiteKeys;
+
+        if (! area.contains (p))
+            return -1;
+
+        // black keys first: they sit on top
+        if (p.y < area.getY() + area.getHeight() * 0.6f)
+        {
+            int white = 0;
+            for (int note = owner.lowestNote; white < numWhiteKeys; ++note)
+            {
+                if (! isBlack (note)) { ++white; continue; }
+
+                const float bw = w * 0.62f;
+                const float x = area.getX() + (float) white * w - bw * 0.5f;
+                if (p.x >= x && p.x < x + bw)
+                    return note;
+            }
+        }
+
+        const int index = juce::jlimit (0, numWhiteKeys - 1, (int) ((p.x - area.getX()) / w));
+        int white = 0;
+        for (int note = owner.lowestNote; note < 128; ++note)
+        {
+            if (isBlack (note))
+                continue;
+            if (white++ == index)
+                return note;
+        }
+        return -1;
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int note = noteAt (e.position);
+        if (note < 0)
+            return;
+
+        if (owner.holdButton.getToggleState())
+        {
+            // HOLD: a click latches the note, a second click releases it,
+            // so you can hold a chord and play with the aftertouch.
+            if (owner.held[(size_t) note]) owner.noteOff (note);
+            else                           owner.noteOn (note);
+            current = -1;
+            return;
+        }
+
+        current = note;
+        owner.noteOn (note);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (current < 0)
+            return;
+
+        const int note = noteAt (e.position);
+        if (note >= 0 && note != current)
+        {
+            owner.noteOff (current);   // glissando
+            current = note;
+            owner.noteOn (note);
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (current >= 0)
+            owner.noteOff (current);
+        current = -1;
+    }
+
+private:
+    MasterKeyboard& owner;
+    int current = -1;
+};
+
+//==============================================================================
+MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
+    : send (std::move (s))
+{
+    setOpaque (false);
+    look = FrontPanel::makeLook();
+
+    // Sliders in the panel's colours: a dark slot, a green bar like the LCD.
+    look->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff101012));
+    look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
+    look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
+    look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
+    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff141416));
+    look->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black);
+
+    keys = std::make_unique<Keys> (*this);
+    addAndMakeVisible (*keys);
+
+    auto setupSlider = [this] (juce::Slider& sl, int lo, int value, const juce::String& tip)
+    {
+        sl.setSliderStyle (juce::Slider::LinearHorizontal);
+        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 40, 18);
+        sl.setRange (lo, 127, 1);
+        sl.setValue (value, juce::dontSendNotification);
+        sl.setDoubleClickReturnValue (true, value);
+        sl.setTooltip (tip);
+        sl.setLookAndFeel (look.get());
+        addAndMakeVisible (sl);
+    };
+
+    setupSlider (velocity, 1, 100, "Velocite des notes jouees (double-clic : 100)");
+    setupSlider (aftertouch, 0, 0, "Aftertouch : pression sur les touches tenues (double-clic : 0)");
+    aftertouch.onValueChange = [this] { sendAftertouch(); };
+
+    channelButton.setTooltip ("Canal MIDI du clavier");
+    channelButton.onClick = [this] { showChannelMenu(); };
+
+    octaveDown.setTooltip ("Une octave plus bas");
+    octaveUp.setTooltip ("Une octave plus haut");
+    octaveDown.onClick = [this] { releaseAll(); lowestNote = juce::jmax (0, lowestNote - 12);  updateLabels(); };
+    octaveUp.onClick   = [this] { releaseAll(); lowestNote = juce::jmin (84, lowestNote + 12); updateLabels(); };
+
+    for (auto* b : { &holdButton, &polyButton })
+    {
+        b->setClickingTogglesState (true);
+        b->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+    }
+
+    holdButton.setTooltip ("HOLD : un clic tient la note, un second clic la relache (pour jouer avec l'aftertouch)");
+    holdButton.onClick = [this] { if (! holdButton.getToggleState()) releaseAll(); };
+    polyButton.setTooltip ("Eteint : aftertouch de canal (Dn). Allume : aftertouch polyphonique (An), envoye pour chaque note tenue.");
+
+    for (auto* b : { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton })
+    {
+        b->setLookAndFeel (look.get());
+        addAndMakeVisible (b);
+    }
+
+    updateLabels();
+}
+
+MasterKeyboard::~MasterKeyboard()
+{
+    for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &velocity, &aftertouch })
+        c->setLookAndFeel (nullptr);
+}
+
+void MasterKeyboard::updateLabels()
+{
+    channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
+    repaint();
+}
+
+void MasterKeyboard::sendMessage (std::initializer_list<int> bytes)
+{
+    juce::uint8 data[3] {};
+    int n = 0;
+
+    for (int b : bytes)
+        if (n < 3)
+            data[n++] = (juce::uint8) b;
+
+    if (send)
+        send (data, n);
+
+    // The little monitor
+    SysExMonitor::Entry e;
+    std::copy (data, data + n, e.data.begin());
+    e.size = e.originalSize = n;
+
+    juce::String line;
+    line << SysExMonitor::typeName (e).paddedRight (' ', 10) << ' '
+         << SysExMonitor::details (e).paddedRight (' ', 16) << SysExMonitor::toHex (e);
+
+    sent.push_front (line);
+    while ((int) sent.size() > maxSent)
+        sent.pop_back();
+
+    repaint (lcdArea);
+}
+
+void MasterKeyboard::noteOn (int note)
+{
+    if (note < 0 || note > 127)
+        return;
+
+    if (held[(size_t) note])
+        noteOff (note);
+
+    held.set ((size_t) note);
+    sendMessage ({ 0x90 | channel, note, (int) velocity.getValue() });
+
+    // poly aftertouch already pressed: the new note gets it too
+    if (polyButton.getToggleState() && aftertouch.getValue() > 0)
+        sendMessage ({ 0xA0 | channel, note, (int) aftertouch.getValue() });
+
+    keys->repaint();
+}
+
+void MasterKeyboard::noteOff (int note)
+{
+    if (note < 0 || note > 127 || ! held[(size_t) note])
+        return;
+
+    held.reset ((size_t) note);
+    sendMessage ({ 0x80 | channel, note, 64 });
+    keys->repaint();
+}
+
+void MasterKeyboard::releaseAll()
+{
+    for (int n = 0; n < 128; ++n)
+        noteOff (n);
+}
+
+void MasterKeyboard::sendAftertouch()
+{
+    const int value = (int) aftertouch.getValue();
+
+    if (polyButton.getToggleState())
+    {
+        for (int n = 0; n < 128; ++n)
+            if (held[(size_t) n])
+                sendMessage ({ 0xA0 | channel, n, value });
+    }
+    else
+    {
+        sendMessage ({ 0xD0 | channel, value });
+    }
+}
+
+void MasterKeyboard::showChannelMenu()
+{
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (look.get());
+
+    for (int ch = 0; ch < 16; ++ch)
+        menu.addItem (ch + 1, "Canal " + juce::String (ch + 1), true, ch == channel);
+
+    juce::Component::SafePointer<MasterKeyboard> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
+    {
+        if (safe == nullptr || result <= 0)
+            return;
+
+        safe->releaseAll();
+        safe->channel = result - 1;
+        safe->updateLabels();
+    });
+}
+
+void MasterKeyboard::paint (juce::Graphics& g)
+{
+    // The case is painted by the editor; here only the printing and the LCD.
+    const auto text = FrontPanel::caseText();
+    auto area = getLocalBounds().reduced (24, 8);
+
+    g.setFont (FrontPanel::panelFont (17.0f));
+    FrontPanel::paintEngraved (g, "CLAVIER MAITRE", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, text);
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
+                               juce::Justification::centredLeft, text.withAlpha (0.8f));
+
+    // Labels over the controls
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> over)
+    {
+        FrontPanel::paintEngraved (g, t, over.withHeight (11).translated (0, -12).toFloat(), juce::Justification::centredLeft, text.withAlpha (0.8f));
+    };
+
+    label ("CANAL", channelButton.getBounds());
+    label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()));
+    label ("VELOCITE", velocity.getBounds());
+    label ("AFTERTOUCH", aftertouch.getBounds());
+
+    g.setFont (FrontPanel::panelFont (10.0f));
+    FrontPanel::paintEngraved (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
+                               octaveUp.getBounds().translated (octaveUp.getWidth() + 8, 0).withWidth (80).toFloat(),
+                               juce::Justification::centredLeft, text.withAlpha (0.85f));
+
+    // The little monitor
+    FrontPanel::paintLcdWindow (g, lcdArea.toFloat().reduced (4.0f));
+    auto lcd = lcdArea.reduced (14, 10);
+    g.setColour (FrontPanel::lcdInk());
+    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)));
+
+    if (sent.empty())
+    {
+        g.drawText ("Joue une note...", lcd, juce::Justification::centred);
+        return;
+    }
+
+    const int rowHeight = lcd.getHeight() / maxSent;
+    for (const auto& line : sent)
+        g.drawText (line, lcd.removeFromTop (rowHeight), juce::Justification::centredLeft, true);
+}
+
+void MasterKeyboard::resized()
+{
+    auto area = getLocalBounds().reduced (24, 8);
+    area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
+
+    controlsArea = area.removeFromLeft (236);
+    area.removeFromLeft (14);
+    lcdArea = area.removeFromRight (300);
+    area.removeFromRight (14);
+    keysArea = area.withTrimmedBottom (4);
+    keys->setBounds (keysArea);
+
+    auto c = controlsArea;
+    auto row1 = c.removeFromTop (24);
+    channelButton.setBounds (row1.removeFromLeft (84));
+    row1.removeFromLeft (12);
+    octaveDown.setBounds (row1.removeFromLeft (28));
+    row1.removeFromLeft (4);
+    octaveUp.setBounds (row1.removeFromLeft (28));
+
+    c.removeFromTop (14);
+    velocity.setBounds (c.removeFromTop (22));
+    c.removeFromTop (14);
+    aftertouch.setBounds (c.removeFromTop (22));
+
+    c.removeFromTop (8);
+    auto row4 = c.removeFromTop (24);
+    holdButton.setBounds (row4.removeFromLeft (80));
+    row4.removeFromLeft (8);
+    polyButton.setBounds (row4.removeFromLeft (80));
+}

@@ -7,17 +7,19 @@ namespace
     const char* const kindTips[] = { "Note On / Note Off", "Controleurs (CC 0-127)", "Program Change",
                                      "Pitch Bend", "Aftertouch (canal et polyphonique)",
                                      "Messages exclusifs F0 ... F7 (XG, GM, GS...)", "Messages systeme (horloge, Start/Stop...)" };
-    const char* const sourceLabels[] = { "Logic", "Port", "Facade" };
+    const char* const sourceLabels[] = { "Logic", "Port", "Facade", "Clavier" };
     const char* const sourceTips[] = { "Messages envoyes par la piste Logic", "Messages recus par un port MIDI (MU50 Emu, IAC...)",
-                                       "Messages produits par les boutons de la facade" };
-    const char* const sourceShort[] = { "LOG ", "PORT", "FAC " };
+                                       "Messages produits par les boutons de la facade",
+                                       "Messages joues sur le clavier maitre" };
+    const char* const sourceShort[] = { "LOG ", "PORT", "FAC ", "CLAV" };
 
     juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
 }
 
 EditorContent::EditorContent (MU50EmuProcessor& p)
     : processor (p),
-      frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered)
+      frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered),
+      keyboard ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); })
 {
     addAndMakeVisible (frontPanel);
 
@@ -36,7 +38,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     for (int k = 0; k < numKinds; ++k)
         makeToggle (*kindButtons.add (new juce::TextButton (kindLabels[k])), kindTips[k]);
 
-    for (int s = 0; s < 3; ++s)
+    for (int s = 0; s < SysExMonitor::numSources; ++s)
         makeToggle (*sourceButtons.add (new juce::TextButton (sourceLabels[s])), sourceTips[s]);
 
     allButton.setTooltip ("Tout afficher : tous les types, toutes les sources, tous les canaux");
@@ -103,6 +105,22 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     };
     addAndMakeVisible (monitorToggle);
 
+    keyboardToggle.setLookAndFeel (look.get());
+    keyboardToggle.setClickingTogglesState (true);
+    keyboardToggle.setToggleState (processor.keyboardVisible, juce::dontSendNotification);
+    keyboardToggle.setTooltip ("Ouvrir ou fermer le clavier maitre");
+    keyboardToggle.onClick = [this]
+    {
+        processor.keyboardVisible = keyboardToggle.getToggleState();
+
+        if (! processor.keyboardVisible)
+            keyboard.releaseAll();
+
+        updateSize();
+    };
+    addAndMakeVisible (keyboardToggle);
+    addChildComponent (keyboard);
+
     filtersChanged();
     updateSize();
     startTimerHz (20);
@@ -127,6 +145,7 @@ EditorContent::~EditorContent()
         b->setLookAndFeel (nullptr);
 
     monitorToggle.setLookAndFeel (nullptr);
+    keyboardToggle.setLookAndFeel (nullptr);
 }
 
 std::vector<juce::Button*> EditorContent::monitorButtons() const
@@ -149,7 +168,13 @@ void EditorContent::updateSize()
     for (auto* b : monitorButtons())
         b->setVisible (show);
 
-    setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight + (show ? monitorHeight : 0));
+    const bool showKeys = processor.keyboardVisible;
+    keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "CLAVIER MAITRE  \xe2\x96\xb4" : "CLAVIER MAITRE  \xe2\x96\xbe"));
+    keyboard.setVisible (showKeys);
+
+    setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight
+                                           + (showKeys ? MasterKeyboard::preferredHeight : 0) + (show ? monitorHeight : 0));
+    resized();
 
     if (onNativeSizeChanged)
         onNativeSizeChanged();
@@ -313,6 +338,16 @@ void EditorContent::paint (juce::Graphics& g)
 
     FrontPanel::paintCase (g, below, caseTexture);
 
+    // A groove between the keyboard and the monitor
+    if (processor.keyboardVisible && processor.monitorVisible)
+    {
+        const float y = (float) keyboardArea.getBottom() - 0.5f;
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.drawLine (14.0f, y, (float) getWidth() - 14.0f, y, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.drawLine (14.0f, y + 1.0f, (float) getWidth() - 14.0f, y + 1.0f, 1.0f);
+    }
+
     if (! processor.monitorVisible)
         return;
 
@@ -456,7 +491,13 @@ void EditorContent::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
-    monitorToggle.setBounds (bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220, toggleHeight - 6));
+    // The two fold-out keys, side by side in the middle
+    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 2 + 12, toggleHeight - 6);
+    keyboardToggle.setBounds (strip.removeFromLeft (220));
+    monitorToggle.setBounds (strip.removeFromRight (220));
+
+    keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
+    keyboard.setBounds (keyboardArea);
     monitorArea = bounds;
 
     auto area = monitorArea.reduced (24, 8);

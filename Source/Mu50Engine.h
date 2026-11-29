@@ -1,0 +1,94 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_core/juce_core.h>
+#include <array>
+#include <atomic>
+#include <vector>
+
+struct tsf;
+
+// The MU50's 16-part multitimbral sound engine (XG "Multi" mode).
+//
+// Sound comes from a General MIDI SoundFont played by TinySoundFont.
+// What matters here is the MU50 behaviour: each part has its own receive
+// channel, bank, program, volume, pan, note shift... and these can be changed
+// either by ordinary MIDI messages or by XG SysEx parameter changes.
+//
+// Threading: load() runs on the message thread before audio starts.
+// prepare(), handleMidi() and render() run on the audio thread only.
+// The Part fields are atomics so the editor can read them for display.
+class Mu50Engine
+{
+public:
+    static constexpr int numParts = 16;
+    static constexpr int maxPolyphony = 32; // like the real MU50
+
+    struct Part
+    {
+        std::atomic<int> receiveChannel { 0 }; // 0-15, or 127 = off
+        std::atomic<int> bankMsb { 0 };
+        std::atomic<int> bankLsb { 0 };
+        std::atomic<int> program { 0 };
+        std::atomic<int> partMode { 0 };       // 0 = normal, 1+ = drum
+        std::atomic<int> monoPoly { 1 };       // 0 = mono, 1 = poly
+        std::atomic<int> noteShift { 0x40 };   // 0x28-0x58, 0x40 = none
+        std::atomic<int> volume { 100 };
+        std::atomic<int> expression { 127 };
+        std::atomic<int> pan { 64 };           // 0 = random, 1-127 = L63..R63
+        std::atomic<int> dryLevel { 127 };
+        std::atomic<int> chorusSend { 0 };
+        std::atomic<int> reverbSend { 40 };
+        std::atomic<int> variationSend { 0 };
+
+        bool isDrum() const noexcept { return partMode.load() != 0; }
+    };
+
+    Mu50Engine();
+    ~Mu50Engine();
+
+    // Message thread. Returns true if the SoundFont loaded.
+    bool load (const juce::File& soundFont);
+    bool isLoaded() const noexcept { return synth != nullptr; }
+    juce::String getSoundFontName() const { return soundFontName; }
+
+    // Audio thread.
+    void prepare (double sampleRate, int maxBlockSize);
+    void handleMidi (const juce::uint8* data, int size) noexcept;
+    void render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept;
+
+    // XG System On / GM System On: every part back to its default.
+    void resetAll() noexcept;
+
+    const Part& getPart (int index) const noexcept { return parts[(size_t) index]; }
+    int getMasterVolume() const noexcept { return masterVolume.load(); }
+
+    // Name of the sound a part currently uses (for display, message thread).
+    juce::String getVoiceName (int partIndex) const;
+
+private:
+    void handleChannelMessage (const juce::uint8* data, int size) noexcept;
+    void handleSysEx (const juce::uint8* data, int size) noexcept;
+    void setXgParameter (int hh, int mm, int ll, int value) noexcept;
+    void setMultiPartParameter (int partIndex, int ll, int value) noexcept;
+
+    void resetPart (int partIndex) noexcept;
+    void applyVoice (int partIndex) noexcept;   // bank + program -> SoundFont preset
+    void applyVolume (int partIndex) noexcept;
+    void applyPan (int partIndex) noexcept;
+    void applyMasterVolume() noexcept;
+
+    tsf* synth = nullptr;
+    juce::String soundFontName;
+    std::vector<float> interleaved;
+
+    std::array<Part, numParts> parts;
+    std::atomic<int> masterVolume { 127 };
+    std::atomic<int> masterTranspose { 0x40 };
+
+    // Which key each part actually started for each incoming key, so that
+    // a note-off still finds its note after a note-shift change.
+    std::array<std::array<juce::int8, 128>, numParts> playingKey {};
+
+    JUCE_DECLARE_NON_COPYABLE (Mu50Engine)
+};

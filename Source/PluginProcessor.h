@@ -3,10 +3,15 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "SysExMonitor.h"
+#include "Mu50Engine.h"
+#include "RawMidiFifo.h"
 
-// Step 1 of the MU50 emulator: a silent instrument that shows every SysEx
-// message it receives, either from Logic (the track's MIDI) or from a MIDI
-// port on the Mac (its own virtual "MU50 Emu" input, or the IAC bus).
+// The MU50 emulator plugin.
+//
+// MIDI arrives two ways: from Logic (the instrument track) and from a MIDI port
+// on the Mac (the plugin's own virtual "MU50 Emu" input, or the IAC bus).
+// Logic does not pass region SysEx to instruments, so an External MIDI track
+// sending to "MU50 Emu" is the way to drive the emulator with XG SysEx.
 class MU50EmuProcessor : public juce::AudioProcessor,
                          private juce::MidiInputCallback
 {
@@ -14,7 +19,7 @@ public:
     MU50EmuProcessor();
     ~MU50EmuProcessor() override;
 
-    void prepareToPlay (double, int) override {}
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
@@ -38,6 +43,11 @@ public:
     void setStateInformation (const void*, int) override {}
 
     SysExMonitor& getMonitor() noexcept { return monitor; }
+    const Mu50Engine& getEngine() const noexcept { return engine; }
+
+    // Where the plugin looks for a General MIDI SoundFont (.sf2).
+    static juce::File getSoundFontFolder();
+    juce::String getSoundFontStatus() const;
 
     // Counters shown in the editor, to tell "no MIDI at all" from "MIDI but no SysEx".
     std::atomic<int> hostMidiEvents { 0 };
@@ -49,8 +59,11 @@ public:
 private:
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     void openMidiPorts();
+    void loadSoundFont();
 
     SysExMonitor monitor;
+    Mu50Engine engine;
+    RawMidiFifo portMidi;
     std::unique_ptr<juce::MidiInput> virtualInput;
     std::vector<std::unique_ptr<juce::MidiInput>> iacInputs;
 

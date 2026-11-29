@@ -26,7 +26,7 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     addAndMakeVisible (copyButton);
     addAndMakeVisible (clearButton);
 
-    setSize (760, 460);
+    setSize (1100, 560);
     startTimerHz (20);
 }
 
@@ -64,7 +64,7 @@ void MU50EmuEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-    g.drawText ("MU50 Emu - Etape 1 : test des SysEx", area.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText ("MU50 Emu - Etape 2 : le son", area.removeFromTop (28), juce::Justification::centredLeft);
 
     g.setFont (juce::FontOptions (13.0f));
     g.setColour (juce::Colours::lightgrey);
@@ -77,8 +77,15 @@ void MU50EmuEditor::paint (juce::Graphics& g)
                     + "   -  depuis un port MIDI : " + juce::String (processor.portMidiEvents.load()),
                 area.removeFromTop (18), juce::Justification::centredLeft);
 
+    g.drawText (processor.getSoundFontStatus(), area.removeFromTop (18), juce::Justification::centredLeft);
+
     area.removeFromTop (8);
     area.removeFromBottom (44); // buttons
+
+    // Right: the 16 parts as the engine sees them.
+    auto partsArea = area.removeFromRight (440);
+    area.removeFromRight (12);
+    paintParts (g, partsArea);
 
     g.setColour (lcdColour);
     g.fillRoundedRectangle (area.toFloat(), 6.0f);
@@ -104,6 +111,43 @@ void MU50EmuEditor::paint (juce::Graphics& g)
             text << "   " << line.description;
 
         g.drawText (text, row, juce::Justification::centredLeft, true);
+    }
+}
+
+void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (lcdColour);
+    g.fillRoundedRectangle (area.toFloat(), 6.0f);
+
+    auto inner = area.reduced (10, 6);
+    const int rowHeight = inner.getHeight() / (Mu50Engine::numParts + 1);
+
+    g.setColour (lcdInkColour);
+    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::plain));
+
+    g.drawText ("Pt Ca Bnk Prg Vol Pan Rev Son", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
+
+    const auto& engine = processor.getEngine();
+
+    for (int p = 0; p < Mu50Engine::numParts; ++p)
+    {
+        const auto& part = engine.getPart (p);
+        const int ch = part.receiveChannel.load();
+        const int pan = part.pan.load();
+
+        juce::String panText = pan == 0 ? "Rnd" : pan == 64 ? "C" : (pan < 64 ? "L" + juce::String (64 - pan) : "R" + juce::String (pan - 64));
+
+        juce::String line;
+        line << juce::String (p + 1).paddedLeft ('0', 2) << ' '
+             << (ch > 15 ? juce::String ("--") : juce::String (ch + 1).paddedLeft ('0', 2)) << ' '
+             << juce::String (part.isDrum() ? 127 : part.bankLsb.load()).paddedLeft (' ', 3) << ' '
+             << juce::String (part.program.load() + 1).paddedLeft (' ', 3) << ' '
+             << juce::String (part.volume.load()).paddedLeft (' ', 3) << ' '
+             << panText.paddedLeft (' ', 3) << ' '
+             << juce::String (part.reverbSend.load()).paddedLeft (' ', 3) << ' '
+             << engine.getVoiceName (p);
+
+        g.drawText (line, inner.removeFromTop (rowHeight), juce::Justification::centredLeft, true);
     }
 }
 

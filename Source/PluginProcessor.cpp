@@ -4,7 +4,47 @@
 MU50EmuProcessor::MU50EmuProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
+    loadSoundFont();
     openMidiPorts();
+}
+
+juce::File MU50EmuProcessor::getSoundFontFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+               .getChildFile ("Application Support/MU50Emu");
+}
+
+void MU50EmuProcessor::loadSoundFont()
+{
+    // First .sf2 found (alphabetical order) in the MU50Emu folder, then in the
+    // standard macOS sound bank folder.
+    const juce::File folders[] = {
+        getSoundFontFolder(),
+        juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Sounds/Banks")
+    };
+
+    for (const auto& folder : folders)
+    {
+        auto files = folder.findChildFiles (juce::File::findFiles, false, "*.sf2");
+        files.sort();
+
+        for (const auto& f : files)
+            if (engine.load (f))
+                return;
+    }
+}
+
+juce::String MU50EmuProcessor::getSoundFontStatus() const
+{
+    if (engine.isLoaded())
+        return "Banque de sons : " + engine.getSoundFontName();
+
+    return "Aucune banque de sons : placez un fichier .sf2 dans " + getSoundFontFolder().getFullPathName();
+}
+
+void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    engine.prepare (sampleRate, samplesPerBlock);
 }
 
 MU50EmuProcessor::~MU50EmuProcessor()
@@ -60,16 +100,32 @@ bool MU50EmuProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    buffer.clear(); // no sound yet in step 1
+    buffer.clear();
+
+    // Messages from the MIDI port apply at the start of the block.
+    portMidi.drain ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
+
+    // Messages from Logic apply at their exact position in the block.
+    int position = 0;
 
     for (const auto metadata : midi)
     {
         hostMidiEvents.fetch_add (1, std::memory_order_relaxed);
-        const auto msg = metadata.getMessage();
 
-        if (msg.isSysEx())
-            monitor.push (SysExMonitor::Source::host, msg.getRawData(), msg.getRawDataSize());
+        const int eventPos = juce::jlimit (0, buffer.getNumSamples(), metadata.samplePosition);
+        engine.render (buffer, position, eventPos - position);
+        position = eventPos;
+
+        const auto* data = metadata.data;
+        const int size = metadata.numBytes;
+
+        if (size > 0 && data[0] == 0xF0)
+            monitor.push (SysExMonitor::Source::host, data, size);
+
+        engine.handleMidi (data, size);
     }
+
+    engine.render (buffer, position, buffer.getNumSamples() - position);
 }
 
 void MU50EmuProcessor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)
@@ -78,6 +134,8 @@ void MU50EmuProcessor::handleIncomingMidiMessage (juce::MidiInput*, const juce::
 
     if (msg.isSysEx())
         monitor.push (SysExMonitor::Source::midiPort, msg.getRawData(), msg.getRawDataSize());
+
+    portMidi.push (msg.getRawData(), msg.getRawDataSize());
 }
 
 juce::AudioProcessorEditor* MU50EmuProcessor::createEditor()

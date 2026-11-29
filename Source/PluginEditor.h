@@ -16,6 +16,7 @@ public:
 
 private:
     void timerCallback() override;
+    void paintParts (juce::Graphics&, juce::Rectangle<int> area);
 
     struct Line
     {

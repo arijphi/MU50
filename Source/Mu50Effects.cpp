@@ -366,7 +366,7 @@ void Variation::process (float* l, float* r, int n, bool wetOnly) noexcept
                 const float sweep = 0.5f + 0.5f * std::sin (twoPi * lfo);
                 const float fc = 350.0f + 1800.0f * sweep;
                 const float f = 2.0f * std::sin (juce::MathConstants<float>::pi * juce::jmin (fc, sr * 0.2f) / sr);
-                const float q = 0.25f;
+                const float q = 0.16f;  // narrow peak: a clearly audible "wah"
                 float io[2] = { l[i], r[i] };
 
                 for (int ch = 0; ch < 2; ++ch)
@@ -374,7 +374,7 @@ void Variation::process (float* l, float* r, int n, bool wetOnly) noexcept
                     const float high = io[ch] - svfLow[ch] - q * svfBand[ch];
                     svfBand[ch] += f * high;
                     svfLow[ch] += f * svfBand[ch];
-                    io[ch] = 0.4f * io[ch] + 1.2f * svfBand[ch];
+                    io[ch] = 0.15f * io[ch] + 1.3f * svfBand[ch];
                 }
 
                 l[i] = io[0]; r[i] = io[1];

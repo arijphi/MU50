@@ -1081,6 +1081,11 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             else
             {
                 s.leftSub = areaName (area);
+
+                // Variation as an insertion with no part chosen: nothing can be heard.
+                if (area == Area::effect && menuIndex[(size_t) area] == 2
+                    && engine.getEffectRaw (0x5A) == 0 && engine.getEffectRaw (0x5B) > 15)
+                    s.leftSub = "Part:off";
             }
             break;
         }

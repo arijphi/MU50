@@ -691,7 +691,7 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
 
     // A click on the text of the LCD: list of everything that can be chosen there.
     if (dotBounds.contains (e.getPosition()))
-        showLcdMenu();
+        showLcdMenu (e.getScreenPosition());
 }
 
 void FrontPanel::mouseDrag (const juce::MouseEvent& e)
@@ -741,7 +741,7 @@ void FrontPanel::mouseUp (const juce::MouseEvent& e)
         togglePower();
 }
 
-void FrontPanel::showLcdMenu()
+void FrontPanel::showLcdMenu (juce::Point<int> screenPosition)
 {
     const auto kind = panel.getClickKind();
 
@@ -750,7 +750,7 @@ void FrontPanel::showLcdMenu()
 
     juce::PopupMenu menu;
     auto options = juce::PopupMenu::Options().withTargetComponent (this)
-                                             .withTargetScreenArea (localAreaToGlobal (dotBounds))
+                                             .withTargetScreenArea (juce::Rectangle<int> (screenPosition, screenPosition).expanded (1))
                                              .withStandardItemHeight (18);
     juce::Component::SafePointer<FrontPanel> safe (this);
 

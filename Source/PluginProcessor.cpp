@@ -175,7 +175,9 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         sideChainSilentFlag = auInputSilent;
     }
 
-    inputConnected = (auInputKnown && auInputPulled && ! auInputSilent) || recentSignal;
+    // In Logic (AU) the host says it directly, so the plug follows the Side Chain
+    // menu at once; elsewhere, use the sound itself.
+    inputConnected = auInputKnown ? (auInputPulled && ! auInputSilent) : recentSignal;
     auInputKnown = false;
 
     buffer.clear();

@@ -57,7 +57,7 @@ private:
     juce::uint32 bootUntil = 0;   // power-on message shown until this time
 
     void togglePower();
-    void showLcdMenu();
+    void showLcdMenu (juce::Point<int> screenPosition);
     bool inputPlugged = false;
 
     juce::OwnedArray<RoundButton> buttons;

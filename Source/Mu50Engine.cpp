@@ -1011,6 +1011,11 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
     *copy = *origin;
     v->region = copy;
 
+    // Drums: the XG Alternate Group decides which sounds cut each other, not the
+    // SoundFont's own exclusive classes (so AltGroup "off" lets a hi-hat ring).
+    if (parts[(size_t) p].isDrum())
+        copy->group = 0;
+
     // Filter: cutoff down to about 400 Hz at 0 (90 cents a step), up by half
     // a semitone a step; resonance in steps of 0.2 dB (up to +12 dB).
     if (cutoff != 0 || resonance != 0)

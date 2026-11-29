@@ -24,7 +24,7 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 - **Note Limit Low / High** et **Velocity Limit Low / High** (EDIT > Others) : la partie ne joue que les notes et vélocités dans ces limites. Pratique pour faire un split clavier avec deux parties sur le même canal.
 - **VelDepth / VelOfst** : sensibilité à la vélocité (64 = normal). Avec un offset bas, des notes douces peuvent ne plus sonner, comme sur le vrai.
 - **Portamento** : PortaSw et PortaTm (ou CC 65 et CC 5). La note glisse depuis la précédente, jusqu'à environ 2,5 s.
-- **Drum Setup AltGroup** : un instrument coupe les autres du même groupe. Par défaut, comme dans les kits XG : charlestons fermé, pédale et ouvert (groupe 1), sifflets, guiros, cuicas, triangles.
+- **Drum Setup AltGroup** : un instrument coupe les autres du même groupe (c'est lui qui décide, plus la banque : AltGroup off laisse sonner). Par défaut, comme dans les kits XG : charlestons fermé, pédale et ouvert (groupe 1), sifflets, guiros, cuicas, triangles.
 - **KeyAssgn single** : une nouvelle frappe sur la même note coupe la précédente.
 - La hauteur réglée dans le Drum Setup et le portamento restent justes quand on bouge le pitch bend.
 

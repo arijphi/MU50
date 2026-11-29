@@ -695,8 +695,12 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                         }
                         break;
                     case 121: modWheel[(size_t) p] = 0; channelPressure[(size_t) p] = 0; ac1Value[(size_t) p] = 0; ac2Value[(size_t) p] = 0; applyVolume (p); refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
-                    case 126: part.monoPoly = 0; break;
-                    case 127: part.monoPoly = 1; break;
+                    // Mode messages: like every MIDI receiver, they also act as All Notes Off.
+                    // Omni On / Off don't change the reception (XG: each part has its Rcv CH).
+                    case 124:
+                    case 125: tsf_channel_note_off_all (synth, p); break;
+                    case 126: part.monoPoly = 0; tsf_channel_note_off_all (synth, p); break;
+                    case 127: part.monoPoly = 1; tsf_channel_note_off_all (synth, p); break;
                     default:  tsf_channel_midi_control (synth, p, d1, d2); break; // sustain, RPN, all notes off...
                 }
                 break;

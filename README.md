@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Messages de mode 124 à 127 (0.24.1)
+
+- Omni Off (124), Omni On (125), Mono (126) et Poly (127) coupent maintenant les notes en cours, comme le demande la norme MIDI pour tout message de mode. Mono et Poly changent aussi le mode de la partie (comme EDIT > Mono/Poly). Omni On / Off ne changent pas la réception : en XG, chaque partie garde son Rcv CH.
+
 ## Local Control (CC122) et quatre faders NRPN batterie (0.24.0)
 
 - **Local Control** : le clavier maître et les volets MIXEUR et RPN / NRPN jouent le MU50 par une « liaison locale », comme le clavier d'un synthé joue son propre générateur de sons. Un CC122 à 0 (Local Off) coupe cette liaison : ce qu'on joue à l'écran ne s'affiche plus que dans le moniteur, et « LOCAL OFF (CC122) » s'allume à côté du titre du clavier. Un CC122 à 127 la rétablit. Les note off passent toujours, pour ne pas laisser de note bloquée.

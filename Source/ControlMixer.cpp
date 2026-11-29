@@ -74,7 +74,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
     else
     {
         auto slider = std::make_unique<AssignSlider> (defaultValue, style == 0);
-        slider->setSliderStyle (style == 0 ? juce::Slider::LinearHorizontal
+        slider->setSliderStyle (style == 0 || style == 4 ? juce::Slider::LinearHorizontal
                               : style == 1 ? juce::Slider::LinearVertical
                                            : juce::Slider::RotaryHorizontalVerticalDrag);
         slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 36, 16);
@@ -119,9 +119,12 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     channelButton.setLookAndFeel (look.get());
     addAndMakeVisible (channelButton);
 
-    // style: 0 horizontal, 1 vertical, 2 knob, 3 switch
-    addAssignable ("HORIZONTAL", 10, 64, 0);   // pan, with a notch in the middle
-    addAssignable ("VERTICAL",    7, 100, 1);  // volume
+    // style: 0 horizontal with a centre notch, 4 horizontal, 1 vertical, 2 knob, 3 switch
+    // (resized() lays them out in this order)
+    addAssignable ("HORIZONTAL 1", 10, 64, 0);   // pan, with a notch in the middle
+    addAssignable ("HORIZONTAL 2",  1, 0, 4);    // modulation
+    addAssignable ("VERTICAL 1",    7, 100, 1);  // volume
+    addAssignable ("VERTICAL 2",   11, 127, 1);  // expression
     addAssignable ("ROTATIF 1",  91, 40, 2);   // reverb send
     addAssignable ("ROTATIF 2",  93, 0, 2);    // chorus send
     addAssignable ("SWITCH 1",   64, 0, 3);    // sustain
@@ -248,7 +251,7 @@ void ControlMixer::paint (juce::Graphics& g)
     label ("CANAL", channelButton.getBounds());
 
     for (auto& a : assignables)
-        label (a->title, a->ccButton.getBounds().withWidth (90));
+        label (a->title, a->ccButton.getBounds().withWidth (80));
 
     g.setFont (FrontPanel::panelFont (9.5f, false));
     const auto help = channelButton.getBounds().translated (0, 34).withSize (220, 14);
@@ -262,23 +265,45 @@ void ControlMixer::resized()
     auto area = getLocalBounds().reduced (24, 8);
     area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
 
-    auto left = area.removeFromLeft (236);
+    auto left = area.removeFromLeft (220);
     channelButton.setBounds (left.removeFromTop (22).withWidth (84));
+    area.removeFromLeft (20);
 
-    for (auto& a : assignables)
+    // one control: its CC button on top, the control below
+    auto place = [] (Assignable& a, juce::Rectangle<int> cell)
     {
-        const bool horizontal = a->slider != nullptr && a->slider->isHorizontal();
-        auto cell = area.removeFromLeft (horizontal ? 250 : 96);
-        area.removeFromLeft (24);
+        a.ccButton.setBounds (cell.removeFromTop (22).withWidth (64));
+        cell.removeFromTop (4);
 
-        a->ccButton.setBounds (cell.removeFromTop (22).withWidth (64));
-        cell.removeFromTop (6);
-
-        if (a->toggle != nullptr)
-            a->toggle->setBounds (cell.removeFromTop (34).withWidth (64));
-        else if (horizontal)
-            a->slider->setBounds (cell.removeFromTop (44));
+        if (a.toggle != nullptr)
+            a.toggle->setBounds (cell.removeFromTop (34).withWidth (64));
+        else if (a.slider->isHorizontal())
+            a.slider->setBounds (cell.removeFromTop (44));
         else
-            a->slider->setBounds (cell);
+            a.slider->setBounds (cell);
+    };
+
+    // two horizontal faders, one under the other
+    auto stacked = [&area, &place] (Assignable& top, Assignable& bottom, int width, int height)
+    {
+        auto column = area.removeFromLeft (width);
+        place (top, column.removeFromTop (height));
+        column.removeFromTop (14);   // room for the second label
+        place (bottom, column.removeFromTop (height));
+    };
+
+    auto& a = assignables;
+    stacked (*a[0], *a[1], 240, 70);
+    area.removeFromLeft (28);
+
+    // two vertical faders side by side, then the two knobs
+    for (int i = 2; i < 6; ++i)
+    {
+        const bool knob = a[(size_t) i]->slider->getSliderStyle() != juce::Slider::LinearVertical;
+        place (*a[(size_t) i], area.removeFromLeft (knob ? 80 : 64));
+        area.removeFromLeft (i == 3 || i == 5 ? 28 : 16);
     }
+
+    // the two switches, one under the other
+    stacked (*a[6], *a[7], 80, 60);
 }

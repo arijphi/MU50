@@ -7,8 +7,8 @@
 #include <vector>
 
 // The MIXEUR fold-out: assignable controls, each sending the CC chosen on its
-// button: a horizontal slider (pan, with a notch at the centre), a vertical
-// fader, two knobs and two switches. To show what each controller does.
+// button: two horizontal sliders (the first is pan, with a notch at the centre),
+// two vertical faders, two knobs and two switches. To show what each controller does.
 class ControlMixer : public juce::Component
 {
 public:
@@ -22,7 +22,7 @@ public:
     // A CC received from outside on the mixer's channel moves its control.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 200;
+    static constexpr int preferredHeight = 230;
 
 private:
     class AssignSlider;

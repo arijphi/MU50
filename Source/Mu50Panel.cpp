@@ -1734,11 +1734,12 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             if (s.message.isEmpty())
                 s.message = "(pas de message MIDI)";
 
-            // Our addition for teaching: the same setting as a channel message
-            // (CC or Program Change) on the part's channel, when there is one.
+            // Our choice for teaching: when a channel message (CC or Program
+            // Change) on the part's channel does the same thing, show only that
+            // one; the SysEx is shown only for settings that have no CC.
             const auto cc = channelMessageHex();
-            if (cc.isNotEmpty() && ! s.message.startsWith ("B") && ! s.message.startsWith ("C"))
-                s.message << " CC:" << cc;
+            if (cc.isNotEmpty())
+                s.message = cc;
             break;
         }
 

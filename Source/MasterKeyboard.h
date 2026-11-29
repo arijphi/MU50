@@ -32,7 +32,7 @@ public:
     // little LCD lists it. Message thread.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 196;
+    static constexpr int preferredHeight = 204;
 
 private:
     class Keys;

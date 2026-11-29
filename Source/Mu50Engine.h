@@ -78,6 +78,21 @@ public:
     int getEffectRaw (int ll) const noexcept                { return effectRaw[(size_t) (ll & 0x7F)].load(); }
     int getSystemRaw (int ll) const noexcept                { return systemRaw[(size_t) (ll & 0x7F)].load(); }
 
+    // XG Drum Setup (3n rr ll): per drum note settings, two setups (n = 0, 1).
+    static constexpr int numDrumParams = 16;
+    static int drumDefault (int ll) noexcept;
+    int getDrumRaw (int setup, int note, int ll) const noexcept
+    {
+        return drumRaw[(size_t) (setup & 1)][(size_t) (note & 0x7F)][(size_t) (ll & 0x0F)].load();
+    }
+
+    // Which drum setup a part uses (Part Mode Drum / DrumS1 -> 0, DrumS2 -> 1).
+    int getDrumSetupOfPart (int partIndex) const noexcept { return parts[(size_t) partIndex].partMode.load() == 3 ? 1 : 0; }
+
+    // Last note played on each part (for "choose the drum note by playing it").
+    std::array<std::atomic<int>, 16> lastNoteOn {};
+    std::array<std::atomic<int>, 16> noteOnCount {};
+
     // Front panel "Initialize" and MODE change: everything back to defaults,
     // done by the audio thread at its next block.
     std::atomic<bool> resetRequested { false };
@@ -145,6 +160,17 @@ private:
     juce::Random randomPan;            // audio thread only
 
     using RawBlock = std::array<std::atomic<int>, 128>;
+    std::array<std::array<std::array<std::atomic<int>, 16>, 128>, 2> drumRaw;
+    void resetDrumSetup() noexcept;
+    void applyDrumNote (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
+    void clearVoiceSends (int partIndex, unsigned int firstPlayIndex) noexcept;
+
+    // Per-voice send scaling for drum notes (Drum Setup reverb/chorus/variation sends).
+    struct VoiceSends { float rev = 1.0f, cho = 1.0f, var = 1.0f; };
+    std::vector<VoiceSends> voiceSends;
+    std::vector<float> voiceTemp;
+    std::array<std::vector<float>, numParts> sendCutRev, sendCutCho, sendCutVar;
+    std::array<bool, numParts> partHasSendCut {};
     std::array<RawBlock, numParts> partRaw;
     RawBlock effectRaw;
     RawBlock systemRaw;

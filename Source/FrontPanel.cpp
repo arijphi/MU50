@@ -557,6 +557,7 @@ FrontPanel::RoundButton& FrontPanel::addButton (const juce::String& label, std::
 
 void FrontPanel::timerCallback()
 {
+    panel.followPlayedNotes(); // EDIT > DrumSetup: the note played becomes the note edited
     for (int p = 0; p < Mu50Engine::numParts; ++p)
     {
         const int v = engine.meterVelocity[(size_t) p].exchange (0);

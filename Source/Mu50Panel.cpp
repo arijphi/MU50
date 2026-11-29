@@ -74,10 +74,36 @@ namespace
 //==============================================================================
 // Menus of the EDIT, EFFECT and UTIL modes, after the MU50 owner's manual.
 // Addresses and ranges follow the XG specification.
-const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a)
+const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a) const
+{
+    return menuTable (a, engine.getPart (part).isDrum());
+}
+
+bool Mu50Panel::onDrumSetup() const
+{
+    return (page == Page::params || page == Page::menu || (page == Page::sysex && sysexReturnPage == Page::params))
+        && area == Area::edit && engine.getPart (part).isDrum()
+        && juce::String (currentItem().name) == "DrumSetup";
+}
+
+void Mu50Panel::followPlayedNotes()
+{
+    const int count = engine.noteOnCount[(size_t) part].load();
+
+    if (count != seenNoteCount[(size_t) part])
+    {
+        seenNoteCount[(size_t) part] = count;
+
+        if (onDrumSetup())
+            drumNote = juce::jlimit (13, 84, engine.lastNoteOn[(size_t) part].load());
+    }
+}
+
+const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumPart)
 {
     using F = Fmt;
-    constexpr int sel = -1; // the selected part
+    constexpr int sel = -1;  // the selected part
+    constexpr int note = -2; // the selected drum note
 
     static const std::vector<MenuItem> edit {
         { "Filter", ItemKind::params, {
@@ -113,6 +139,32 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a)
             { "MW PMod",  0x08, sel, 0x20, 0, 127, F::plain },
             { "MW FMod",  0x08, sel, 0x21, 0, 127, F::plain } } } };
 
+    // On a drum part, EDIT also has the Drum Setup: settings for each drum note
+    // (XG 3n rr ll, rr = the note). Choose the note first, or just play it.
+    static const std::vector<MenuItem> editDrum = []
+    {
+        auto items = edit;
+        items.push_back ({ "DrumSetup", ItemKind::params, {
+            { "Note",     -2,   note, 0x00, 13, 84,  F::drumNote },
+            { "PtchCrs",  0x30, note, 0x00, 0, 127, F::signed64 },
+            { "PtchFine", 0x30, note, 0x01, 0, 127, F::signed64 },
+            { "Level",    0x30, note, 0x02, 0, 127, F::plain },
+            { "AltGroup", 0x30, note, 0x03, 0, 127, F::altGroup },
+            { "Pan",      0x30, note, 0x04, 0, 127, F::drumPan },
+            { "RevSend",  0x30, note, 0x05, 0, 127, F::plain },
+            { "ChoSend",  0x30, note, 0x06, 0, 127, F::plain },
+            { "VarSend",  0x30, note, 0x07, 0, 127, F::plain },
+            { "KeyAssgn", 0x30, note, 0x08, 0, 1,   F::keyAssign },
+            { "RcvNtOff", 0x30, note, 0x09, 0, 1,   F::onOff },
+            { "RcvNtOn",  0x30, note, 0x0A, 0, 1,   F::onOff },
+            { "Cutoff",   0x30, note, 0x0B, 0, 127, F::signed64 },
+            { "Resonanc", 0x30, note, 0x0C, 0, 127, F::signed64 },
+            { "Attack",   0x30, note, 0x0D, 0, 127, F::signed64 },
+            { "Decay1",   0x30, note, 0x0E, 0, 127, F::signed64 },
+            { "Decay2",   0x30, note, 0x0F, 0, 127, F::signed64 } } });
+        return items;
+    }();
+
     static const std::vector<MenuItem> effect {
         { "Reverb", ItemKind::params, {
             { "RevType",  0x02, 0x01, 0x00, 0, (int) reverbTypes.size() - 1, F::revType },
@@ -142,7 +194,7 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a)
 
     switch (a)
     {
-        case Area::edit:   return edit;
+        case Area::edit:   return drumPart ? editDrum : edit;
         case Area::effect: return effect;
         case Area::util:   return util;
     }
@@ -353,24 +405,37 @@ void Mu50Panel::setValue (Param p, int v)
 }
 
 //==============================================================================
+// The menu can get shorter under the cursor (DrumSetup goes away when the
+// part stops being a drum part), so always read the position through this.
+int Mu50Panel::menuPos() const
+{
+    return juce::jlimit (0, (int) menuFor (area).size() - 1, menuIndex[(size_t) area]);
+}
+
 const Mu50Panel::MenuItem& Mu50Panel::currentItem() const
 {
-    const auto& menu = menuFor (area);
-    return menu[(size_t) juce::jlimit (0, (int) menu.size() - 1, menuIndex[(size_t) area])];
+    return menuFor (area)[(size_t) menuPos()];
 }
 
 const Mu50Panel::EditParam& Mu50Panel::currentEditParam() const
 {
     const auto& params = currentItem().params;
-    const int index = paramIndex[(size_t) area][(size_t) menuIndex[(size_t) area]];
+    const int index = paramIndex[(size_t) area][(size_t) menuPos()];
     return params[(size_t) juce::jlimit (0, (int) params.size() - 1, index)];
 }
 
 int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
 {
     if (pendingEdit.param == &p && (p.mm != -1 || pendingEdit.part == partIndex)
+        && (p.mm != -2 || pendingEdit.note == drumNote)
         && juce::Time::getMillisecondCounter() - pendingEdit.time < pendingMs)
         return pendingEdit.value;
+
+    if (p.hh == -2)
+        return drumNote;
+
+    if (p.hh == 0x30)
+        return engine.getDrumRaw (engine.getDrumSetupOfPart (partIndex), drumNote, p.ll);
 
     if (p.fmt == Fmt::devNo)
         return engine.deviceNumber.load();
@@ -420,8 +485,9 @@ Mu50Panel::Bytes Mu50Panel::editMessage (const EditParam& p, int v) const
     if (p.hh < 0)
         return {};
 
-    const int mm = p.mm < 0 ? part : p.mm;
-    auto bytes = xg (p.hh, mm, p.ll, v);
+    const int mm = p.mm == -1 ? part : p.mm == -2 ? drumNote : p.mm;
+    const int hh = p.hh == 0x30 ? 0x30 + engine.getDrumSetupOfPart (part) : p.hh;
+    auto bytes = xg (hh, mm, p.ll, v);
     bytes.pop_back(); // F7
     bytes.pop_back(); // the single data byte, replaced below if needed
 
@@ -470,7 +536,13 @@ void Mu50Panel::setEditValue (const EditParam& p, int v)
         return;
     }
 
-    pendingEdit = { part, &p, v, juce::Time::getMillisecondCounter() };
+    if (p.hh == -2)
+    {
+        drumNote = v;
+        return;
+    }
+
+    pendingEdit = { part, drumNote, &p, v, juce::Time::getMillisecondCounter() };
     send (editMessage (p, v));
 }
 
@@ -487,6 +559,10 @@ juce::String Mu50Panel::formatEdit (const EditParam& p, int v) const
         case Fmt::varPart:    return v >= 16 ? "off" : juce::String (v + 1);
         case Fmt::devNo:      return v >= deviceAll ? "all" : juce::String (v + 1);
         case Fmt::note:       return noteName (v);
+        case Fmt::drumNote:   return noteName (v) + " (" + juce::String (v) + ")";
+        case Fmt::drumPan:    return v == 0 ? "Rnd" : v == 64 ? "C" : v < 64 ? "L" + juce::String (64 - v) : "R" + juce::String (v - 64);
+        case Fmt::altGroup:   return v == 0 ? "off" : juce::String (v);
+        case Fmt::keyAssign:  return v == 0 ? "single" : "multi";
         case Fmt::detune:     return tenths (v - 128) + "Hz";
         case Fmt::masterTune: return tenths (v - 1024);
         case Fmt::pan:        return v == 64 ? "C" : v < 64 ? "L" + juce::String (64 - v) : "R" + juce::String (v - 64);
@@ -691,7 +767,7 @@ void Mu50Panel::pressSelect (int delta)
 
         case Page::params:
         {
-            auto& i = paramIndex[(size_t) area][(size_t) menuIndex[(size_t) area]];
+            auto& i = paramIndex[(size_t) area][(size_t) menuPos()];
             i = juce::jlimit (0, (int) currentItem().params.size() - 1, i + delta);
             return;
         }
@@ -881,7 +957,7 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
             for (size_t i = 0; i < menu.size(); ++i)
                 list.items.push_back ({ (int) i, menu[i].name });
 
-            list.current = menuIndex[(size_t) area];
+            list.current = menuPos();
             break;
         }
 
@@ -1087,7 +1163,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
         case Page::menu:
         {
             const auto& menu = menuFor (area);
-            const int i = menuIndex[(size_t) area];
+            const int i = menuPos();
             s.leftTitle = areaName (area);
             s.leftSub = area == Area::edit ? partLabel : juce::String();
             s.line1 = arrow + menu[(size_t) i].name;
@@ -1098,12 +1174,17 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
         case Page::params:
         {
             const auto& ep = currentEditParam();
-            const int v = getEditValue (ep);
+            const int editValue = getEditValue (ep);
             s.leftTitle = currentItem().name;
             s.line1 = arrow + ep.name;
-            s.line2 = "=" + formatEdit (ep, v);
+            s.line2 = "=" + formatEdit (ep, editValue);
 
-            if (ep.mm < 0)
+            if (ep.mm == -2)
+            {
+                // Drum Setup: the left block shows which drum note is being edited.
+                s.leftSub = noteName (drumNote) + " (" + juce::String (drumNote) + ")";
+            }
+            else if (ep.mm == -1)
             {
                 // Per-part parameter: a bar for each of the 16 parts, like the real LCD.
                 s.hasPartBars = true;
@@ -1116,7 +1197,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
                 s.leftSub = areaName (area);
 
                 // Variation as an insertion with no part chosen: nothing can be heard.
-                if (area == Area::effect && menuIndex[(size_t) area] == 2
+                if (area == Area::effect && menuPos() == 2
                     && engine.getEffectRaw (0x5A) == 0 && engine.getEffectRaw (0x5B) > 15)
                     s.leftSub = "Part:off";
             }

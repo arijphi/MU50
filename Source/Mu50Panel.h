@@ -95,6 +95,11 @@ public:
     void nudgeIcon (const juce::String& icon, int delta);
     void resetIcon (const juce::String& icon);   // double-click: XG default value
 
+    // EDIT > DrumSetup: the drum note being edited follows the notes played
+    // on the part. Call regularly (the editor's timer).
+    void followPlayedNotes();
+    int getDrumNote() const noexcept { return drumNote; }
+
     // A click on the LCD text opens a list of everything that can be chosen
     // there, instead of stepping with SELECT / VALUE.
     struct Choice { int value; juce::String label; };
@@ -121,12 +126,15 @@ public:
 
     // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
-                     revType, choType, varType, varConnect, varPart, pan, devNo };
+                     revType, choType, varType, varConnect, varPart, pan, devNo,
+                     drumNote, drumPan, altGroup, keyAssign };
 
     struct EditParam
     {
         const char* name;   // LCD name, at most 8 characters
-        int hh, mm, ll;     // XG address; mm = -1: the selected part; hh = -1: not a MIDI parameter
+        int hh, mm, ll;     // XG address; mm = -1: the selected part, -2: the selected drum note;
+                            // hh = -1: not a MIDI parameter, -2: the drum note selector;
+                            // hh = 0x30: Drum Setup (0x30 or 0x31, after the part's mode)
         int min, max;
         Fmt fmt;
     };
@@ -164,7 +172,10 @@ private:
     std::function<void (const Bytes&)> send;
 
     // EDIT / EFFECT / UTIL
-    static const std::vector<MenuItem>& menuFor (Area);
+    const std::vector<MenuItem>& menuFor (Area) const;   // EDIT has DrumSetup on a drum part
+    static const std::vector<MenuItem>& menuTable (Area, bool drumPart);
+    bool onDrumSetup() const;
+    int menuPos() const;
     static juce::String areaName (Area);
     const MenuItem& currentItem() const;
     const EditParam& currentEditParam() const;
@@ -203,6 +214,10 @@ private:
     struct Pending { int part = -1; Param param = Param::volume; int value = 0; juce::uint32 time = 0; };
     Pending pending;
 
-    struct PendingEdit { int part = -1; const EditParam* param = nullptr; int value = 0; juce::uint32 time = 0; };
+    struct PendingEdit { int part = -1; int note = -1; const EditParam* param = nullptr; int value = 0; juce::uint32 time = 0; };
+
+    // Drum Setup
+    int drumNote = 36;                         // C1, the bass drum
+    std::array<int, 16> seenNoteCount {};
     PendingEdit pendingEdit;
 };

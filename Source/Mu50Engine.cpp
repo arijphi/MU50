@@ -56,6 +56,7 @@ Mu50Engine::Mu50Engine()
     }
 
     resetEffectAndSystemDefaults();
+    resetDrumSetup();
 }
 
 Mu50Engine::~Mu50Engine()
@@ -95,6 +96,16 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
 
     for (auto* v : { &revL, &revR, &choL, &choR, &varL, &varR, &insL, &insR })
         v->assign ((size_t) chunkSize, 0.0f);
+
+    for (int p = 0; p < numParts; ++p)
+    {
+        sendCutRev[(size_t) p].assign ((size_t) chunkSize * 2, 0.0f);
+        sendCutCho[(size_t) p].assign ((size_t) chunkSize * 2, 0.0f);
+        sendCutVar[(size_t) p].assign ((size_t) chunkSize * 2, 0.0f);
+    }
+
+    voiceTemp.assign ((size_t) chunkSize * 2, 0.0f);
+    voiceSends.assign ((size_t) (synth != nullptr ? synth->voiceNum + maxPolyphony * 4 : maxPolyphony * 4), {});
 
     reverbFx.prepare (sampleRate);
     chorusFx.prepare (sampleRate);
@@ -168,12 +179,41 @@ void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
     for (auto& b : partBuffers)
         std::fill (b.begin(), b.begin() + n * 2, 0.0f);
 
+    partHasSendCut.fill (false);
+
     for (int i = 0; i < synth->voiceNum; ++i)
     {
         auto* v = synth->voices + i;
 
-        if (v->playingPreset != -1 && v->playingChannel >= 0 && v->playingChannel < numParts)
-            tsf_voice_render (synth, v, partBuffers[(size_t) v->playingChannel].data(), n);
+        if (v->playingPreset == -1 || v->playingChannel < 0 || v->playingChannel >= numParts)
+            continue;
+
+        const int p = v->playingChannel;
+        const VoiceSends vs = (size_t) i < voiceSends.size() ? voiceSends[(size_t) i] : VoiceSends {};
+
+        if (vs.rev >= 1.0f && vs.cho >= 1.0f && vs.var >= 1.0f)
+        {
+            tsf_voice_render (synth, v, partBuffers[(size_t) p].data(), n);
+            continue;
+        }
+
+        // A drum note with its own (lower) effect sends: render it apart, add it to
+        // its part, and remember how much of it must not reach each effect.
+        if (! partHasSendCut[(size_t) p])
+        {
+            partHasSendCut[(size_t) p] = true;
+            std::fill (sendCutRev[(size_t) p].begin(), sendCutRev[(size_t) p].begin() + n * 2, 0.0f);
+            std::fill (sendCutCho[(size_t) p].begin(), sendCutCho[(size_t) p].begin() + n * 2, 0.0f);
+            std::fill (sendCutVar[(size_t) p].begin(), sendCutVar[(size_t) p].begin() + n * 2, 0.0f);
+        }
+
+        std::fill (voiceTemp.begin(), voiceTemp.begin() + n * 2, 0.0f);
+        tsf_voice_render (synth, v, voiceTemp.data(), n);
+
+        juce::FloatVectorOperations::add (partBuffers[(size_t) p].data(), voiceTemp.data(), n * 2);
+        juce::FloatVectorOperations::addWithMultiply (sendCutRev[(size_t) p].data(), voiceTemp.data(), 1.0f - vs.rev, n * 2);
+        juce::FloatVectorOperations::addWithMultiply (sendCutCho[(size_t) p].data(), voiceTemp.data(), 1.0f - vs.cho, n * 2);
+        juce::FloatVectorOperations::addWithMultiply (sendCutVar[(size_t) p].data(), voiceTemp.data(), 1.0f - vs.var, n * 2);
     }
 
     // 2. Mix the parts: dry sound, and the sends to the three effects.
@@ -221,9 +261,18 @@ void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
                 left[i] += 0.5f * (l + r) * dry;
             }
 
-            revL[(size_t) i] += l * rs; revR[(size_t) i] += r * rs;
-            choL[(size_t) i] += l * cs; choR[(size_t) i] += r * cs;
-            varL[(size_t) i] += l * vs; varR[(size_t) i] += r * vs;
+            float rl = l, rr = r, cl = l, cr = r, vl = l, vr = r;
+
+            if (partHasSendCut[(size_t) p])
+            {
+                rl -= sendCutRev[(size_t) p][(size_t) (2 * i)]; rr -= sendCutRev[(size_t) p][(size_t) (2 * i + 1)];
+                cl -= sendCutCho[(size_t) p][(size_t) (2 * i)]; cr -= sendCutCho[(size_t) p][(size_t) (2 * i + 1)];
+                vl -= sendCutVar[(size_t) p][(size_t) (2 * i)]; vr -= sendCutVar[(size_t) p][(size_t) (2 * i + 1)];
+            }
+
+            revL[(size_t) i] += rl * rs; revR[(size_t) i] += rr * rs;
+            choL[(size_t) i] += cl * cs; choR[(size_t) i] += cr * cs;
+            varL[(size_t) i] += vl * vs; varR[(size_t) i] += vr * vs;
         }
     }
 
@@ -342,8 +391,24 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     if (part.pan.load() == 0 && synth->channels != nullptr && p < synth->channels->channelNum)
                         synth->channels->channels[p].panOffset = randomPan.nextFloat() - 0.5f;
 
+                    // Remembered even for a muted drum note, so it can still be
+                    // chosen on the Drum Setup page by playing it.
+                    lastNoteOn[(size_t) p] = d1;
+                    noteOnCount[(size_t) p].fetch_add (1);
+
+                    // Drum Setup: a drum note can be set not to receive note-on.
+                    if (part.isDrum() && getDrumRaw (getDrumSetupOfPart (p), d1, 0x0A) == 0)
+                        break;
+
                     playingKey[(size_t) p][(size_t) d1] = (juce::int8) key;
+                    const unsigned int firstPlayIndex = synth->voicePlayIndex;
                     tsf_channel_note_on (synth, p, key, (float) d2 / 127.0f);
+
+                    if (part.isDrum())
+                        applyDrumNote (p, key, firstPlayIndex);
+                    else
+                        clearVoiceSends (p, firstPlayIndex);
+
                     meterVelocity[(size_t) p] = d2;
                     break;
                 }
@@ -352,6 +417,9 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
             case 0x80:
             {
                 auto& k = playingKey[(size_t) p][(size_t) d1];
+
+                if (part.isDrum() && getDrumRaw (getDrumSetupOfPart (p), d1, 0x09) == 0)
+                    break; // this drum note ignores note-off: it plays to its end
 
                 if (k >= 0)
                     tsf_channel_note_off (synth, p, k);
@@ -469,7 +537,11 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
         return;
     }
 
-    // 3n (drum setup): later steps.
+    if ((hh == 0x30 || hh == 0x31) && mm < 128 && ll < numDrumParams)   // Drum Setup
+    {
+        drumRaw[(size_t) (hh & 1)][(size_t) mm][(size_t) ll] = value;
+        return;
+    }
 }
 
 void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
@@ -529,6 +601,7 @@ void Mu50Engine::resetAll() noexcept
     chorusReturn = 0x40;
     variationReturn = 0x40;
     resetEffectAndSystemDefaults();
+    resetDrumSetup();
 
     for (int p = 0; p < numParts; ++p)
         resetPart (p);
@@ -727,4 +800,73 @@ juce::String Mu50Engine::getPresetName (int bank, int program) const
 
     const char* name = tsf_bank_get_presetname (synth, bank, program);
     return name != nullptr ? juce::String (name).trim() : juce::String();
+}
+
+//==============================================================================
+int Mu50Engine::drumDefault (int ll) noexcept
+{
+    switch (ll)
+    {
+        case 0x00: case 0x01: return 0x40;           // pitch coarse / fine: 0
+        case 0x02: return 0x7F;                      // level
+        case 0x03: return 0;                         // alternate group: off
+        case 0x04: return 0x40;                      // pan (as in the kit)
+        case 0x05: case 0x06: case 0x07: return 0x7F; // effect sends: all of the part's send
+        case 0x08: return 1;                         // key assign: multi
+        case 0x09: return 0;                         // receive note off: off (drums play out)
+        case 0x0A: return 1;                         // receive note on
+        default:   return 0x40;                      // filter / EG offsets
+    }
+}
+
+void Mu50Engine::resetDrumSetup() noexcept
+{
+    for (auto& setup : drumRaw)
+        for (auto& note : setup)
+            for (int ll = 0; ll < numDrumParams; ++ll)
+                note[(size_t) ll] = drumDefault (ll);
+}
+
+// A voice slot used before by a drum note with its own sends: back to full sends.
+void Mu50Engine::clearVoiceSends (int p, unsigned int firstPlayIndex) noexcept
+{
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceSends.size(); ++i)
+    {
+        const auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
+            voiceSends[(size_t) i] = {};
+    }
+}
+
+void Mu50Engine::applyDrumNote (int p, int key, unsigned int firstPlayIndex) noexcept
+{
+    const int setup = getDrumSetupOfPart (p);
+    auto raw = [&] (int ll) { return getDrumRaw (setup, key, ll); };
+
+    const double cents = (raw (0x00) - 0x40) * 100.0 + (raw (0x01) - 0x40);
+    const float gainDB = raw (0x02) >= 127 ? 0.0f : 20.0f * std::log10 (juce::jmax (1, raw (0x02)) / 127.0f);
+    const int pan = raw (0x04);
+    const bool panChanged = pan != 0x40;
+
+    for (int i = 0; i < synth->voiceNum; ++i)
+    {
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset == -1 || v->playingChannel != p || v->playIndex < firstPlayIndex)
+            continue;
+
+        v->pitchInputTimecents += cents;
+        v->noteGainDB += gainDB;
+
+        if (panChanged)
+        {
+            const float pos = pan == 0 ? randomPan.nextFloat() : (float) (pan - 1) / 126.0f; // 0 = left .. 1 = right
+            v->panFactorLeft  = std::sqrt (1.0f - pos);
+            v->panFactorRight = std::sqrt (pos);
+        }
+
+        if ((size_t) i < voiceSends.size())
+            voiceSends[(size_t) i] = { raw (0x05) / 127.0f, raw (0x06) / 127.0f, raw (0x07) / 127.0f };
+    }
 }

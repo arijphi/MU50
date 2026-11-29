@@ -19,6 +19,18 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Drum Setup : régler chaque instrument de batterie (0.7.0)
+
+Sur une partie en mode batterie (la 10 par défaut), **EDIT** propose une rubrique de plus, **DrumSetup**, comme sur le vrai MU50. On y règle une note du kit à la fois (grosse caisse, caisse claire, charleston…) :
+
+- **Note** : l'instrument réglé. Le plus simple est de **jouer la note** sur la partie : elle est choisie toute seule. Elle reste affichée à gauche de l'écran.
+- **PtchCrs / PtchFine** : accord en demi-tons et en centièmes (réaccorder une grosse caisse ou une caisse claire).
+- **Level**, **Pan** (Rnd = aléatoire à chaque coup ; C = placement d'origine du kit), **RevSend**, **ChoSend**, **VarSend** : niveau, place stéréo et envois d'effets propres à cette note.
+- **RcvNtOn / RcvNtOff** : la note répond ou non au note on / note off. Par défaut, comme en XG, les batteries ignorent le note off et sonnent jusqu'au bout.
+- **AltGroup, KeyAssgn, Cutoff, Resonanc, Attack, Decay1, Decay2** : affichés et envoyés en SysEx, pas encore entendus.
+
+Les messages sont des SysEx `F0 43 10 4C 3n rr ll vv F7` : n = 0 (Drum Setup 1, modes Drum et DrumS1) ou 1 (DrumS2), rr = numéro de la note, ll = paramètre. Le double ENTER les montre comme partout ailleurs. Ces réglages sont sauvés avec le projet.
+
 ## Listes au clic, jack branché, marche/arrêt (0.6.1)
 
 - **Clic sur le texte de l'écran** : une liste s'ouvre avec tout ce qu'on peut choisir à cet endroit. Sur BANK ou PGM# : tous les sons de la banque avec leur numéro et leur nom, et les autres banques dans « Choisir une banque » (kits pour une partie batterie). Sur les autres paramètres : toutes les valeurs. Dans les menus EDIT / EFFECT / UTIL / MODE : les rubriques. Chaque choix envoie le même SysEx que les boutons.

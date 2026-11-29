@@ -315,6 +315,13 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
             out.push_back ({ (juce::uint8) (0xB0 | ch), 0x0B, (juce::uint8) pt.expression.load() });
     }
 
+    // Drum Setup: only the drum notes settings that were changed.
+    for (int setup = 0; setup < 2; ++setup)
+        for (int note = 0; note < 128; ++note)
+            for (int ll = 0; ll < Mu50Engine::numDrumParams; ++ll)
+                if (const int v = engine.getDrumRaw (setup, note, ll); v != Mu50Engine::drumDefault (ll))
+                    xg (0x30 + setup, note, ll, { v });
+
     return out;
 }
 

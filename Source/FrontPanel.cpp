@@ -327,14 +327,35 @@ namespace
         {
             auto r = b.getLocalBounds().toFloat().reduced (1.5f);
             softShadow (g, r, 4.0f, 2.0f, 0.8f, 1.0f);
-            g.setGradientFill (juce::ColourGradient (down ? juce::Colour (0xff141416) : juce::Colour (over ? 0xff3a3a40 : 0xff303035),
-                                                     0, r.getY(), down ? juce::Colour (0xff26262a) : juce::Colour (0xff121214),
+            const bool latched = b.getClickingTogglesState() && b.getToggleState();
+            const bool in = down || latched;   // a latched toggle stays pushed in
+            g.setGradientFill (juce::ColourGradient (in ? juce::Colour (0xff141416) : juce::Colour (over ? 0xff3a3a40 : 0xff303035),
+                                                     0, r.getY(), in ? juce::Colour (0xff26262a) : juce::Colour (0xff121214),
                                                      0, r.getBottom(), false));
             g.fillRoundedRectangle (r, 4.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.12f));
+            g.setColour (juce::Colours::white.withAlpha (in ? 0.05f : 0.12f));
             g.drawLine (r.getX() + 4, r.getY() + 0.8f, r.getRight() - 4, r.getY() + 0.8f, 1.0f);
             g.setColour (juce::Colours::black);
             g.drawRoundedRectangle (r, 4.0f, 1.0f);
+
+            // Toggles carry a small LED, lit in the LCD's green when ON.
+            if (b.getClickingTogglesState())
+            {
+                const juce::Rectangle<float> led (r.getX() + 6.0f, r.getCentreY() - 2.5f, 5.0f, 5.0f);
+                if (latched)
+                {
+                    g.setColour (juce::Colour (0xffa8d84a).withAlpha (0.35f));
+                    g.fillEllipse (led.expanded (2.5f));
+                    g.setColour (juce::Colour (0xffc8f060));
+                }
+                else
+                {
+                    g.setColour (juce::Colour (0xff1e2a14));
+                }
+                g.fillEllipse (led);
+                g.setColour (juce::Colours::black.withAlpha (0.6f));
+                g.drawEllipse (led, 0.6f);
+            }
         }
 
         juce::Font getPopupMenuFont() override

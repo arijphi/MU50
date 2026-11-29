@@ -116,7 +116,7 @@ private:
 
     Mu50Panel panel { engine, [this] (const Mu50Panel::Bytes& bytes)
     {
-        if (! bytes.empty() && bytes[0] == 0xF0)
+        if (! bytes.empty())
             monitor.push (SysExMonitor::Source::panel, bytes.data(), (int) bytes.size());
 
         panelMidi.push (bytes.data(), (int) bytes.size());

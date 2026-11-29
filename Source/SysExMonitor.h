@@ -4,7 +4,8 @@
 #include <array>
 #include <atomic>
 
-// Collects the SysEx messages the plugin receives, without allocating memory
+// Collects the MIDI messages the plugin receives (all of them: notes,
+// controllers, SysEx...), without allocating memory
 // on the audio thread or the MIDI thread. The editor drains it on a timer.
 //
 // Three independent single-producer FIFOs: one fed by Logic (processBlock),
@@ -17,12 +18,22 @@ public:
 
     struct Entry
     {
-        static constexpr int maxBytes = 128;
+        static constexpr int maxBytes = 96;
         std::array<juce::uint8, maxBytes> data {};
         int size = 0;          // bytes stored (may be truncated)
         int originalSize = 0;  // bytes actually received
         Source source = Source::host;
+        double timeMs = 0.0;   // when it arrived (Time::getMillisecondCounterHiRes)
     };
+
+    // Kinds of messages, for the monitor's filters.
+    enum class Kind { note, controller, program, pitchBend, aftertouch, sysex, other, numKinds };
+    static Kind kindOf (const Entry& e) noexcept;
+    static int channelOf (const Entry& e) noexcept;   // 0-15, or -1
+
+    // "Note On", "CC", "Program"... and the details ("C4  vel 100", "7 Volume = 100").
+    static juce::String typeName (const Entry& e);
+    static juce::String details (const Entry& e);
 
     // Called from the audio thread (source = host) or the MIDI thread (source = midiPort).
     void push (Source source, const juce::uint8* bytes, int numBytes) noexcept;
@@ -37,7 +48,7 @@ public:
     static juce::String describe (const Entry& e);
 
 private:
-    static constexpr int capacity = 256;
+    static constexpr int capacity = 1024;
 
     struct Queue
     {

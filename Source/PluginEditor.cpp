@@ -1,5 +1,19 @@
 #include "PluginEditor.h"
+#include <algorithm>
 
+namespace
+{
+    const char* const kindLabels[] = { "Notes", "CC", "Prog", "Pitch", "AT", "SysEx", "Autres" };
+    const char* const kindTips[] = { "Note On / Note Off", "Controleurs (CC 0-127)", "Program Change",
+                                     "Pitch Bend", "Aftertouch (canal et polyphonique)",
+                                     "Messages exclusifs F0 ... F7 (XG, GM, GS...)", "Messages systeme (horloge, Start/Stop...)" };
+    const char* const sourceLabels[] = { "Logic", "Port", "Facade" };
+    const char* const sourceTips[] = { "Messages envoyes par la piste Logic", "Messages recus par un port MIDI (MU50 Emu, IAC...)",
+                                       "Messages produits par les boutons de la facade" };
+    const char* const sourceShort[] = { "LOG ", "PORT", "FAC " };
+
+    juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
+}
 
 MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
@@ -9,26 +23,75 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
 
     // Under the unit, the monitor is like an extension of it: same case, buttons, printing.
     look = FrontPanel::makeLook();
-    copyButton.setLookAndFeel (look.get());
-    clearButton.setLookAndFeel (look.get());
-    monitorToggle.setLookAndFeel (look.get());
 
+    auto makeToggle = [this] (juce::TextButton& b, const juce::String& tip)
+    {
+        b.setClickingTogglesState (true);
+        b.setToggleState (true, juce::dontSendNotification);
+        b.setTooltip (tip);
+        b.setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        b.onClick = [this] { filtersChanged(); };
+    };
+
+    for (int k = 0; k < numKinds; ++k)
+        makeToggle (*kindButtons.add (new juce::TextButton (kindLabels[k])), kindTips[k]);
+
+    for (int s = 0; s < 3; ++s)
+        makeToggle (*sourceButtons.add (new juce::TextButton (sourceLabels[s])), sourceTips[s]);
+
+    allButton.setTooltip ("Tout afficher : tous les types, toutes les sources, tous les canaux");
+    allButton.onClick = [this]
+    {
+        for (auto* b : kindButtons)   b->setToggleState (true, juce::dontSendNotification);
+        for (auto* b : sourceButtons) b->setToggleState (true, juce::dontSendNotification);
+        channelFilter = -1;
+        filtersChanged();
+    };
+
+    channelButton.setTooltip ("N'afficher qu'un canal MIDI");
+    channelButton.onClick = [this] { showChannelMenu(); };
+
+    pauseButton.setClickingTogglesState (true);
+    pauseButton.setTooltip ("Fige l'affichage. Les messages continuent d'etre enregistres.");
+    pauseButton.onClick = [this]
+    {
+        if (! pauseButton.getToggleState())
+            scrollOffset = 0;
+        repaint (monitorArea);
+    };
+
+    copyButton.setTooltip ("Copie la ligne selectionnee (clic dans la liste), ou sinon toutes les lignes affichees");
     copyButton.onClick = [this]
     {
-        if (lastHex.isNotEmpty())
-            juce::SystemClipboard::copyTextToClipboard (lastHex);
+        if (selected != nullptr)
+        {
+            juce::SystemClipboard::copyTextToClipboard (selected->hex);
+            return;
+        }
+
+        juce::StringArray text;
+        for (auto* line : visibleLines())
+            text.add (formatLine (*line).trimEnd());
+        juce::SystemClipboard::copyTextToClipboard (text.joinIntoString ("\n"));
     };
 
     clearButton.onClick = [this]
     {
-        lines.clear();
-        lastHex.clear();
-        repaint();
+        history.clear();
+        counts.fill (0);
+        selected = nullptr;
+        scrollOffset = 0;
+        startMs = 0.0;
+        repaint (monitorArea);
     };
 
-    addAndMakeVisible (copyButton);
-    addAndMakeVisible (clearButton);
+    for (auto* b : monitorButtons())
+    {
+        b->setLookAndFeel (look.get());
+        addAndMakeVisible (b);
+    }
 
+    monitorToggle.setLookAndFeel (look.get());
     monitorToggle.setClickingTogglesState (false);
     monitorToggle.onClick = [this]
     {
@@ -37,6 +100,7 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     };
     addAndMakeVisible (monitorToggle);
 
+    filtersChanged();
     updateSize();
     startTimerHz (20);
 
@@ -56,43 +120,177 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
 
 MU50EmuEditor::~MU50EmuEditor()
 {
-    copyButton.setLookAndFeel (nullptr);
-    clearButton.setLookAndFeel (nullptr);
+    for (auto* b : monitorButtons())
+        b->setLookAndFeel (nullptr);
+
     monitorToggle.setLookAndFeel (nullptr);
+}
+
+std::vector<juce::Button*> MU50EmuEditor::monitorButtons() const
+{
+    auto* self = const_cast<MU50EmuEditor*> (this);
+    std::vector<juce::Button*> list { &self->allButton };
+
+    for (auto* b : kindButtons)   list.push_back (b);
+    for (auto* b : sourceButtons) list.push_back (b);
+
+    list.insert (list.end(), { &self->channelButton, &self->pauseButton, &self->copyButton, &self->clearButton });
+    return list;
 }
 
 void MU50EmuEditor::updateSize()
 {
     const bool show = processor.monitorVisible;
     monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "\xe2\x96\xbe Moniteur MIDI" : "\xe2\x96\xb8 Moniteur MIDI"));
-    copyButton.setVisible (show);
-    clearButton.setVisible (show);
+
+    for (auto* b : monitorButtons())
+        b->setVisible (show);
+
     setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight + (show ? monitorHeight : 0));
+}
+
+//==============================================================================
+bool MU50EmuEditor::passes (const Line& line) const noexcept
+{
+    return kindButtons[(int) line.kind]->getToggleState()
+        && sourceButtons[(int) line.source]->getToggleState()
+        && (channelFilter < 0 || line.channel == channelFilter);
+}
+
+std::vector<const MU50EmuEditor::Line*> MU50EmuEditor::visibleLines() const
+{
+    std::vector<const Line*> list;
+
+    for (const auto& line : history)
+        if (passes (line))
+            list.push_back (&line);
+
+    return list;
+}
+
+juce::String MU50EmuEditor::formatLine (const Line& line) const
+{
+    juce::String text;
+    text << juce::String ((line.timeMs - startMs) / 1000.0, 3).paddedLeft (' ', 8) << "  "
+         << sourceShort[(int) line.source] << "  "
+         << line.type.paddedRight (' ', 10) << ' '
+         << (line.channel < 0 ? juce::String ("--") : juce::String (line.channel + 1).paddedLeft (' ', 2)) << "  ";
+
+    if (line.kind == SysExMonitor::Kind::sysex || line.kind == SysExMonitor::Kind::other)
+        text << line.details;
+    else
+        text << line.details.paddedRight (' ', 24) << line.hex;
+
+    return text;
+}
+
+void MU50EmuEditor::filtersChanged()
+{
+    channelButton.setButtonText (channelFilter < 0 ? juce::String ("Canal : tous") : "Canal : " + juce::String (channelFilter + 1));
+    scrollOffset = 0;
+    selected = nullptr;
+    repaint (monitorArea);
+}
+
+void MU50EmuEditor::showChannelMenu()
+{
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (look.get());
+    menu.addItem (1, "Tous les canaux", true, channelFilter < 0);
+    menu.addSeparator();
+
+    for (int ch = 0; ch < 16; ++ch)
+        menu.addItem (ch + 2, "Canal " + juce::String (ch + 1), true, channelFilter == ch);
+
+    juce::Component::SafePointer<MU50EmuEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
+    {
+        if (safe == nullptr || result == 0)
+            return;
+
+        safe->channelFilter = result - 2;
+        safe->filtersChanged();
+    });
+}
+
+int MU50EmuEditor::logRows() const noexcept
+{
+    return juce::jmax (1, (logArea.getHeight() - 24) / 15 - 1);   // minus the column header
+}
+
+void MU50EmuEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (! processor.monitorVisible || ! logArea.contains (e.getPosition()))
+        return;
+
+    const int total = (int) visibleLines().size();
+    const int step = juce::roundToInt (-wheel.deltaY * 20.0f);
+    scrollOffset = juce::jlimit (0, juce::jmax (0, total - logRows()), scrollOffset + (step != 0 ? step : (wheel.deltaY > 0 ? -1 : 1)));
+    repaint (logArea);
+}
+
+void MU50EmuEditor::mouseDown (const juce::MouseEvent& e)
+{
+    if (! processor.monitorVisible || ! logArea.contains (e.getPosition()))
+        return;
+
+    const auto lcd = logArea.reduced (16, 12);
+    const int row = (e.y - lcd.getY()) / 15 - 1;   // first row is the column header
+    const auto list = visibleLines();
+    const int index = scrollOffset + row;
+
+    const Line* hit = (row >= 0 && row < logRows() && index < (int) list.size()) ? list[(size_t) index] : nullptr;
+    selected = (hit == selected) ? nullptr : hit;
+    repaint (logArea);
 }
 
 void MU50EmuEditor::timerCallback()
 {
     bool changed = false;
-    SysExMonitor::Entry e;
+    SysExMonitor::Entry incoming;
+    const bool frozen = pauseButton.getToggleState() || scrollOffset > 0;
 
-    while (processor.getMonitor().pop (e))
+    // The three sources have their own queues: put their messages back in
+    // the order they arrived.
+    std::vector<SysExMonitor::Entry> fresh;
+
+    while (processor.getMonitor().pop (incoming))
+        fresh.push_back (incoming);
+
+    std::stable_sort (fresh.begin(), fresh.end(), [] (const auto& a, const auto& b) { return a.timeMs < b.timeMs; });
+
+    for (const auto& e : fresh)
     {
         Line line;
-        line.source = e.source == SysExMonitor::Source::host     ? "Logic"
-                    : e.source == SysExMonitor::Source::midiPort ? "Port MIDI"
-                                                                 : "Facade";
+        line.timeMs = e.timeMs;
+        line.source = e.source;
+        line.kind = SysExMonitor::kindOf (e);
+        line.channel = SysExMonitor::channelOf (e);
+        line.type = SysExMonitor::typeName (e);
+        line.details = SysExMonitor::details (e);
         line.hex = SysExMonitor::toHex (e);
-        line.description = SysExMonitor::describe (e);
 
-        lastHex = line.hex;
-        lines.push_front (std::move (line));
+        if (history.empty() && startMs <= 0.0)
+            startMs = e.timeMs;
 
-        while ((int) lines.size() > maxLines)
-            lines.pop_back();
+        ++counts[(size_t) line.kind];
+
+        // Paused or scrolled back: keep the same lines on screen.
+        if (frozen && passes (line))
+            ++scrollOffset;
+
+        history.push_front (std::move (line));
+
+        while ((int) history.size() > maxHistory)
+        {
+            if (selected == &history.back())
+                selected = nullptr;
+
+            history.pop_back();
+        }
 
         changed = true;
     }
-
     // Counters change even without SysEx, so refresh the header regularly.
     if (processor.monitorVisible && (changed || ++ticks % 10 == 0))
         repaint (monitorArea);
@@ -120,13 +318,13 @@ void MU50EmuEditor::paint (juce::Graphics& g)
     g.setFont (FrontPanel::panelFont (8.5f, false));
     FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
                                juce::Justification::centredLeft, caseText.withAlpha (0.8f));
-    area.removeFromTop (6);
+    area.removeFromTop (4);
 
     // Status lines, printed like the panel labels
     g.setFont (FrontPanel::panelFont (10.5f));
     auto status = [&g, &area, caseText] (const juce::String& t)
     {
-        FrontPanel::paintEngraved (g, t, area.removeFromTop (16).toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
+        FrontPanel::paintEngraved (g, t, area.removeFromTop (15).toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
     };
 
     const auto ports = processor.getListeningPorts();
@@ -140,38 +338,75 @@ void MU50EmuEditor::paint (juce::Graphics& g)
                     + ", silence signalee = " + juce::String (processor.sideChainSilentFlag.load() ? "oui" : "non")
                     + ", fiche INPUT = " + juce::String (processor.inputConnected.load() ? "branchee" : "debranchee"));
 
-    area.removeFromTop (8);
-    area.removeFromBottom (46); // buttons
+    // Engraved labels over the filter groups
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    auto label = [&g, caseText] (const juce::String& t, juce::Button& first, juce::Button& last)
+    {
+        auto r = first.getBounds().getUnion (last.getBounds()).withHeight (11).translated (0, -12);
+        FrontPanel::paintEngraved (g, t, r.toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.8f));
+    };
+    label ("TYPE", *kindButtons.getFirst(), *kindButtons.getLast());
+    label ("SOURCE", *sourceButtons.getFirst(), *sourceButtons.getLast());
 
-    // Right: the 16 parts as the engine sees them.
-    auto partsArea = area.removeFromRight (480);
-    area.removeFromRight (12);
     paintParts (g, partsArea);
 
-    FrontPanel::paintLcdWindow (g, area.toFloat().reduced (6.0f));
+    // The log
+    FrontPanel::paintLcdWindow (g, logArea.toFloat().reduced (6.0f));
+    auto lcd = logArea.reduced (16, 12);
+    g.setFont (lcdFont());
+    const auto ink = FrontPanel::lcdInk();
 
-    auto lcd = area.reduced (16, 12);
-    g.setColour (FrontPanel::lcdInk());
-    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
+    const auto list = visibleLines();
+    const int rows = logRows();
+    scrollOffset = juce::jlimit (0, juce::jmax (0, (int) list.size() - 1), scrollOffset);
 
-    if (lines.empty())
+    g.setColour (ink);
+    const juce::String header = juce::String ("Temps").paddedLeft (' ', 8) + "  Src   " + juce::String ("Type").paddedRight (' ', 10)
+                              + " Ca  " + juce::String ("Donnees").paddedRight (' ', 24) + "Hex";
+    g.drawText (header, lcd.removeFromTop (15), juce::Justification::centredLeft, false);
+    g.setColour (ink.withAlpha (0.5f));
+    g.fillRect (lcd.removeFromTop (2).withHeight (1));
+
+    if (list.empty())
     {
-        g.drawText ("En attente de SysEx...", lcd, juce::Justification::centred);
-        return;
+        g.setColour (ink);
+        g.drawText (history.empty() ? "En attente de MIDI..." : "Aucun message ne correspond aux filtres",
+                    lcd, juce::Justification::centred);
     }
 
-    const int lineHeight = lcd.getHeight() / maxLines;
-
-    for (const auto& line : lines)
+    for (int r = 0; r < rows && scrollOffset + r < (int) list.size(); ++r)
     {
-        auto row = lcd.removeFromTop (lineHeight);
-        juce::String text = "[" + line.source + "] " + line.hex;
+        const auto* line = list[(size_t) (scrollOffset + r)];
+        auto row = lcd.removeFromTop (15);
 
-        if (line.description.isNotEmpty())
-            text << "   " << line.description;
+        if (line == selected)
+        {
+            g.setColour (ink.withAlpha (0.85f));
+            g.fillRect (row.expanded (4, 0));
+            g.setColour (juce::Colour (0xffa8c45c));
+        }
+        else
+        {
+            g.setColour (ink);
+        }
 
-        g.drawText (text, row, juce::Justification::centredLeft, true);
+        g.drawText (formatLine (*line), row, juce::Justification::centredLeft, true);
     }
+
+    // Under the screens: what is shown, like a status bar
+    juce::String foot;
+    foot << (int) list.size() << " / " << (int) history.size() << " messages affiches";
+
+    if (pauseButton.getToggleState())
+        foot << "   -   EN PAUSE";
+    else if (scrollOffset > 0)
+        foot << "   -   " << scrollOffset << " plus recents au-dessus (molette)";
+
+    foot << "      Notes " << counts[0] << "  CC " << counts[1] << "  Prog " << counts[2] << "  Pitch " << counts[3]
+         << "  AT " << counts[4] << "  SysEx " << counts[5] << "  Autres " << counts[6];
+
+    g.setFont (FrontPanel::panelFont (10.0f));
+    FrontPanel::paintEngraved (g, foot, footerArea.toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
 }
 
 void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
@@ -218,8 +453,40 @@ void MU50EmuEditor::resized()
     monitorToggle.setBounds (bounds.removeFromTop (toggleHeight).reduced (8, 3).withTrimmedLeft (22).withWidth (170));
     monitorArea = bounds;
 
-    auto bottom = monitorArea.reduced (24, 12).removeFromBottom (30).withTrimmedLeft (8);
-    copyButton.setBounds (bottom.removeFromLeft (220));
-    bottom.removeFromLeft (8);
-    clearButton.setBounds (bottom.removeFromLeft (100));
+    auto area = monitorArea.reduced (24, 8);
+    area.removeFromTop (24 + 12 + 4 + 4 * 15 + 16);   // title, subtitle, status lines, group labels
+
+    // Filter row
+    auto filters = area.removeFromTop (26);
+    allButton.setBounds (filters.removeFromLeft (64).reduced (1, 0));
+    filters.removeFromLeft (14);
+
+    for (auto* b : kindButtons)
+        b->setBounds (filters.removeFromLeft (b == kindButtons.getLast() ? 78 : 70).reduced (1, 0));
+
+    filters.removeFromLeft (14);
+
+    for (auto* b : sourceButtons)
+        b->setBounds (filters.removeFromLeft (76).reduced (1, 0));
+
+    filters.removeFromLeft (14);
+    channelButton.setBounds (filters.removeFromLeft (120).reduced (1, 0));
+
+    area.removeFromTop (4);
+
+    // Bottom row: buttons and the status text
+    auto bottom = area.removeFromBottom (30).reduced (0, 2);
+    area.removeFromBottom (2);
+    pauseButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
+    bottom.removeFromLeft (6);
+    copyButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
+    bottom.removeFromLeft (6);
+    clearButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
+    bottom.removeFromLeft (16);
+    footerArea = bottom;
+
+    // Screens: the log on the left, the 16 parts on the right
+    partsArea = area.removeFromRight (400);
+    area.removeFromRight (8);
+    logArea = area;
 }

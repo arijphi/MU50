@@ -19,6 +19,15 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Moniteur MIDI complet, avec filtres (0.16.0)
+
+- Le moniteur affiche maintenant tout le MIDI reçu, pas seulement les SysEx : notes, CC (avec leur nom), Program Change, Pitch Bend, aftertouch, SysEx (avec leur explication XG/GM) et messages système.
+- Chaque ligne donne le temps (en secondes), la source (LOG = piste Logic, PORT = port MIDI, FAC = boutons de la façade), le type, le canal, les données lisibles et les octets en hexadécimal.
+- Filtres comme dans Logic : par type (Notes, CC, Prog, Pitch, AT, SysEx, Autres), par source, et par canal (menu « Canal »). « Tout » remet tous les filtres. Pour ne voir que les SysEx, il suffit d'éteindre les autres types.
+- Pause fige l'affichage sans perdre de messages ; la molette fait défiler les 2000 derniers messages.
+- Un clic sur une ligne la sélectionne : « Copier » copie ses octets. Sans sélection, « Copier » copie toutes les lignes affichées.
+- En bas : le nombre de messages affichés et un compteur par type.
+
 ## Moniteur à la teinte exacte du MU50 (0.15.2)
 
 - L'alu brossé du moniteur a le même éclairage que la façade : le reflet en haut et l'ombre en bas gardent la même taille en pixels, au lieu de s'étirer sur la hauteur du moniteur (qui le rendait plus clair).

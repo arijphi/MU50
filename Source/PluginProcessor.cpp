@@ -220,7 +220,7 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const auto* data = metadata.data;
         const int size = metadata.numBytes;
 
-        if (size > 0 && data[0] == 0xF0)
+        if (size > 0)
             monitor.push (SysExMonitor::Source::host, data, size);
 
         engine.handleMidi (data, size);
@@ -247,7 +247,7 @@ void MU50EmuProcessor::handleIncomingMidiMessage (juce::MidiInput*, const juce::
 {
     portMidiEvents.fetch_add (1, std::memory_order_relaxed);
 
-    if (msg.isSysEx())
+    if (msg.getRawDataSize() > 0)
         monitor.push (SysExMonitor::Source::midiPort, msg.getRawData(), msg.getRawDataSize());
 
     portMidi.push (msg.getRawData(), msg.getRawDataSize());

@@ -319,7 +319,7 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
     for (int setup = 0; setup < 2; ++setup)
         for (int note = 0; note < 128; ++note)
             for (int ll = 0; ll < Mu50Engine::numDrumParams; ++ll)
-                if (const int v = engine.getDrumRaw (setup, note, ll); v != Mu50Engine::drumDefault (ll))
+                if (const int v = engine.getDrumRaw (setup, note, ll); v != Mu50Engine::drumDefault (note, ll))
                     xg (0x30 + setup, note, ll, { v });
 
     return out;

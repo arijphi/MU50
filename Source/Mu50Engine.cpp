@@ -109,6 +109,9 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     voiceSends.assign ((size_t) (synth != nullptr ? synth->voiceNum + maxPolyphony * 4 : maxPolyphony * 4), {});
     voiceRegionStore.assign (voiceSends.size() * sizeof (tsf_region), 0);
     voiceOrigin.assign (voiceSends.size(), nullptr);
+    voiceGlideCents.assign (voiceSends.size(), 0.0f);
+    voiceGlideStep.assign (voiceSends.size(), 0.0f);
+    voiceExtraCents.assign (voiceSends.size(), 0.0f);
     outputSampleRate = sampleRate;
 
     reverbFx.prepare (sampleRate);
@@ -179,6 +182,8 @@ void Mu50Engine::render (juce::AudioBuffer<float>& buffer, int startSample, int 
 
 void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
 {
+    advancePortamento (n);
+
     // 1. Every voice into the buffer of its part (TinySoundFont channel = part).
     for (auto& b : partBuffers)
         std::fill (b.begin(), b.begin() + n * 2, 0.0f);
@@ -409,9 +414,25 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     if (part.isDrum() && getDrumRaw (getDrumSetupOfPart (p), d1, 0x0A) == 0)
                         break;
 
+                    // Note Limit and Velocity Limit: the part answers only inside them.
+                    const auto& pr = partRaw[(size_t) p];
+
+                    if (d1 < pr[0x0F].load() || d1 > pr[0x10].load() || d2 < pr[0x6D].load() || d2 > pr[0x6E].load())
+                        break;
+
+                    // Velocity Sense: depth (slope, 64 = normal) and offset (64 = none).
+                    // A low offset can leave a note silent, as on the real unit.
+                    const int velocity = juce::jmin (127, (d2 * pr[0x0C].load()) / 64 + pr[0x0D].load() - 64);
+
+                    if (velocity < 1)
+                        break;
+
+                    if (part.isDrum())
+                        cutDrumNotes (p, d1);
+
                     playingKey[(size_t) p][(size_t) d1] = (juce::int8) key;
                     const unsigned int firstPlayIndex = synth->voicePlayIndex;
-                    tsf_channel_note_on (synth, p, key, (float) d2 / 127.0f);
+                    tsf_channel_note_on (synth, p, key, (float) velocity / 127.0f);
 
                     if (part.isDrum())
                         applyDrumNote (p, key, firstPlayIndex);
@@ -419,6 +440,9 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                         clearVoiceSends (p, firstPlayIndex);
 
                     startNewVoices (p, firstPlayIndex);
+
+                    if (! part.isDrum())
+                        startPortamento (p, key, firstPlayIndex);
 
                     meterVelocity[(size_t) p] = d2;
                     break;
@@ -451,6 +475,8 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     case 93:  part.chorusSend = d2; break;
                     case 94:  part.variationSend = d2; break;
                     case 1:   modWheel[(size_t) p] = d2; refreshPart (p); break;
+                    case 5:   setMultiPartParameter (p, 0x68, d2); break;          // portamento time
+                    case 65:  setMultiPartParameter (p, 0x67, d2 >= 64 ? 1 : 0); break; // portamento switch
                     // XG sound controllers: the same as the part's EDIT settings
                     case 71:  setMultiPartParameter (p, 0x19, d2); break; // resonance
                     case 72:  setMultiPartParameter (p, 0x1C, d2); break; // release time
@@ -464,9 +490,12 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                         if (nrpnMsb[(size_t) p] >= 0 && nrpnLsb[(size_t) p] >= 0)
                             handleNrpnData (p, d2);
                         else
+                        {
                             tsf_channel_midi_control (synth, p, d1, d2); // RPN: pitch bend range, tuning
+                            reapplyExtraPitch (p);
+                        }
                         break;
-                    case 121: modWheel[(size_t) p] = 0; refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 121: modWheel[(size_t) p] = 0; refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
                     case 126: part.monoPoly = 0; break;
                     case 127: part.monoPoly = 1; break;
                     default:  tsf_channel_midi_control (synth, p, d1, d2); break; // sustain, RPN, all notes off...
@@ -480,6 +509,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 
             case 0xE0:
                 tsf_channel_set_pitchwheel (synth, p, d1 | (d2 << 7));
+                reapplyExtraPitch (p);
                 break;
 
             default:
@@ -645,6 +675,7 @@ void Mu50Engine::resetPart (int p) noexcept
     auto& part = parts[(size_t) p];
     modWheel[(size_t) p] = 0;
     nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1;
+    portaFromKey[(size_t) p] = -1;
 
     part.receiveChannel = p;
     part.bankMsb = p == drumChannelDefault ? 127 : 0;
@@ -717,12 +748,40 @@ void Mu50Engine::applyTuning (int p) noexcept
     const double detuneCents = 1200.0 * std::log2 ((440.0 + hz) / 440.0);
 
     tsf_channel_set_tuning (synth, p, (float) ((masterCents + detuneCents) / 100.0));
+    reapplyExtraPitch (p);
+}
+
+// TinySoundFont recomputes a voice's pitch from scratch when the pitch wheel
+// or the tuning changes: add back what we added (Drum Setup pitch, portamento).
+// (Recomputed here the same way, so calling this twice changes nothing.)
+void Mu50Engine::reapplyExtraPitch (int p) noexcept
+{
+    if (synth == nullptr || synth->channels == nullptr || p >= synth->channels->channelNum)
+        return;
+
+    const auto* c = synth->channels->channels + p;
+    const float shift = c->pitchWheel == 8192 ? c->tuning
+                      : (c->pitchWheel / 16383.0f * c->pitchRange * 2.0f) - c->pitchRange + c->tuning;
+
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceExtraCents.size(); ++i)
+    {
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel == p)
+        {
+            tsf_voice_calcpitchratio (v, shift, synth->outSampleRate);
+            v->pitchInputTimecents += voiceExtraCents[(size_t) i];
+        }
+    }
 }
 
 void Mu50Engine::applyPitchBendRange (int p) noexcept
 {
     if (synth != nullptr)
+    {
         tsf_channel_set_pitchrange (synth, p, (float) juce::jlimit (0, 24, partRaw[(size_t) p][0x23].load() - 0x40));
+        reapplyExtraPitch (p);
+    }
 }
 
 void Mu50Engine::applyVoice (int p) noexcept
@@ -851,13 +910,22 @@ juce::String Mu50Engine::getDrumSoundName (int p, int key) const
 }
 
 //==============================================================================
-int Mu50Engine::drumDefault (int ll) noexcept
+int Mu50Engine::drumDefault (int note, int ll) noexcept
 {
     switch (ll)
     {
         case 0x00: case 0x01: return 0x40;           // pitch coarse / fine: 0
         case 0x02: return 0x7F;                      // level
-        case 0x03: return 0;                         // alternate group: off
+        case 0x03:                                   // alternate group, as in the XG kits:
+            switch (note)
+            {
+                case 42: case 44: case 46: return 1; // hi-hats: closed / pedal cut open
+                case 71: case 72: return 2;          // whistles
+                case 73: case 74: return 3;          // guiros
+                case 78: case 79: return 4;          // cuicas
+                case 80: case 81: return 5;          // triangles
+                default: return 0;
+            }
         case 0x04: return 0x40;                      // pan (as in the kit)
         case 0x05: case 0x06: case 0x07: return 0x7F; // effect sends: all of the part's send
         case 0x08: return 1;                         // key assign: multi
@@ -870,9 +938,9 @@ int Mu50Engine::drumDefault (int ll) noexcept
 void Mu50Engine::resetDrumSetup() noexcept
 {
     for (auto& setup : drumRaw)
-        for (auto& note : setup)
+        for (int n = 0; n < 128; ++n)
             for (int ll = 0; ll < numDrumParams; ++ll)
-                note[(size_t) ll] = drumDefault (ll);
+                setup[(size_t) n][(size_t) ll] = drumDefault (n, ll);
 }
 
 //==============================================================================
@@ -1021,6 +1089,88 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
     }
 }
 
+// Portamento: new notes start from the part's previous note and glide to
+// their own pitch. Portamento Time 0..127 -> about 0 .. 2.5 s for the glide.
+void Mu50Engine::startPortamento (int p, int key, unsigned int firstPlayIndex) noexcept
+{
+    const int from = portaFromKey[(size_t) p];
+    portaFromKey[(size_t) p] = key;
+
+    if (partRaw[(size_t) p][0x67].load() == 0 || from < 0 || from == key)
+        return;
+
+    const float t = (float) partRaw[(size_t) p][0x68].load() / 127.0f;
+    const float seconds = 0.01f + 2.5f * t * t;
+    const float cents = (float) (from - key) * 100.0f;
+    const float step = std::abs (cents) / (seconds * (float) outputSampleRate);
+
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
+    {
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
+        {
+            v->pitchInputTimecents += cents;
+            voiceGlideCents[(size_t) i] = cents;
+            voiceExtraCents[(size_t) i] += cents;
+            voiceGlideStep[(size_t) i] = step;
+        }
+    }
+}
+
+void Mu50Engine::advancePortamento (int numSamples) noexcept
+{
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
+    {
+        auto& left = voiceGlideCents[(size_t) i];
+
+        if (std::abs (left) <= 0.0f)
+            continue;
+
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset == -1)
+        {
+            left = 0.0f;
+            continue;
+        }
+
+        const float move = juce::jmin (std::abs (left), voiceGlideStep[(size_t) i] * (float) numSamples);
+        const float change = left > 0 ? -move : move;
+        v->pitchInputTimecents += change;
+        voiceExtraCents[(size_t) i] += change;
+        left += change;
+
+        if (std::abs (left) < 0.01f)
+            left = 0.0f;
+    }
+}
+
+// Drum Setup: Alternate Group (a closed hi-hat cuts the open one) and
+// Key Assign "single" (a new hit on the same note cuts the previous one).
+void Mu50Engine::cutDrumNotes (int p, int key) noexcept
+{
+    const int setup = getDrumSetupOfPart (p);
+    const int group = getDrumRaw (setup, key, 0x03);
+    const bool single = getDrumRaw (setup, key, 0x08) == 0;
+
+    if (group == 0 && ! single)
+        return;
+
+    for (int i = 0; i < synth->voiceNum; ++i)
+    {
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset == -1 || v->playingChannel != p || v->ampenv.segment == TSF_SEGMENT_RELEASE)
+            continue;
+
+        const int other = v->playingKey & 0x7F;
+
+        if ((single && other == key) || (group != 0 && other != key && getDrumRaw (setup, other, 0x03) == group))
+            tsf_voice_endquick (synth, v);
+    }
+}
+
 // XG NRPN (data entry MSB): the part's sound controls, and the Drum Setup.
 void Mu50Engine::handleNrpnData (int p, int value) noexcept
 {
@@ -1074,7 +1224,12 @@ void Mu50Engine::clearVoiceSends (int p, unsigned int firstPlayIndex) noexcept
         const auto* v = synth->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
+        {
             voiceSends[(size_t) i] = {};
+
+            if ((size_t) i < voiceExtraCents.size())
+                voiceExtraCents[(size_t) i] = 0.0f;
+        }
     }
 }
 
@@ -1097,6 +1252,9 @@ void Mu50Engine::applyDrumNote (int p, int key, unsigned int firstPlayIndex) noe
 
         v->pitchInputTimecents += cents;
         v->noteGainDB += gainDB;
+
+        if ((size_t) i < voiceExtraCents.size())
+            voiceExtraCents[(size_t) i] = (float) cents;
 
         if (panChanged)
         {

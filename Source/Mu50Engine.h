@@ -81,7 +81,7 @@ public:
 
     // XG Drum Setup (3n rr ll): per drum note settings, two setups (n = 0, 1).
     static constexpr int numDrumParams = 16;
-    static int drumDefault (int ll) noexcept;
+    static int drumDefault (int note, int ll) noexcept;
     int getDrumRaw (int setup, int note, int ll) const noexcept
     {
         return drumRaw[(size_t) (setup & 1)][(size_t) (note & 0x7F)][(size_t) (ll & 0x0F)].load();
@@ -182,6 +182,15 @@ private:
     std::array<int, 16> modWheel {};
     std::array<int, 16> nrpnMsb {}, nrpnLsb {};    // -1: no NRPN selected
     double outputSampleRate = 44100.0;
+
+    // Portamento: the last note of each part, and each voice's glide still to go.
+    std::array<int, 16> portaFromKey {};
+    std::vector<float> voiceGlideCents, voiceGlideStep;   // cents, cents per sample
+    std::vector<float> voiceExtraCents;                   // pitch we added to each voice
+    void reapplyExtraPitch (int partIndex) noexcept;
+    void startPortamento (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
+    void advancePortamento (int numSamples) noexcept;
+    void cutDrumNotes (int partIndex, int key) noexcept;   // Alternate Group, Key Assign single
 
     // Per-voice send scaling for drum notes (Drum Setup reverb/chorus/variation sends).
     struct VoiceSends { float rev = 1.0f, cho = 1.0f, var = 1.0f; };

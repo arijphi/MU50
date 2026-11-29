@@ -19,6 +19,15 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Limites, vélocité, portamento, charleston (0.9.0)
+
+- **Note Limit Low / High** et **Velocity Limit Low / High** (EDIT > Others) : la partie ne joue que les notes et vélocités dans ces limites. Pratique pour faire un split clavier avec deux parties sur le même canal.
+- **VelDepth / VelOfst** : sensibilité à la vélocité (64 = normal). Avec un offset bas, des notes douces peuvent ne plus sonner, comme sur le vrai.
+- **Portamento** : PortaSw et PortaTm (ou CC 65 et CC 5). La note glisse depuis la précédente, jusqu'à environ 2,5 s.
+- **Drum Setup AltGroup** : un instrument coupe les autres du même groupe. Par défaut, comme dans les kits XG : charlestons fermé, pédale et ouvert (groupe 1), sifflets, guiros, cuicas, triangles.
+- **KeyAssgn single** : une nouvelle frappe sur la même note coupe la précédente.
+- La hauteur réglée dans le Drum Setup et le portamento restent justes quand on bouge le pitch bend.
+
 ## Filtre, enveloppe, vibrato, molette (0.8.0)
 
 Les réglages EDIT qui étaient seulement affichés agissent maintenant sur le son :
@@ -55,7 +64,8 @@ Sur une partie en mode batterie (la 10 par défaut), **EDIT** propose une rubriq
 - **Level**, **Pan** (Rnd = aléatoire à chaque coup ; C = placement d'origine du kit), **RevSend**, **ChoSend**, **VarSend** : niveau, place stéréo et envois d'effets propres à cette note.
 - **RcvNtOn / RcvNtOff** : la note répond ou non au note on / note off. Par défaut, comme en XG, les batteries ignorent le note off et sonnent jusqu'au bout.
 - **Cutoff, Resonanc, Attack, Decay1** : filtre et enveloppe de l'instrument (depuis la 0.8.0).
-- **AltGroup, KeyAssgn, Decay2** : affichés et envoyés en SysEx, pas encore entendus.
+- **AltGroup, KeyAssgn** : groupes d'exclusion (charleston) et frappe simple ou multiple (depuis la 0.9.0).
+- **Decay2** : affiché et envoyé en SysEx, pas encore entendu.
 
 Les messages sont des SysEx `F0 43 10 4C 3n rr ll vv F7` : n = 0 (Drum Setup 1, modes Drum et DrumS1) ou 1 (DrumS2), rr = numéro de la note, ll = paramètre. Le double ENTER les montre comme partout ailleurs. Ces réglages sont sauvés avec le projet.
 

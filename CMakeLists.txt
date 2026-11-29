@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MU50Emu VERSION 0.6.0)
+project(MU50Emu VERSION 0.6.1)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,21 @@ FetchContent_Declare(
     GIT_TAG 8.0.4
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
+
+# Small patch of JUCE's AU wrapper: tell the plugin whether Logic has connected
+# something to its Side Chain input (so the INPUT jack can show a plug even
+# when no sound is playing). JUCE does not expose this.
+set(MU50_AU_WRAPPER "${juce_SOURCE_DIR}/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm")
+file(READ "${MU50_AU_WRAPPER}" MU50_AU_TEXT)
+if(NOT MU50_AU_TEXT MATCHES "mu50InputPulled")
+    string(REPLACE "            pulledSucceeded[i] = succeeded;"
+                   "            pulledSucceeded[i] = succeeded;\n            if (i == 0) mu50InputPulled (succeeded);"
+                   MU50_AU_TEXT "${MU50_AU_TEXT}")
+    if(NOT MU50_AU_TEXT MATCHES "mu50InputPulled")
+        message(FATAL_ERROR "MU50: could not patch the JUCE AU wrapper (JUCE version changed?)")
+    endif()
+    file(WRITE "${MU50_AU_WRAPPER}" "void mu50InputPulled (bool) noexcept;\n${MU50_AU_TEXT}")
+endif()
 
 juce_add_plugin(MU50Emu
     COMPANY_NAME "Venus Audio"

@@ -16,7 +16,8 @@ class FrontPanel : public juce::Component,
 {
 public:
     FrontPanel (Mu50Panel&, const Mu50Engine&, std::atomic<float>& outputGain,
-                std::atomic<float>& inputGain, const std::atomic<float>& inputLevel);
+                std::atomic<float>& inputGain, const std::atomic<bool>& inputConnected,
+                std::atomic<bool>& powered);
     ~FrontPanel() override;
 
     void paint (juce::Graphics&) override;
@@ -50,7 +51,13 @@ private:
     const Mu50Engine& engine;
     std::atomic<float>& gain;
     std::atomic<float>& inGain;
-    const std::atomic<float>& inLevel;
+    const std::atomic<bool>& inConnected;
+    std::atomic<bool>& power;
+    bool shownPowered = true;
+    juce::uint32 bootUntil = 0;   // power-on message shown until this time
+
+    void togglePower();
+    void showLcdMenu();
     bool inputPlugged = false;
 
     juce::OwnedArray<RoundButton> buttons;

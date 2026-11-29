@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Listes au clic, jack branché, marche/arrêt (0.6.1)
+
+- **Clic sur le texte de l'écran** : une liste s'ouvre avec tout ce qu'on peut choisir à cet endroit. Sur BANK ou PGM# : tous les sons de la banque avec leur numéro et leur nom, et les autres banques dans « Choisir une banque » (kits pour une partie batterie). Sur les autres paramètres : toutes les valeurs. Dans les menus EDIT / EFFECT / UTIL / MODE : les rubriques. Chaque choix envoie le même SysEx que les boutons.
+- **Prise INPUT** : la fiche apparaît dès qu'une source est choisie dans le menu Side Chain de Logic, même à l'arrêt.
+- **POWER/VOL** : un clic (sans tourner) allume ou éteint le MU50. Éteint : écran noir, plus de son, MIDI ignoré, boutons inactifs. Les réglages sont gardés, et l'état allumé/éteint est sauvé avec le projet.
+
 ## Entrée INPUT, Alt-clic, badges GM/XG (0.6.0)
 
 - **Entrée INPUT** : comme sur le vrai MU50, un son extérieur peut entrer par la prise INPUT et se mélanger à la sortie. Dans Logic, en haut de la fenêtre du plugin, menu **Side Chain** : choisis une piste audio ou un bus. La molette INPUT règle son volume, POWER/VOL agit sur l'ensemble. Une fiche jack apparaît dans la prise quand du son arrive.

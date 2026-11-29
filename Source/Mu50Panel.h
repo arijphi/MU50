@@ -95,6 +95,30 @@ public:
     void nudgeIcon (const juce::String& icon, int delta);
     void resetIcon (const juce::String& icon);   // double-click: XG default value
 
+    // A click on the LCD text opens a list of everything that can be chosen
+    // there, instead of stepping with SELECT / VALUE.
+    struct Choice { int value; juce::String label; };
+
+    struct ChoiceList
+    {
+        juce::String title;
+        std::vector<Choice> items;
+        int current = -1;          // value of the current choice
+    };
+
+    enum class ClickKind { none, values, voices };
+    ClickKind getClickKind() const;
+
+    ChoiceList getValueChoices() const;   // values, menu items or modes
+    void chooseValue (int value);
+
+    // Voices (or drum kits) of the loaded SoundFont, one group per bank.
+    struct VoiceGroup { int bank; juce::String title; std::vector<Choice> programs; };
+    std::vector<VoiceGroup> getVoiceGroups() const;
+    int getCurrentVoiceBank() const;      // SoundFont bank of the current part's voice
+    int getCurrentProgram() const;
+    void chooseVoice (int bank, int program);
+
     // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
                      revType, choType, varType, varConnect, varPart, pan, devNo };

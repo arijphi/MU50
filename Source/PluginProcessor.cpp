@@ -2,6 +2,20 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+// Called by the (patched) JUCE AU wrapper just before each render, on the
+// render thread: did Logic deliver audio to the Side Chain input?
+namespace
+{
+    thread_local bool auInputPulled = false;
+    thread_local bool auInputKnown = false;
+}
+
+void mu50InputPulled (bool connected) noexcept
+{
+    auInputPulled = connected;
+    auInputKnown = true;
+}
+
 MU50EmuProcessor::MU50EmuProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                                        .withInput ("Input", juce::AudioChannelSet::stereo(), false))
@@ -142,7 +156,19 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         inputLevel = 0.0f;
     }
 
+    // Plugged = Logic feeds the Side Chain input (AU), or sound arrives (other hosts).
+    inputConnected = auInputKnown ? auInputPulled : (inputLevel.load() > 0.0003f);
+    auInputKnown = false;
+
     buffer.clear();
+
+    if (! powered.load())
+    {
+        // Switched off: no sound, and incoming MIDI is lost, like on the real unit.
+        // (The panel queue is kept: it holds a project's saved setup, applied at power on.)
+        portMidi.drain ([] (const juce::uint8*, int) {});
+        return;
+    }
 
     engine.applyMutes();
 
@@ -278,6 +304,7 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("version", JucePlugin_VersionString);
     xml.setAttribute ("outputGain", (double) outputGain.load());
     xml.setAttribute ("inputGain", (double) inputGain.load());
+    xml.setAttribute ("powered", powered.load());
     xml.setAttribute ("monitorVisible", monitorVisible);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
@@ -301,6 +328,7 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
 
     outputGain = (float) xml->getDoubleAttribute ("outputGain", 0.8);
     inputGain = (float) xml->getDoubleAttribute ("inputGain", 0.7);
+    powered = xml->getBoolAttribute ("powered", true);
     monitorVisible = xml->getBoolAttribute ("monitorVisible", false);
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);

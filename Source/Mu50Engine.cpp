@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "Mu50Engine.h"
 
 #define TSF_IMPLEMENTATION
@@ -693,4 +694,32 @@ juce::String Mu50Engine::getVoiceName (int p) const
     const int index = tsf_channel_get_preset_index (synth, p);
     const char* name = tsf_get_presetname (synth, index);
     return name != nullptr ? juce::String (name) : juce::String();
+}
+
+std::vector<int> Mu50Engine::getSoundFontBanks() const
+{
+    std::vector<int> banks;
+
+    if (synth == nullptr)
+        return banks;
+
+    for (int i = 0; i < synth->presetNum; ++i)
+    {
+        const int b = synth->presets[i].bank;
+
+        if (std::find (banks.begin(), banks.end(), b) == banks.end())
+            banks.push_back (b);
+    }
+
+    std::sort (banks.begin(), banks.end());
+    return banks;
+}
+
+juce::String Mu50Engine::getPresetName (int bank, int program) const
+{
+    if (synth == nullptr)
+        return {};
+
+    const char* name = tsf_bank_get_presetname (synth, bank, program);
+    return name != nullptr ? juce::String (name).trim() : juce::String();
 }

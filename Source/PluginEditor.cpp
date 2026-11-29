@@ -9,7 +9,7 @@ namespace
 
 MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     : AudioProcessorEditor (&p), processor (p),
-      frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputLevel)
+      frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered)
 {
     addAndMakeVisible (frontPanel);
 

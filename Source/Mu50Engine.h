@@ -96,6 +96,12 @@ public:
     // Name of the sound a part currently uses (for display, message thread).
     juce::String getVoiceName (int partIndex) const;
 
+    // What the loaded SoundFont offers (read-only after load; message thread).
+    // Banks are SoundFont banks: XG LSB for normal voices, 64 = SFX voices,
+    // 126/127 = XG kits, 128 = GS kits.
+    std::vector<int> getSoundFontBanks() const;
+    juce::String getPresetName (int bank, int program) const;   // empty if missing
+
 private:
     void handleChannelMessage (const juce::uint8* data, int size) noexcept;
     void handleSysEx (const juce::uint8* data, int size) noexcept;

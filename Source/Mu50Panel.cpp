@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "Mu50Panel.h"
 
 namespace
@@ -793,6 +794,167 @@ void Mu50Panel::resetIcon (const juce::String& icon)
             return;
         }
     }
+}
+
+//==============================================================================
+Mu50Panel::ClickKind Mu50Panel::getClickKind() const
+{
+    switch (page)
+    {
+        case Page::play:
+        {
+            const auto p = currentParam();
+            return (p == Param::bank || p == Param::program) ? ClickKind::voices : ClickKind::values;
+        }
+
+        case Page::params:
+        case Page::menu:
+        case Page::mode:
+            return ClickKind::values;
+
+        default:
+            return ClickKind::none;
+    }
+}
+
+Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
+{
+    ChoiceList list;
+
+    auto range = [&list] (int lo, int hi, int current, const std::function<juce::String (int)>& label)
+    {
+        const int count = hi - lo + 1;
+        const int step = juce::jmax (1, (count + 127) / 128); // at most ~128 entries
+
+        for (int v = lo; v <= hi; v += step)
+            list.items.push_back ({ v, label (v) });
+
+        list.current = current;
+    };
+
+    switch (page)
+    {
+        case Page::play:
+        {
+            const auto p = currentParam();
+            list.title = nameOf (p);
+            range (minValue (p), maxValue (p), getValue (p), [this, p] (int v) { return format (p, v); });
+            break;
+        }
+
+        case Page::params:
+        {
+            const auto& ep = currentEditParam();
+            list.title = ep.name;
+            range (ep.min, ep.max, getEditValue (ep), [this, &ep] (int v) { return formatEdit (ep, v); });
+            break;
+        }
+
+        case Page::menu:
+        {
+            const auto& menu = menuFor (area);
+            list.title = areaName (area);
+
+            for (size_t i = 0; i < menu.size(); ++i)
+                list.items.push_back ({ (int) i, menu[i].name });
+
+            list.current = menuIndex[(size_t) area];
+            break;
+        }
+
+        case Page::mode:
+            list.title = "MODE";
+
+            for (int i = 0; i < numModes; ++i)
+                list.items.push_back ({ i, modeNames[i] });
+
+            list.current = soundModuleMode;
+            break;
+
+        default:
+            break;
+    }
+
+    return list;
+}
+
+void Mu50Panel::chooseValue (int value)
+{
+    switch (page)
+    {
+        case Page::play:    setValue (currentParam(), value); break;
+        case Page::params:  setEditValue (currentEditParam(), value); break;
+        case Page::menu:    menuIndex[(size_t) area] = value; lastEnterTime = 0; pressEnter(); break;
+        case Page::mode:    modeCursor = value; pressEnter(); break;
+        default: break;
+    }
+}
+
+std::vector<Mu50Panel::VoiceGroup> Mu50Panel::getVoiceGroups() const
+{
+    std::vector<VoiceGroup> groups;
+    const bool drum = engine.getPart (part).isDrum();
+    auto banks = engine.getSoundFontBanks();
+
+    if (drum)
+    {
+        // XG kits (127), XG SFX kits (126); GS kits (128) only if there are no XG kits.
+        const bool hasXgKits = std::find (banks.begin(), banks.end(), 127) != banks.end();
+        banks.erase (std::remove_if (banks.begin(), banks.end(), [hasXgKits] (int b)
+                     { return ! (b == 127 || b == 126 || (b == 128 && ! hasXgKits)); }), banks.end());
+        std::sort (banks.begin(), banks.end(), std::greater<int>());
+    }
+    else
+    {
+        banks.erase (std::remove_if (banks.begin(), banks.end(), [] (int b) { return b >= 126; }), banks.end());
+    }
+
+    for (int b : banks)
+    {
+        VoiceGroup g;
+        g.bank = b;
+        g.title = drum ? (b == 126 ? juce::String ("Kits SFX") : juce::String ("Kits de batterie"))
+                       : "Bank " + juce::String (b).paddedLeft ('0', 3) + (b == 64 ? " (SFX)" : "");
+
+        for (int prg = 0; prg < 128; ++prg)
+        {
+            const auto name = engine.getPresetName (b, prg);
+
+            if (name.isNotEmpty())
+                g.programs.push_back ({ prg, juce::String (prg + 1).paddedLeft ('0', 3) + "  " + name });
+        }
+
+        if (! g.programs.empty())
+            groups.push_back (std::move (g));
+    }
+
+    return groups;
+}
+
+int Mu50Panel::getCurrentVoiceBank() const
+{
+    const auto& pt = engine.getPart (part);
+
+    if (pt.isDrum())
+        return pt.bankMsb.load() == 126 ? 126 : 127;
+
+    return pt.bankMsb.load() == 64 ? 64 : pt.bankLsb.load();
+}
+
+int Mu50Panel::getCurrentProgram() const
+{
+    return getValue (Param::program);
+}
+
+void Mu50Panel::chooseVoice (int bank, int program)
+{
+    const bool drum = engine.getPart (part).isDrum();
+    const int msb = drum ? (bank == 126 ? 126 : 127) : (bank == 64 ? 64 : 0);
+    const int lsb = drum || bank == 64 || bank > 127 ? 0 : bank;
+
+    send (xg (0x08, part, 0x01, msb));
+    send (xg (0x08, part, 0x02, lsb));
+    setValue (Param::program, program);
 }
 
 //==============================================================================

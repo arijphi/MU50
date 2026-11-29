@@ -337,6 +337,11 @@ namespace
             g.drawRoundedRectangle (r, 4.0f, 1.0f);
         }
 
+        juce::Font getPopupMenuFont() override
+        {
+            return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
+        }
+
         juce::Font getTextButtonFont (juce::TextButton&, int) override
         {
             return juce::Font (juce::FontOptions (12.0f, juce::Font::bold));
@@ -440,10 +445,18 @@ private:
 
 //==============================================================================
 FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& outputGain,
-                        std::atomic<float>& inputGain, const std::atomic<float>& inputLevel)
-    : panel (p), engine (e), gain (outputGain), inGain (inputGain), inLevel (inputLevel)
+                        std::atomic<float>& inputGain, const std::atomic<bool>& inputConnected,
+                        std::atomic<bool>& powered)
+    : panel (p), engine (e), gain (outputGain), inGain (inputGain), inConnected (inputConnected), power (powered)
 {
     lookAndFeel = std::make_unique<PanelLook>();
+
+    // Lists opened from the LCD look like the LCD: green backlight, dark ink.
+    lookAndFeel->setColour (juce::PopupMenu::backgroundColourId, lcdGlow);
+    lookAndFeel->setColour (juce::PopupMenu::textColourId, ink);
+    lookAndFeel->setColour (juce::PopupMenu::headerTextColourId, ink);
+    lookAndFeel->setColour (juce::PopupMenu::highlightedBackgroundColourId, ink);
+    lookAndFeel->setColour (juce::PopupMenu::highlightedTextColourId, lcdGlow);
     lookAndFeel->setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xff2a2a2d));
     lookAndFeel->setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff050505));
     lookAndFeel->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd0d0d0));
@@ -504,6 +517,8 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     volumeKnob.onValueChange = [this] { gain = (float) volumeKnob.getValue(); };
     volumeKnob.setTooltip ("POWER/VOL : volume de sortie (Alt + clic : valeur par defaut)");
     volumeKnob.setDoubleClickReturnValue (true, 0.8, juce::ModifierKeys::altModifier);
+    volumeKnob.setTooltip ("POWER/VOL : clic = allumer / eteindre, tourner = volume de sortie (Alt + clic : volume par defaut)");
+    volumeKnob.addMouseListener (this, false);
     addAndMakeVisible (volumeKnob);
 
     inputKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
@@ -527,7 +542,11 @@ FrontPanel::~FrontPanel()
 FrontPanel::RoundButton& FrontPanel::addButton (const juce::String& label, std::function<void()> action, bool repeats, bool grey)
 {
     auto* b = buttons.add (new RoundButton (label, grey));
-    b->onClick = std::move (action);
+    b->onClick = [this, action = std::move (action)]
+    {
+        if (power.load())
+            action();
+    };
 
     if (repeats)
         b->setRepeatSpeed (400, 90, 25); // held down: repeats, faster and faster
@@ -545,7 +564,18 @@ void FrontPanel::timerCallback()
                                    : meters[(size_t) p] * 0.86f;
     }
 
-    const bool plugged = inLevel.load() > 0.0003f;
+    const bool plugged = inConnected.load();
+    const bool on = power.load();
+
+    if (on != shownPowered)
+    {
+        shownPowered = on;
+
+        if (on)
+            bootUntil = juce::Time::getMillisecondCounter() + 1600;
+
+        repaint();
+    }
 
     if (plugged != inputPlugged)
     {
@@ -553,7 +583,7 @@ void FrontPanel::timerCallback()
         repaint (0, 70, 110, 70);
     }
 
-    const bool playLit = panel.getScreen().page == Mu50Panel::Page::play;
+    const bool playLit = on && panel.getScreen().page == Mu50Panel::Page::play;
 
     if (playButton->lit != playLit)
     {
@@ -617,14 +647,28 @@ juce::String FrontPanel::iconAt (juce::Point<float> pos) const
     return {};
 }
 
+void FrontPanel::togglePower()
+{
+    power = ! power.load();
+    timerCallback();
+}
+
 void FrontPanel::mouseMove (const juce::MouseEvent& e)
 {
+    if (e.eventComponent != this)
+        return;
+
     const bool overIcon = iconAt (e.position).isNotEmpty();
     setMouseCursor (overIcon ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
 }
 
 void FrontPanel::mouseDown (const juce::MouseEvent& e)
 {
+    dragIcon.clear();
+
+    if (e.eventComponent != this || ! power.load())
+        return;
+
     dragIcon = iconAt (e.position);
 
     // Alt (Option) + click: back to the default value, like in Logic.
@@ -642,12 +686,17 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
     {
         panel.nudgeIcon (dragIcon, 0);
         repaint();
+        return;
     }
+
+    // A click on the text of the LCD: list of everything that can be chosen there.
+    if (dotBounds.contains (e.getPosition()))
+        showLcdMenu();
 }
 
 void FrontPanel::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragIcon.isEmpty())
+    if (dragIcon.isEmpty() || e.eventComponent != this)
         return;
 
     // Up = more. One step per pixel, and faster when the mouse moves fast:
@@ -671,6 +720,9 @@ void FrontPanel::mouseDrag (const juce::MouseEvent& e)
 
 void FrontPanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (e.eventComponent != this || ! power.load())
+        return;
+
     const auto icon = iconAt (e.position);
 
     if (icon.isNotEmpty())
@@ -680,13 +732,118 @@ void FrontPanel::mouseDoubleClick (const juce::MouseEvent& e)
     }
 }
 
-void FrontPanel::mouseUp (const juce::MouseEvent&)
+void FrontPanel::mouseUp (const juce::MouseEvent& e)
 {
     dragIcon.clear();
+
+    // POWER/VOL: a click (without turning it) switches the unit on or off.
+    if (e.eventComponent == &volumeKnob && ! e.mouseWasDraggedSinceMouseDown() && ! e.mods.isAltDown())
+        togglePower();
+}
+
+void FrontPanel::showLcdMenu()
+{
+    const auto kind = panel.getClickKind();
+
+    if (kind == Mu50Panel::ClickKind::none)
+        return;
+
+    juce::PopupMenu menu;
+    auto options = juce::PopupMenu::Options().withTargetComponent (this)
+                                             .withTargetScreenArea (localAreaToGlobal (dotBounds))
+                                             .withStandardItemHeight (18);
+    juce::Component::SafePointer<FrontPanel> safe (this);
+
+    if (kind == Mu50Panel::ClickKind::voices)
+    {
+        // Voices of the current bank in a grid, the other banks in submenus.
+        const auto groups = panel.getVoiceGroups();
+        const int currentBank = panel.getCurrentVoiceBank();
+        const int currentProgram = panel.getCurrentProgram();
+        auto idFor = [] (int bank, int program) { return bank * 256 + program + 1; };
+
+        const Mu50Panel::VoiceGroup* current = nullptr;
+
+        for (const auto& g : groups)
+            if (g.bank == currentBank)
+                current = &g;
+
+        if (current == nullptr && ! groups.empty())
+            current = &groups.front();
+
+        juce::PopupMenu others;
+
+        for (const auto& g : groups)
+        {
+            if (&g == current)
+                continue;
+
+            juce::PopupMenu sub;
+
+            for (const auto& c : g.programs)
+                sub.addItem (idFor (g.bank, c.value), c.label);
+
+            others.addSubMenu (g.title + "  (" + juce::String ((int) g.programs.size()) + ")", sub);
+        }
+
+        if (current != nullptr)
+        {
+            menu.addSectionHeader (current->title);
+
+            for (const auto& c : current->programs)
+                menu.addItem (idFor (current->bank, c.value), c.label, true,
+                              current->bank == currentBank && c.value == currentProgram);
+        }
+
+        if (others.getNumItems() > 0)
+        {
+            menu.addColumnBreak();
+            menu.addSectionHeader ("Autres banques");
+            menu.addSubMenu ("Choisir une banque", others);
+        }
+
+        const int count = current != nullptr ? (int) current->programs.size() : 0;
+        options = options.withMinimumNumColumns (count > 64 ? 5 : count > 24 ? 3 : 2);
+
+        menu.showMenuAsync (options, [safe] (int id)
+        {
+            if (safe == nullptr || id <= 0)
+                return;
+
+            safe->panel.chooseVoice ((id - 1) / 256, (id - 1) % 256);
+            safe->repaint();
+        });
+        return;
+    }
+
+    const auto list = panel.getValueChoices();
+
+    if (list.items.empty())
+        return;
+
+    menu.addSectionHeader (list.title);
+
+    for (size_t i = 0; i < list.items.size(); ++i)
+        menu.addItem ((int) i + 1, list.items[i].label, true, list.items[i].value == list.current);
+
+    const int n = (int) list.items.size();
+    options = options.withMinimumNumColumns (n > 64 ? 8 : n > 24 ? 4 : 1);
+
+    menu.showMenuAsync (options, [safe, list] (int id)
+    {
+        if (safe == nullptr || id <= 0 || id > (int) list.items.size())
+            return;
+
+        safe->panel.chooseValue (list.items[(size_t) id - 1].value);
+        safe->repaint();
+    });
 }
 
 void FrontPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (e.eventComponent != this || ! power.load())
+        return;
+
     const auto icon = iconAt (e.position);
 
     if (icon.isEmpty())
@@ -1098,12 +1255,33 @@ void FrontPanel::paintLcd (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha (0.5f));
     g.drawLine (bezel.getX() - 4.0f, bezel.getBottom() + 6.6f, bezel.getRight() + 4.0f, bezel.getBottom() + 6.6f, 0.8f);
 
+    if (! shownPowered)
+    {
+        // Switched off: unlit, grey-green glass, nothing displayed
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a4030), bezel.getCentreX(), bezel.getCentreY(),
+                                                 juce::Colour (0xff23281c), bezel.getX(), bezel.getY(), true));
+        g.fillRect (bezel);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.08f), bezel.getX(), bezel.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f), bezel.getCentreX(), bezel.getBottom(), false));
+        g.fillRect (bezel);
+        return;
+    }
+
     // Backlight: brighter in the middle
     g.setGradientFill (juce::ColourGradient (lcdGlow, bezel.getCentreX(), bezel.getCentreY(),
                                              lcdEdge, bezel.getX(), bezel.getY(), true));
     g.fillRect (bezel);
 
-    const auto screen = panel.getScreen();
+    auto screen = panel.getScreen();
+
+    if (juce::Time::getMillisecondCounter() < bootUntil)
+    {
+        // Power-on message
+        screen.page = Mu50Panel::Page::info;
+        screen.messageTitle = "  VENUS AUDIO";
+        screen.message = "  MU50   XG / GM";
+    }
+
     renderDots (screen);
 
     // Dot matrix: every dot drawn, "off" dots faintly visible. "On" dots

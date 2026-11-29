@@ -62,6 +62,11 @@ public:
     // and the input's recent peak level for the "plugged" look of the jack.
     std::atomic<float> inputGain { 0.7f };
     std::atomic<float> inputLevel { 0.0f };
+    std::atomic<bool> inputConnected { false };  // a Side Chain source is chosen in Logic
+
+    // POWER: a click on the POWER/VOL knob switches the MU50 on and off.
+    // Off = silent, MIDI ignored, LCD dark. The settings are kept.
+    std::atomic<bool> powered { true };
 
     // MIDI monitor under the front panel: folded by default.
     bool monitorVisible = false;

@@ -75,6 +75,7 @@ bool Mu50Engine::load (const juce::File& soundFont)
         return false;
 
     soundFontName = soundFont.getFileNameWithoutExtension();
+    drumNames = Sf2DrumNames::read (soundFont, 120); // drum kit banks: 126-128
 
     // Pre-allocate everything the audio thread will need.
     tsf_set_max_voices (synth, maxPolyphony * 2); // one note can use 2 voices (stereo samples)
@@ -228,10 +229,15 @@ void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
         const auto& part = parts[(size_t) p];
         const float* src = partBuffers[(size_t) p].data();
 
-        const float dry = (float) part.dryLevel.load() / 127.0f;
+        const float dry = varSystem ? (float) part.dryLevel.load() / 127.0f : 1.0f; // Dry Level: SYS only
         const float rs = (float) part.reverbSend.load() / 127.0f;
         const float cs = (float) part.chorusSend.load() / 127.0f;
         const float vs = varSystem ? (float) part.variationSend.load() / 127.0f : 0.0f;
+
+        // MU50: a part inserted into a Variation set to NO EFFECT gives no sound
+        // (THRU lets it through untouched).
+        if (! varSystem && varPart == p && effectRaw[0x40].load() == 0)
+            continue;
 
         const bool insertion = ! varSystem && variationOn && varPart == p;
 
@@ -800,6 +806,21 @@ juce::String Mu50Engine::getPresetName (int bank, int program) const
 
     const char* name = tsf_bank_get_presetname (synth, bank, program);
     return name != nullptr ? juce::String (name).trim() : juce::String();
+}
+
+juce::String Mu50Engine::getDrumSoundName (int p, int key) const
+{
+    if (synth == nullptr || synth->channels == nullptr || p >= synth->channels->channelNum)
+        return {};
+
+    const int index = synth->channels->channels[p].presetIndex;
+
+    if (index < 0 || index >= synth->presetNum)
+        return {};
+
+    const auto& preset = synth->presets[index];
+    const auto it = drumNames.find (preset.bank * 128 + preset.preset);
+    return it != drumNames.end() ? it->second[(size_t) (key & 0x7F)] : juce::String();
 }
 
 //==============================================================================

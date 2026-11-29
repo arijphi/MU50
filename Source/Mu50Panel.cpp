@@ -249,8 +249,17 @@ int Mu50Panel::minValue (Param p)
     }
 }
 
-int Mu50Panel::maxValue (Param p)
+bool Mu50Panel::variationIsInsertion() const
 {
+    return engine.getEffectRaw (0x5A) == 0;
+}
+
+int Mu50Panel::maxValue (Param p) const
+{
+    // Variation as an insertion: VarSend only says whether this part goes through it.
+    if (p == Param::varSend && variationIsInsertion())
+        return 1;
+
     switch (p)
     {
         case Param::rcvCh:
@@ -296,6 +305,7 @@ juce::String Mu50Panel::format (Param p, int v) const
         case Param::program:   return juce::String (v + 1).paddedLeft ('0', 3);
         case Param::noteShift:
         case Param::transpose: return signedValue (v - 0x40);
+        case Param::varSend:   return variationIsInsertion() ? (v != 0 ? "on" : "off") : juce::String (v);
         case Param::pan:
             if (v == 0)  return "Rnd";
             if (v == 64) return "C";
@@ -323,7 +333,8 @@ int Mu50Panel::getValue (Param p) const
         case Param::pan:          return pt.pan.load();
         case Param::revSend:      return pt.reverbSend.load();
         case Param::choSend:      return pt.chorusSend.load();
-        case Param::varSend:      return pt.variationSend.load();
+        case Param::varSend:      return variationIsInsertion() ? (engine.getEffectRaw (0x5B) == part ? 1 : 0)
+                                                                : pt.variationSend.load();
         case Param::noteShift:    return pt.noteShift.load();
         case Param::devNo:        return engine.deviceNumber.load();
         case Param::masterVolume: return engine.getMasterVolume();
@@ -356,7 +367,9 @@ Mu50Panel::Bytes Mu50Panel::messageFor (Param p, int v) const
         case Param::pan:          return xg (0x08, part, 0x0E, v);
         case Param::revSend:      return xg (0x08, part, 0x13, v);
         case Param::choSend:      return xg (0x08, part, 0x12, v);
-        case Param::varSend:      return xg (0x08, part, 0x14, v);
+        case Param::varSend:      // insertion: the part is chosen (or no part any more)
+            return variationIsInsertion() ? xg (0x02, 0x01, 0x5B, v != 0 ? part : 0x7F)
+                                          : xg (0x08, part, 0x14, v);
         case Param::noteShift:    return xg (0x08, part, 0x08, v);
         case Param::masterVolume: return xg (0x00, 0x00, 0x04, v);
         case Param::transpose:    return xg (0x00, 0x00, 0x06, v);
@@ -435,7 +448,10 @@ int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
         return drumNote;
 
     if (p.hh == 0x30)
-        return engine.getDrumRaw (engine.getDrumSetupOfPart (partIndex), drumNote, p.ll);
+    {
+        const int raw = engine.getDrumRaw (engine.getDrumSetupOfPart (partIndex), drumNote, p.ll);
+        return isDrumVarSendSwitch (p) ? (raw != 0 ? 1 : 0) : raw;
+    }
 
     if (p.fmt == Fmt::devNo)
         return engine.deviceNumber.load();
@@ -517,6 +533,10 @@ Mu50Panel::Bytes Mu50Panel::editMessage (const EditParam& p, int v) const
             bytes.push_back ((juce::uint8) (v >= 16 ? 0x7F : v));
             break;
 
+        case Fmt::plain:
+            bytes.push_back ((juce::uint8) (isDrumVarSendSwitch (p) ? (v != 0 ? 0x7F : 0) : (v & 0x7F)));
+            break;
+
         default:
             bytes.push_back ((juce::uint8) (v & 0x7F));
             break;
@@ -526,9 +546,19 @@ Mu50Panel::Bytes Mu50Panel::editMessage (const EditParam& p, int v) const
     return bytes;
 }
 
+bool Mu50Panel::isDrumVarSendSwitch (const EditParam& p) const
+{
+    return p.hh == 0x30 && p.ll == 0x07 && variationIsInsertion();
+}
+
+int Mu50Panel::editMax (const EditParam& p) const
+{
+    return isDrumVarSendSwitch (p) ? 1 : p.max;
+}
+
 void Mu50Panel::setEditValue (const EditParam& p, int v)
 {
-    v = juce::jlimit (p.min, p.max, v);
+    v = juce::jlimit (p.min, editMax (p), v);
 
     if (p.fmt == Fmt::devNo)
     {
@@ -550,7 +580,7 @@ juce::String Mu50Panel::formatEdit (const EditParam& p, int v) const
 {
     switch (p.fmt)
     {
-        case Fmt::plain:      return juce::String (v);
+        case Fmt::plain:      return isDrumVarSendSwitch (p) ? juce::String (v != 0 ? "on" : "off") : juce::String (v);
         case Fmt::signed64:   return signedValue (v - 64);
         case Fmt::semis:      return signedValue (v - 0x40);
         case Fmt::onOff:      return v != 0 ? "on" : "off";
@@ -681,20 +711,28 @@ void Mu50Panel::pressEnter()
             return;
 
         case Page::mode:
-            if (modeCursor == 4)
-            {
-                showInfo ("PERFORM", "Pas encore emule");
-                return;
-            }
-
-            soundModuleMode = modeCursor;
-            engine.resetRequested = true; // a mode change re-initialises the unit
+            applyModeCursor();
             page = Page::play;
             return;
 
         case Page::sysex:
         case Page::info:
             return;
+    }
+}
+
+void Mu50Panel::applyModeCursor()
+{
+    if (modeCursor == 4)
+    {
+        showInfo ("PERFORM", "Pas encore emule");
+        return;
+    }
+
+    if (soundModuleMode != modeCursor)
+    {
+        soundModuleMode = modeCursor;
+        engine.resetRequested = true; // a mode change re-initialises the unit
     }
 }
 
@@ -714,6 +752,13 @@ void Mu50Panel::pressExit()
 
 void Mu50Panel::pressPart (int delta)
 {
+    if (page == Page::params && onDrumSetup())
+    {
+        // Drum Setup: PART chooses the drum note, like on the real unit.
+        drumNote = juce::jlimit (13, 84, drumNote + delta);
+        return;
+    }
+
     if (page == Page::menu || page == Page::params)
     {
         if (area == Area::effect)
@@ -773,7 +818,9 @@ void Mu50Panel::pressSelect (int delta)
         }
 
         case Page::mode:
+            // VALUE and SELECT both change the mode at once, like the real unit.
             modeCursor = juce::jlimit (0, numModes - 1, modeCursor + delta);
+            applyModeCursor();
             return;
 
         default:
@@ -810,7 +857,11 @@ void Mu50Panel::pressValue (int delta)
         }
 
         case Page::menu:
+            pressSelect (delta > 0 ? 1 : -1);
+            return;
+
         case Page::mode:
+            // Like the real unit: VALUE changes the mode at once, EXIT leaves.
             pressSelect (delta > 0 ? 1 : -1);
             return;
 
@@ -945,7 +996,14 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
         {
             const auto& ep = currentEditParam();
             list.title = ep.name;
-            range (ep.min, ep.max, getEditValue (ep), [this, &ep] (int v) { return formatEdit (ep, v); });
+            range (ep.min, editMax (ep), getEditValue (ep), [this, &ep] (int v)
+            {
+                // The list of drum notes also names each drum sound.
+                if (ep.fmt == Fmt::drumNote)
+                    return formatEdit (ep, v) + "  " + engine.getDrumSoundName (part, v);
+
+                return formatEdit (ep, v);
+            });
             break;
         }
 
@@ -1117,7 +1175,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     s.pan = getValue (Param::pan);
     s.reverb = getValue (Param::revSend);
     s.chorus = getValue (Param::choSend);
-    s.variation = getValue (Param::varSend);
+    s.variation = variationIsInsertion() ? (getValue (Param::varSend) != 0 ? 127 : 0) : getValue (Param::varSend);
     s.noteShift = getValue (Param::noteShift) - 0x40;
     s.isDrum = pt.isDrum();
 
@@ -1181,8 +1239,17 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
 
             if (ep.mm == -2)
             {
-                // Drum Setup: the left block shows which drum note is being edited.
-                s.leftSub = noteName (drumNote) + " (" + juce::String (drumNote) + ")";
+                // Drum Setup: the left block shows the drum note being edited and
+                // the name of its drum sound, as on the real unit.
+                const auto sound = engine.getDrumSoundName (part, drumNote);
+                s.leftTitle = noteName (drumNote) + " " + juce::String (drumNote);
+                // Fit the name in 10 characters: shorten common words, then drop spaces.
+                auto shortName = sound.length() <= 10 ? sound : sound.replace ("Standard ", "").replace ("Hi-Hat", "HH");
+
+                if (shortName.length() > 10)
+                    shortName = shortName.removeCharacters (" ").substring (0, 10);
+
+                s.leftSub = sound.isEmpty() ? juce::String ("DrumSetup") : shortName;
             }
             else if (ep.mm == -1)
             {
@@ -1215,7 +1282,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             s.leftTitle = "MODE";
             s.leftSub = "now " + juce::String (modeNames[soundModuleMode]);
             s.line1 = arrow + modeNames[modeCursor];
-            s.line2 = "ENTER=ok";
+            s.line2 = {};
             break;
 
         case Page::play:

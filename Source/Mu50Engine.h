@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "Sf2DrumNames.h"
 #include <juce_core/juce_core.h>
 #include "Mu50Effects.h"
 #include <array>
@@ -115,7 +116,10 @@ public:
     // Banks are SoundFont banks: XG LSB for normal voices, 64 = SFX voices,
     // 126/127 = XG kits, 128 = GS kits.
     std::vector<int> getSoundFontBanks() const;
-    juce::String getPresetName (int bank, int program) const;   // empty if missing
+    juce::String getPresetName (int bank, int program) const;
+
+    // Name of the drum sound a drum part plays on a key ("" if unknown).
+    juce::String getDrumSoundName (int partIndex, int key) const;
 
 private:
     void handleChannelMessage (const juce::uint8* data, int size) noexcept;
@@ -161,6 +165,7 @@ private:
 
     using RawBlock = std::array<std::atomic<int>, 128>;
     std::array<std::array<std::array<std::atomic<int>, 16>, 128>, 2> drumRaw;
+    Sf2DrumNames::Table drumNames;
     void resetDrumSetup() noexcept;
     void applyDrumNote (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
     void clearVoiceSends (int partIndex, unsigned int firstPlayIndex) noexcept;

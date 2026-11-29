@@ -162,7 +162,11 @@ private:
     Bytes messageFor (Param, int value) const;
 
     static int minValue (Param);
-    static int maxValue (Param);
+    int maxValue (Param) const;
+    bool variationIsInsertion() const;
+    bool isDrumVarSendSwitch (const EditParam&) const;
+    int editMax (const EditParam&) const;
+    void applyModeCursor();
     static juce::String nameOf (Param);
     juce::String format (Param, int value) const;
 

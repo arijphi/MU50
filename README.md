@@ -19,6 +19,16 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Plus près du vrai MU50 (0.7.2)
+
+Corrections faites d'après le mode d'emploi :
+
+- **VarSend** : quand la Variation est en insertion (VarConn = Ins), VarSend vaut **off / on** et choisit la partie qui passe dans l'effet (SysEx `02 01 5B`). En Sys, c'est toujours 0 à 127. Même chose pour VarSend du Drum Setup.
+- **MODE** : VALUE (ou SELECT) change de mode tout de suite, comme sur le vrai ; EXIT ressort. Un changement de mode réinitialise l'appareil.
+- **Drum Setup** : PART − / + choisit la note, et l'écran affiche à gauche la note et le **nom de l'instrument** (lu dans la banque). La liste au clic sur Note nomme aussi chaque instrument.
+- **Variation NO EFFECT en insertion** : la partie insérée devient muette, comme sur le vrai.
+- **Dry Level** n'agit qu'en connexion Sys.
+
 ## Façade plus claire (0.7.1)
 
 Le métal brossé de la façade est plus clair, pour que le MU50 se détache bien sur le fond noir de Logic.
@@ -27,7 +37,7 @@ Le métal brossé de la façade est plus clair, pour que le MU50 se détache bie
 
 Sur une partie en mode batterie (la 10 par défaut), **EDIT** propose une rubrique de plus, **DrumSetup**, comme sur le vrai MU50. On y règle une note du kit à la fois (grosse caisse, caisse claire, charleston…) :
 
-- **Note** : l'instrument réglé. Le plus simple est de **jouer la note** sur la partie : elle est choisie toute seule. Elle reste affichée à gauche de l'écran.
+- **Note** : l'instrument réglé. Choisis-le avec PART − / +, ou **joue la note** sur la partie : elle est choisie toute seule. La note et le nom de l'instrument restent affichés à gauche de l'écran.
 - **PtchCrs / PtchFine** : accord en demi-tons et en centièmes (réaccorder une grosse caisse ou une caisse claire).
 - **Level**, **Pan** (Rnd = aléatoire à chaque coup ; C = placement d'origine du kit), **RevSend**, **ChoSend**, **VarSend** : niveau, place stéréo et envois d'effets propres à cette note.
 - **RcvNtOn / RcvNtOff** : la note répond ou non au note on / note off. Par défaut, comme en XG, les batteries ignorent le note off et sonnent jusqu'au bout.

@@ -602,7 +602,7 @@ void FrontPanel::resized()
 
     if (bodyTexture.getWidth() != getWidth() || bodyTexture.getHeight() != getHeight())
     {
-        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff1c1c1f), 0.075f, 1);
+        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff45464c), 0.06f, 1);
         plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), juce::Colour (0xffeee5ca), 0.035f, 2);
     }
     lcdBounds   = { 244, 42, 420, 150 };
@@ -886,12 +886,12 @@ void FrontPanel::paintBody (juce::Graphics& g)
 
         // light from above, darker towards the bottom
         g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.07f), 0, body.getY(),
-                                                 juce::Colours::black.withAlpha (0.35f), 0, body.getBottom(), false));
+                                                 juce::Colours::black.withAlpha (0.22f), 0, body.getBottom(), false));
         g.fillRect (body);
 
         // vignette at the ends
         g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), body.getCentreX(), body.getCentreY(),
-                                                 juce::Colours::black.withAlpha (0.35f), body.getX(), body.getCentreY(), true));
+                                                 juce::Colours::black.withAlpha (0.22f), body.getX(), body.getCentreY(), true));
         g.fillRect (body);
     }
 

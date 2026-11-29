@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Façade plus claire (0.7.1)
+
+Le métal brossé de la façade est plus clair, pour que le MU50 se détache bien sur le fond noir de Logic.
+
 ## Drum Setup : régler chaque instrument de batterie (0.7.0)
 
 Sur une partie en mode batterie (la 10 par défaut), **EDIT** propose une rubrique de plus, **DrumSetup**, comme sur le vrai MU50. On y règle une note du kit à la fois (grosse caisse, caisse claire, charleston…) :

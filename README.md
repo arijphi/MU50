@@ -19,6 +19,17 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Volet RPN / NRPN (0.23.0)
+
+Un quatrième bouton, **RPN / NRPN**, ouvre un volet de faders, un par paramètre. Chaque mouvement envoie la séquence complète sur le canal choisi, et le moniteur MIDI la montre ; les derniers messages envoyés sont aussi rappelés à gauche du volet.
+
+- **RPN** (CC101 / CC100, puis CC6) : PB SENS (ambitus du pitch bend, 0 à 24 demi-tons), FINE (accord fin), COARSE (accord grossier, 40 à 88 = -24 à +24 demi-tons).
+- **NRPN de partie** (CC99 = 01, CC98, puis CC6) : VIB RATE, VIB DEPTH, VIB DELAY, CUTOFF, RESO, ATTACK, DECAY, RELEASE. 64 = pas de changement.
+- **NRPN de batterie** (CC99 = paramètre, CC98 = note) : son propre canal (10 par défaut), le paramètre (cutoff, résonance, attack, decay, hauteur, hauteur fine, niveau, pan, reverb, chorus, variation), la note de l'instrument avec son nom GM, et un fader.
+- **RPN NUL** (allumé par défaut) : termine chaque envoi par CC101 = 127, CC100 = 127, pour qu'un CC6 envoyé plus tard ne modifie plus le paramètre.
+- Alt-clic ou double-clic sur un fader : valeur par défaut. Les RPN / NRPN reçus de Logic ou d'un port MIDI déplacent les faders.
+- Moteur : l'ambitus du pitch bend réglé par RPN 0 met aussi à jour le réglage PB Pitch de la partie, que l'écran affiche.
+
 ## Numéro du contrôleur en décimal, version sur la façade (0.22.2)
 
 - Écran SysEx (ENTER deux fois) sur un réglage qui a un CC : le message reste à gauche (`B0 07 64`) et le numéro du contrôleur en décimal s'affiche à droite (`= CC7`). Pour un Program Change : `= PC` suivi du numéro.

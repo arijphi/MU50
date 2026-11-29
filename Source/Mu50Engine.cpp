@@ -677,13 +677,17 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     case 72:  setMultiPartParameter (p, 0x1C, d2); break; // release time
                     case 73:  setMultiPartParameter (p, 0x1A, d2); break; // attack time
                     case 74:  setMultiPartParameter (p, 0x18, d2); break; // brightness = cutoff
-                    case 99:  nrpnMsb[(size_t) p] = d2; tsf_channel_midi_control (synth, p, d1, d2); break;
-                    case 98:  nrpnLsb[(size_t) p] = d2; tsf_channel_midi_control (synth, p, d1, d2); break;
-                    case 101:
-                    case 100: nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 99:  nrpnMsb[(size_t) p] = d2; rpnMsb[(size_t) p] = rpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 98:  nrpnLsb[(size_t) p] = d2; rpnMsb[(size_t) p] = rpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 101: rpnMsb[(size_t) p] = d2; nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 100: rpnLsb[(size_t) p] = d2; nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
                     case 6:
                         if (nrpnMsb[(size_t) p] >= 0 && nrpnLsb[(size_t) p] >= 0)
                             handleNrpnData (p, d2);
+                        else if (rpnMsb[(size_t) p] == 0 && rpnLsb[(size_t) p] == 0)
+                            // RPN 0, pitch bend range: the same as the part's PB Pitch setting,
+                            // so the panel shows it
+                            setMultiPartParameter (p, 0x23, 0x40 + juce::jlimit (0, 24, d2));
                         else
                         {
                             tsf_channel_midi_control (synth, p, d1, d2); // RPN: pitch bend range, tuning
@@ -1075,6 +1079,7 @@ void Mu50Engine::resetPart (int p) noexcept
     auto& part = parts[(size_t) p];
     modWheel[(size_t) p] = 0;
     nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1;
+    rpnMsb[(size_t) p] = rpnLsb[(size_t) p] = -1;
     portaFromKey[(size_t) p] = -1;
     portaControlKey[(size_t) p] = -1;
     sostenuto[(size_t) p] = softPedal[(size_t) p] = false;

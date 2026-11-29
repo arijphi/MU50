@@ -20,7 +20,8 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     : processor (p),
       frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered),
       keyboard ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); }),
-      mixer ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); })
+      mixer ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); }),
+      rpn ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); })
 {
     addAndMakeVisible (frontPanel);
 
@@ -134,6 +135,18 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (mixerToggle);
     addChildComponent (mixer);
 
+    rpnToggle.setLookAndFeel (look.get());
+    rpnToggle.setClickingTogglesState (true);
+    rpnToggle.setToggleState (processor.rpnVisible, juce::dontSendNotification);
+    rpnToggle.setTooltip ("Ouvrir ou fermer le volet RPN / NRPN");
+    rpnToggle.onClick = [this]
+    {
+        processor.rpnVisible = rpnToggle.getToggleState();
+        updateSize();
+    };
+    addAndMakeVisible (rpnToggle);
+    addChildComponent (rpn);
+
     filtersChanged();
     updateSize();
     startTimerHz (20);
@@ -160,6 +173,7 @@ EditorContent::~EditorContent()
     monitorToggle.setLookAndFeel (nullptr);
     keyboardToggle.setLookAndFeel (nullptr);
     mixerToggle.setLookAndFeel (nullptr);
+    rpnToggle.setLookAndFeel (nullptr);
 }
 
 std::vector<juce::Button*> EditorContent::monitorButtons() const
@@ -190,9 +204,14 @@ void EditorContent::updateSize()
     mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "MIXEUR  \xe2\x96\xb4" : "MIXEUR  \xe2\x96\xbe"));
     mixer.setVisible (showMixer);
 
+    const bool showRpn = processor.rpnVisible;
+    rpnToggle.setButtonText (juce::String::fromUTF8 (showRpn ? "RPN / NRPN  \xe2\x96\xb4" : "RPN / NRPN  \xe2\x96\xbe"));
+    rpn.setVisible (showRpn);
+
     setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight
                                            + (showKeys ? MasterKeyboard::preferredHeight : 0)
                                            + (showMixer ? ControlMixer::preferredHeight : 0)
+                                           + (showRpn ? RpnPanel::preferredHeight : 0)
                                            + (show ? monitorHeight : 0));
     resized();
 
@@ -321,6 +340,10 @@ void EditorContent::timerCallback()
             && (e.source == SysExMonitor::Source::host || e.source == SysExMonitor::Source::midiPort))
             mixer.showIncoming (e);
 
+        if (processor.rpnVisible
+            && (e.source == SysExMonitor::Source::host || e.source == SysExMonitor::Source::midiPort))
+            rpn.showIncoming (e);
+
         Line line;
         line.timeMs = e.timeMs;
         line.source = e.source;
@@ -377,10 +400,16 @@ void EditorContent::paint (juce::Graphics& g)
         g.drawLine (14.0f, y + 1.0f, (float) getWidth() - 14.0f, y + 1.0f, 1.0f);
     };
 
-    if (processor.keyboardVisible && (processor.mixerVisible || processor.monitorVisible))
-        groove (keyboardArea.getBottom());
-    if (processor.mixerVisible && processor.monitorVisible)
-        groove (mixerArea.getBottom());
+    // a groove under each open section that has another open section below it
+    {
+        const bool open[] = { processor.keyboardVisible, processor.mixerVisible, processor.rpnVisible, processor.monitorVisible };
+        const int bottoms[] = { keyboardArea.getBottom(), mixerArea.getBottom(), rpnArea.getBottom() };
+
+        for (int i = 0; i < 3; ++i)
+            if (open[i])
+                for (int j = i + 1; j < 4; ++j)
+                    if (open[j]) { groove (bottoms[i]); break; }
+    }
 
     if (! processor.monitorVisible)
         return;
@@ -526,16 +555,20 @@ void EditorContent::resized()
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
     // The two fold-out keys, side by side in the middle
-    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 3 + 24, toggleHeight - 6);
+    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 4 + 36, toggleHeight - 6);
     keyboardToggle.setBounds (strip.removeFromLeft (220));
     strip.removeFromLeft (12);
     mixerToggle.setBounds (strip.removeFromLeft (220));
+    strip.removeFromLeft (12);
+    rpnToggle.setBounds (strip.removeFromLeft (220));
     monitorToggle.setBounds (strip.removeFromRight (220));
 
     keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
     keyboard.setBounds (keyboardArea);
     mixerArea = bounds.removeFromTop (processor.mixerVisible ? ControlMixer::preferredHeight : 0);
     mixer.setBounds (mixerArea);
+    rpnArea = bounds.removeFromTop (processor.rpnVisible ? RpnPanel::preferredHeight : 0);
+    rpn.setBounds (rpnArea);
     monitorArea = bounds;
 
     auto area = monitorArea.reduced (24, 8);

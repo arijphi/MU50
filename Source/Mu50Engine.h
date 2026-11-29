@@ -225,6 +225,7 @@ private:
     std::vector<const void*> voiceOrigin;          // the SoundFont region each voice plays
     std::array<int, 16> modWheel {};
     std::array<int, 16> nrpnMsb {}, nrpnLsb {};    // -1: no NRPN selected
+    std::array<int, 16> rpnMsb {}, rpnLsb {};      // -1: no RPN selected (7F 7F: the null RPN)
     double outputSampleRate = 44100.0;
 
     // Portamento: the last note of each part, and each voice's glide still to go.

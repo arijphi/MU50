@@ -4,6 +4,7 @@
 #include "FrontPanel.h"
 #include "MasterKeyboard.h"
 #include "ControlMixer.h"
+#include "RpnPanel.h"
 #include <deque>
 #include <array>
 #include <vector>
@@ -57,10 +58,11 @@ private:
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
     juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
-    juce::TextButton monitorToggle, keyboardToggle, mixerToggle;
+    juce::TextButton monitorToggle, keyboardToggle, mixerToggle, rpnToggle;
     MasterKeyboard keyboard;
     ControlMixer mixer;
-    juce::Rectangle<int> keyboardArea, mixerArea;
+    RpnPanel rpn;
+    juce::Rectangle<int> keyboardArea, mixerArea, rpnArea;
 
     static constexpr int toggleHeight = 28;
     static constexpr int monitorHeight = 470;

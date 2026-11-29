@@ -19,10 +19,15 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Nom « MU50 » et clavier (0.5.2)
+
+- Le plugin s'appelle maintenant « MU50 » dans Logic (sous « Venus Audio »). L'entrée MIDI virtuelle garde son nom « MU50 Emu ».
+- Le plugin ne prend plus jamais le clavier : Entrée, Espace, etc. restent à Logic.
+
 ## Sauvegarde et réglages à la souris (0.5.1)
 
 - **Sauvegarde** : Logic garde tout l'état du MU50 avec le projet (parties, voix, volumes, effets, mode, numéro d'appareil, volume de sortie). À la réouverture, le module est remis exactement comme avant. L'état est rangé sous forme de SysEx XG, comme un « setup » qu'on enverrait au vrai MU50.
-- **Icônes de l'écran** : clic sur une icône du bas de l'écran (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI, BANK/PGM#) puis glisser vers le haut ou le bas pour changer la valeur, ou utiliser la molette de la souris. Maj + glisser = réglage fin. L'écran affiche le paramètre pendant le réglage, et le SysEx correspondant passe comme avec les boutons.
+- **Icônes de l'écran** : clic sur une icône du bas de l'écran (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI, BANK/PGM#) puis glisser vers le haut ou le bas pour changer la valeur, ou utiliser la molette de la souris. Un petit geste suffit pour aller du minimum au maximum ; Maj + glisser = réglage fin ; double-clic = valeur par défaut. L'écran affiche le paramètre pendant le réglage, et le SysEx correspondant passe comme avec les boutons.
 
 ## Étape 5 : les effets s'entendent
 

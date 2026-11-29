@@ -39,6 +39,19 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
 
     updateSize();
     startTimerHz (20);
+
+    // Never take the keyboard: Return, Space... belong to Logic (transport),
+    // and a focused button would otherwise react to them (Return = MUTE/SOLO).
+    std::function<void (juce::Component&)> noKeyboard = [&noKeyboard] (juce::Component& c)
+    {
+        c.setWantsKeyboardFocus (false);
+        c.setMouseClickGrabsKeyboardFocus (false);
+
+        for (auto* child : c.getChildren())
+            noKeyboard (*child);
+    };
+
+    noKeyboard (*this);
 }
 
 void MU50EmuEditor::updateSize()

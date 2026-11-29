@@ -776,6 +776,25 @@ void Mu50Panel::nudgeIcon (const juce::String& icon, int delta)
     setValue (p, v);
 }
 
+void Mu50Panel::resetIcon (const juce::String& icon)
+{
+    struct Default { const char* icon; Param param; int value; };
+    static const Default defaults[] = {
+        { "VOL", Param::volume, 100 }, { "EXP", Param::expression, 127 }, { "PAN", Param::pan, 64 },
+        { "REV", Param::revSend, 40 }, { "CHO", Param::choSend, 0 },      { "VAR", Param::varSend, 0 },
+        { "KEY", Param::noteShift, 0x40 } };
+
+    for (const auto& d : defaults)
+    {
+        if (icon == d.icon)
+        {
+            nudgeIcon (icon, 0); // select it so the LCD shows it
+            setValue (d.param, d.value);
+            return;
+        }
+    }
+}
+
 //==============================================================================
 juce::String Mu50Panel::toHex (const Bytes& bytes)
 {

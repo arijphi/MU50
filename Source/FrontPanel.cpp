@@ -619,14 +619,32 @@ void FrontPanel::mouseDrag (const juce::MouseEvent& e)
     if (dragIcon.isEmpty())
         return;
 
-    // Up = more: one step every 3 pixels, every 8 pixels with Shift (fine).
-    const float pixelsPerStep = e.mods.isShiftDown() ? 8.0f : 3.0f;
-    const int steps = (int) ((dragAnchorY - e.position.y) / pixelsPerStep);
+    // Up = more. One step per pixel, and faster when the mouse moves fast:
+    // the whole 0-127 range fits in a short gesture. Shift = fine (4 pixels per step).
+    const float moved = dragAnchorY - e.position.y;
+    const bool fine = e.mods.isShiftDown();
+    const float pixelsPerStep = fine ? 4.0f : 1.0f;
+    int steps = (int) (moved / pixelsPerStep);
 
-    if (steps != 0)
+    if (steps == 0)
+        return;
+
+    dragAnchorY -= (float) steps * pixelsPerStep; // keep the remainder for slow moves
+
+    if (! fine && std::abs (steps) > 2)
+        steps *= 2; // quick flick: double speed
+
+    panel.nudgeIcon (dragIcon, steps);
+    repaint();
+}
+
+void FrontPanel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const auto icon = iconAt (e.position);
+
+    if (icon.isNotEmpty())
     {
-        panel.nudgeIcon (dragIcon, steps);
-        dragAnchorY -= (float) steps * pixelsPerStep;
+        panel.resetIcon (icon);
         repaint();
     }
 }
@@ -643,7 +661,7 @@ void FrontPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
     if (icon.isEmpty())
         return;
 
-    wheelAccumulator += (w.isReversed ? -w.deltaY : w.deltaY) * 20.0f;
+    wheelAccumulator += (w.isReversed ? -w.deltaY : w.deltaY) * 60.0f;
     const int steps = (int) wheelAccumulator;
 
     if (steps != 0)

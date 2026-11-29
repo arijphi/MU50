@@ -93,6 +93,7 @@ public:
     // BANK): change that value of the current part, like the VALUE buttons.
     // delta 0 only selects the parameter, so the LCD shows it.
     void nudgeIcon (const juce::String& icon, int delta);
+    void resetIcon (const juce::String& icon);   // double-click: XG default value
 
     // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,

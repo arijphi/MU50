@@ -566,6 +566,8 @@ FrontPanel::RoundButton& FrontPanel::addButton (const juce::String& label, std::
     auto* b = buttons.add (new RoundButton (label, grey));
     b->onClick = [this, action = std::move (action)]
     {
+        closeValueEntry();   // a typed value belongs to the screen it was opened on
+
         if (power.load())
             action();
     };
@@ -689,6 +691,9 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
 {
     dragIcon.clear();
 
+    if (e.eventComponent != &valueEntry)
+        closeValueEntry();
+
     if (e.eventComponent != this || ! power.load())
         return;
 
@@ -769,6 +774,16 @@ void FrontPanel::showValueEntry()
 
 void FrontPanel::commitValueEntry()
 {
+    // The screen changed since the field opened (MIDI, another control...):
+    // the typed value no longer applies to it.
+    const auto now = panel.getValueChoices (100000);
+    if (panel.getClickKind() != Mu50Panel::ClickKind::values || now.title != entryList.title
+        || now.items.size() != entryList.items.size())
+    {
+        closeValueEntry();
+        return;
+    }
+
     const auto typed = valueEntry.getText().trim();
     auto norm = [] (const juce::String& t) { return t.removeCharacters (" ").toUpperCase(); };
     const auto key = norm (typed);

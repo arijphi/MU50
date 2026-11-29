@@ -1038,6 +1038,8 @@ void Mu50Panel::pressEnter()
 
 void Mu50Panel::applyModeCursor()
 {
+    modeCursor = juce::jlimit (0, numModes - 1, modeCursor);
+
     if (modeCursor == Mu50Engine::performMode)
     {
         if (! performing())
@@ -1440,8 +1442,9 @@ void Mu50Panel::chooseValue (int value)
     {
         case Page::play:    setValue (currentParam(), value); break;
         case Page::params:  setEditValue (currentEditParam(), value); break;
-        case Page::menu:    menuIndex[(size_t) area] = value; lastEnterTime = 0; pressEnter(); break;
-        case Page::mode:    modeCursor = value; pressEnter(); break;
+        case Page::menu:    menuIndex[(size_t) area] = juce::jlimit (0, juce::jmax (0, (int) menuFor (area).size() - 1), value);
+                            lastEnterTime = 0; pressEnter(); break;
+        case Page::mode:    modeCursor = juce::jlimit (0, numModes - 1, value); pressEnter(); break;
         case Page::confirm: initChoice = juce::jlimit (0, numInits - 1, value); break;
         default: break;
     }

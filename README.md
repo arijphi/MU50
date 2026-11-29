@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Correction : mode « F# » (0.17.3)
+
+- Un champ de saisie resté ouvert pouvait envoyer sa valeur à un autre écran, par exemple MODE, et y mettre un mode inexistant (affiché « F# »). Le champ se ferme maintenant dès qu'on touche un autre bouton ou qu'on clique ailleurs. Une valeur tapée n'est appliquée que si l'écran n'a pas changé, et le mode reste toujours entre XG et PERFORM.
+
 ## Saisie des valeurs au clavier (0.17.2)
 
 - Pour une valeur à longue liste (0-127, notes, -64..+63...), un clic sur le texte de l'écran ouvre un champ : tape la valeur puis Entrée. Echap annule.

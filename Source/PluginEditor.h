@@ -1,0 +1,36 @@
+#pragma once
+
+#include "PluginProcessor.h"
+#include <deque>
+
+// Step 1 window: an LCD-looking panel listing the last SysEx messages received.
+class MU50EmuEditor : public juce::AudioProcessorEditor,
+                      private juce::Timer
+{
+public:
+    explicit MU50EmuEditor (MU50EmuProcessor&);
+    ~MU50EmuEditor() override = default;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void timerCallback() override;
+
+    struct Line
+    {
+        juce::String source, hex, description;
+    };
+
+    MU50EmuProcessor& processor;
+    std::deque<Line> lines;
+    juce::String lastHex;
+    int ticks = 0;
+
+    juce::TextButton copyButton { "Copier le dernier SysEx" };
+    juce::TextButton clearButton { "Effacer" };
+
+    static constexpr int maxLines = 12;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MU50EmuEditor)
+};

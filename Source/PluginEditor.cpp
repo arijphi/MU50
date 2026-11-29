@@ -19,7 +19,8 @@ namespace
 EditorContent::EditorContent (MU50EmuProcessor& p)
     : processor (p),
       frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered),
-      keyboard ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); })
+      keyboard ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); }),
+      mixer ([&p] (const juce::uint8* bytes, int size) { p.sendFromKeyboard (bytes, size); })
 {
     addAndMakeVisible (frontPanel);
 
@@ -121,6 +122,18 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (keyboardToggle);
     addChildComponent (keyboard);
 
+    mixerToggle.setLookAndFeel (look.get());
+    mixerToggle.setClickingTogglesState (true);
+    mixerToggle.setToggleState (processor.mixerVisible, juce::dontSendNotification);
+    mixerToggle.setTooltip ("Ouvrir ou fermer le mixeur de controleurs");
+    mixerToggle.onClick = [this]
+    {
+        processor.mixerVisible = mixerToggle.getToggleState();
+        updateSize();
+    };
+    addAndMakeVisible (mixerToggle);
+    addChildComponent (mixer);
+
     filtersChanged();
     updateSize();
     startTimerHz (20);
@@ -146,6 +159,7 @@ EditorContent::~EditorContent()
 
     monitorToggle.setLookAndFeel (nullptr);
     keyboardToggle.setLookAndFeel (nullptr);
+    mixerToggle.setLookAndFeel (nullptr);
 }
 
 std::vector<juce::Button*> EditorContent::monitorButtons() const
@@ -172,8 +186,14 @@ void EditorContent::updateSize()
     keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "CLAVIER MAITRE  \xe2\x96\xb4" : "CLAVIER MAITRE  \xe2\x96\xbe"));
     keyboard.setVisible (showKeys);
 
+    const bool showMixer = processor.mixerVisible;
+    mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "MIXEUR  \xe2\x96\xb4" : "MIXEUR  \xe2\x96\xbe"));
+    mixer.setVisible (showMixer);
+
     setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight
-                                           + (showKeys ? MasterKeyboard::preferredHeight : 0) + (show ? monitorHeight : 0));
+                                           + (showKeys ? MasterKeyboard::preferredHeight : 0)
+                                           + (showMixer ? ControlMixer::preferredHeight : 0)
+                                           + (show ? monitorHeight : 0));
     resized();
 
     if (onNativeSizeChanged)
@@ -297,6 +317,10 @@ void EditorContent::timerCallback()
             && (e.source == SysExMonitor::Source::host || e.source == SysExMonitor::Source::midiPort))
             keyboard.showIncoming (e);
 
+        if (processor.mixerVisible
+            && (e.source == SysExMonitor::Source::host || e.source == SysExMonitor::Source::midiPort))
+            mixer.showIncoming (e);
+
         Line line;
         line.timeMs = e.timeMs;
         line.source = e.source;
@@ -343,15 +367,20 @@ void EditorContent::paint (juce::Graphics& g)
 
     FrontPanel::paintCase (g, below, caseTexture);
 
-    // A groove between the keyboard and the monitor
-    if (processor.keyboardVisible && processor.monitorVisible)
+    // Grooves between the sections that are open
+    auto groove = [&g, this] (int bottom)
     {
-        const float y = (float) keyboardArea.getBottom() - 0.5f;
+        const float y = (float) bottom - 0.5f;
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.drawLine (14.0f, y, (float) getWidth() - 14.0f, y, 1.0f);
         g.setColour (juce::Colours::white.withAlpha (0.08f));
         g.drawLine (14.0f, y + 1.0f, (float) getWidth() - 14.0f, y + 1.0f, 1.0f);
-    }
+    };
+
+    if (processor.keyboardVisible && (processor.mixerVisible || processor.monitorVisible))
+        groove (keyboardArea.getBottom());
+    if (processor.mixerVisible && processor.monitorVisible)
+        groove (mixerArea.getBottom());
 
     if (! processor.monitorVisible)
         return;
@@ -497,12 +526,16 @@ void EditorContent::resized()
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
     // The two fold-out keys, side by side in the middle
-    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 2 + 12, toggleHeight - 6);
+    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 3 + 24, toggleHeight - 6);
     keyboardToggle.setBounds (strip.removeFromLeft (220));
+    strip.removeFromLeft (12);
+    mixerToggle.setBounds (strip.removeFromLeft (220));
     monitorToggle.setBounds (strip.removeFromRight (220));
 
     keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
     keyboard.setBounds (keyboardArea);
+    mixerArea = bounds.removeFromTop (processor.mixerVisible ? ControlMixer::preferredHeight : 0);
+    mixer.setBounds (mixerArea);
     monitorArea = bounds;
 
     auto area = monitorArea.reduced (24, 8);

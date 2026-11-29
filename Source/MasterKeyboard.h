@@ -32,7 +32,7 @@ public:
     // little LCD lists it. Message thread.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 352;
+    static constexpr int preferredHeight = 196;
 
 private:
     class Keys;
@@ -60,29 +60,7 @@ private:
 
     juce::TextButton channelButton, octaveDown { "-" }, octaveUp { "+" };
     juce::TextButton holdButton { "HOLD" }, polyButton { "POLY" };
-    juce::Slider velocity, aftertouch, controller;
-    juce::TextButton ccButton;     // which CC the controller slider sends
-    int ccNumber = 16;             // 16 = AC1 by default on the MU50
-
-    // Picks a CC number from a list; then calls done().
-    void showCcMenu (juce::TextButton& target, int current, std::function<void (int)> done);
-
-    // The row of assignable controls under the keys: a horizontal slider
-    // (pan, centre detent), a vertical fader, two knobs and two switches,
-    // each sending the CC chosen on its button.
-    class AssignSlider;
-    struct Assignable
-    {
-        juce::String title;
-        int cc = 0;
-        int defaultValue = 0;
-        std::unique_ptr<juce::Slider> slider;        // or
-        std::unique_ptr<juce::TextButton> toggle;    // a switch (0 / 127)
-        juce::TextButton ccButton;
-    };
-    std::vector<std::unique_ptr<Assignable>> assignables;
-    juce::Rectangle<int> assignArea;
-    void addAssignable (const juce::String& title, int cc, int defaultValue, int style);
+    juce::Slider velocity, aftertouch;
 
     // The little monitor: what the keyboard sent, newest first.
     std::deque<juce::String> sent;

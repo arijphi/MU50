@@ -1,0 +1,284 @@
+#include "ControlMixer.h"
+#include "FrontPanel.h"
+
+namespace
+{
+    const juce::Colour lcdGreen { 0xffc4ec5a };
+}
+
+//==============================================================================
+// A slider that goes back to its default with Alt (Option) + click, like in
+// Logic, and can have a notch in the middle (pan).
+class ControlMixer::AssignSlider : public juce::Slider
+{
+public:
+    AssignSlider (int defaultValue, bool notch) : def (defaultValue), centreNotch (notch) {}
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isAltDown())
+        {
+            setValue (def, juce::sendNotificationSync);
+            return;
+        }
+
+        juce::Slider::mouseDown (e);
+    }
+
+    double snapValue (double attempted, DragMode) override
+    {
+        // a notch at the centre: values close to 64 stick to it
+        if (centreNotch && std::abs (attempted - 64.0) <= 3.0)
+            return 64.0;
+
+        return attempted;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        juce::Slider::paint (g);
+
+        if (centreNotch && isHorizontal())
+        {
+            // a mark at the centre
+            const float x = (float) getPositionOfValue (64.0);
+            g.setColour (juce::Colours::white.withAlpha (0.5f));
+            g.drawLine (x, 1.0f, x, 5.0f, 1.0f);
+            g.drawLine (x, (float) getHeight() - 5.0f, x, (float) getHeight() - 1.0f, 1.0f);
+        }
+    }
+
+private:
+    int def;
+    bool centreNotch;
+};
+
+void ControlMixer::addAssignable (const juce::String& title, int cc, int defaultValue, int style)
+{
+    auto a = std::make_unique<Assignable>();
+    a->title = title;
+    a->cc = cc;
+    a->defaultValue = defaultValue;
+    auto* raw = a.get();
+
+    if (style == 3)
+    {
+        a->toggle = std::make_unique<juce::TextButton> ("ON");
+        a->toggle->setClickingTogglesState (true);
+        a->toggle->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        a->toggle->setTooltip ("Interrupteur : envoie 127 (allume) ou 0 (eteint)");
+        a->toggle->onClick = [this, raw] { sendCc (raw->cc, raw->toggle->getToggleState() ? 127 : 0); };
+        a->toggle->setLookAndFeel (look.get());
+        addAndMakeVisible (*a->toggle);
+    }
+    else
+    {
+        auto slider = std::make_unique<AssignSlider> (defaultValue, style == 0);
+        slider->setSliderStyle (style == 0 ? juce::Slider::LinearHorizontal
+                              : style == 1 ? juce::Slider::LinearVertical
+                                           : juce::Slider::RotaryHorizontalVerticalDrag);
+        slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 36, 16);
+        slider->setRange (0, 127, 1);
+        slider->setValue (defaultValue, juce::dontSendNotification);
+        slider->setDoubleClickReturnValue (true, defaultValue);
+        slider->setTooltip ("Alt-clic ou double-clic : valeur par defaut (" + juce::String (defaultValue) + ")");
+        slider->setLookAndFeel (look.get());
+        slider->onValueChange = [this, raw] { sendCc (raw->cc, (int) raw->slider->getValue()); };
+        addAndMakeVisible (*slider);
+        a->slider = std::move (slider);
+    }
+
+    a->ccButton.setTooltip ("Numero de controleur (CC) envoye par " + title);
+    a->ccButton.setLookAndFeel (look.get());
+    a->ccButton.onClick = [this, raw]
+    {
+        showCcMenu (raw->ccButton, raw->cc, [raw] (int newCc) { raw->cc = newCc; });
+    };
+    addAndMakeVisible (a->ccButton);
+
+    assignables.push_back (std::move (a));
+}
+
+//==============================================================================
+ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
+    : send (std::move (s))
+{
+    setOpaque (false);
+    look = FrontPanel::makeLook();
+
+    // Sliders in the panel's colours: a dark slot, a green bar like the LCD.
+    look->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff101012));
+    look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
+    look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
+    look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
+    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff141416));
+    look->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black);
+
+    channelButton.setTooltip ("Canal MIDI des controles");
+    channelButton.onClick = [this] { showChannelMenu(); };
+    channelButton.setLookAndFeel (look.get());
+    addAndMakeVisible (channelButton);
+
+    // style: 0 horizontal, 1 vertical, 2 knob, 3 switch
+    addAssignable ("HORIZONTAL", 10, 64, 0);   // pan, with a notch in the middle
+    addAssignable ("VERTICAL",    7, 100, 1);  // volume
+    addAssignable ("ROTATIF 1",  91, 40, 2);   // reverb send
+    addAssignable ("ROTATIF 2",  93, 0, 2);    // chorus send
+    addAssignable ("SWITCH 1",   64, 0, 3);    // sustain
+    addAssignable ("SWITCH 2",   65, 0, 3);    // portamento
+
+    updateLabels();
+}
+
+ControlMixer::~ControlMixer()
+{
+    channelButton.setLookAndFeel (nullptr);
+
+    for (auto& a : assignables)
+    {
+        a->ccButton.setLookAndFeel (nullptr);
+        if (a->slider != nullptr) a->slider->setLookAndFeel (nullptr);
+        if (a->toggle != nullptr) a->toggle->setLookAndFeel (nullptr);
+    }
+}
+
+void ControlMixer::sendCc (int cc, int value)
+{
+    const juce::uint8 data[] = { (juce::uint8) (0xB0 | channel), (juce::uint8) (cc & 0x7F), (juce::uint8) (value & 0x7F) };
+
+    if (send)
+        send (data, 3);
+}
+
+void ControlMixer::updateLabels()
+{
+    channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
+
+    for (auto& a : assignables)
+        a->ccButton.setButtonText ("CC " + juce::String (a->cc));
+
+    repaint();
+}
+
+void ControlMixer::showIncoming (const SysExMonitor::Entry& e)
+{
+    if (e.size < 3 || (e.data[0] & 0xF0) != 0xB0 || (e.data[0] & 0x0F) != channel)
+        return;
+
+    const int cc = e.data[1] & 0x7F, value = e.data[2] & 0x7F;
+
+    for (auto& a : assignables)
+        if (a->cc == cc)
+        {
+            if (a->slider != nullptr) a->slider->setValue (value, juce::dontSendNotification);
+            if (a->toggle != nullptr) a->toggle->setToggleState (value >= 64, juce::dontSendNotification);
+        }
+}
+
+void ControlMixer::showChannelMenu()
+{
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (look.get());
+
+    for (int ch = 0; ch < 16; ++ch)
+        menu.addItem (ch + 1, "Canal " + juce::String (ch + 1), true, ch == channel);
+
+    juce::Component::SafePointer<ControlMixer> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
+    {
+        if (safe == nullptr || result <= 0)
+            return;
+
+        safe->channel = result - 1;
+        safe->updateLabels();
+    });
+}
+
+void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::function<void (int)> done)
+{
+    struct Cc { int number; const char* name; };
+    static const Cc list[] = { { 1, "Modulation" }, { 2, "Souffle (Breath)" }, { 4, "Pedale (Foot)" }, { 5, "Porta Time" },
+                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 16, "AC1 (defaut MU50)" },
+                               { 64, "Sustain" }, { 65, "Portamento" }, { 66, "Sostenuto" }, { 67, "Soft" },
+                               { 71, "Resonance" }, { 72, "Release" }, { 73, "Attack" }, { 74, "Cutoff" },
+                               { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Variation" } };
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (look.get());
+
+    for (const auto& c : list)
+        menu.addItem (c.number + 1, "CC " + juce::String (c.number) + "  " + c.name, true, c.number == current);
+
+    juce::PopupMenu all;
+    for (int n = 0; n < 120; ++n)
+        all.addItem (n + 1, "CC " + juce::String (n), true, n == current);
+
+    menu.addSeparator();
+    menu.addSubMenu ("Tous les CC (0-119)", all);
+
+    juce::Component::SafePointer<ControlMixer> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMinimumNumColumns (1),
+                        [safe, done] (int result)
+    {
+        if (safe == nullptr || result <= 0)
+            return;
+
+        done (result - 1);
+        safe->updateLabels();
+    });
+}
+
+void ControlMixer::paint (juce::Graphics& g)
+{
+    const auto text = FrontPanel::caseText();
+    auto area = getLocalBounds().reduced (24, 8);
+
+    g.setFont (FrontPanel::panelFont (17.0f));
+    FrontPanel::paintEngraved (g, "MIXEUR", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, text);
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
+                               juce::Justification::centredLeft, text.withAlpha (0.8f));
+
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> over)
+    {
+        FrontPanel::paintEngraved (g, t, over.withHeight (11).translated (0, -12).toFloat(), juce::Justification::centredLeft, text.withAlpha (0.8f));
+    };
+
+    label ("CANAL", channelButton.getBounds());
+
+    for (auto& a : assignables)
+        label (a->title, a->ccButton.getBounds().withWidth (90));
+
+    g.setFont (FrontPanel::panelFont (9.5f, false));
+    const auto help = channelButton.getBounds().translated (0, 34).withSize (220, 14);
+    FrontPanel::paintEngraved (g, "Bouton CC : choisir le controleur.", help.toFloat(), juce::Justification::centredLeft, text.withAlpha (0.7f));
+    FrontPanel::paintEngraved (g, "Alt-clic ou double-clic : valeur par defaut.", help.translated (0, 15).toFloat(),
+                               juce::Justification::centredLeft, text.withAlpha (0.7f));
+}
+
+void ControlMixer::resized()
+{
+    auto area = getLocalBounds().reduced (24, 8);
+    area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
+
+    auto left = area.removeFromLeft (236);
+    channelButton.setBounds (left.removeFromTop (22).withWidth (84));
+
+    for (auto& a : assignables)
+    {
+        const bool horizontal = a->slider != nullptr && a->slider->isHorizontal();
+        auto cell = area.removeFromLeft (horizontal ? 250 : 96);
+        area.removeFromLeft (24);
+
+        a->ccButton.setBounds (cell.removeFromTop (22).withWidth (64));
+        cell.removeFromTop (6);
+
+        if (a->toggle != nullptr)
+            a->toggle->setBounds (cell.removeFromTop (34).withWidth (64));
+        else if (horizontal)
+            a->slider->setBounds (cell.removeFromTop (44));
+        else
+            a->slider->setBounds (cell);
+    }
+}

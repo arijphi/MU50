@@ -83,6 +83,7 @@ public:
     // MIDI monitor under the front panel: folded by default.
     bool monitorVisible = false;
     bool keyboardVisible = false;   // master keyboard under the front panel
+    bool mixerVisible = false;      // assignable controls (MIXEUR)
 
     // Window zoom chosen from its corner (1 = native size).
     float uiScale = 1.0f;

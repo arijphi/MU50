@@ -317,7 +317,22 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumP
             { "DryLevel", 0x08, sel, 0x11, 0, 127, F::plain },
             { "PB Pitch", 0x08, sel, 0x23, 0x28, 0x58, F::semis },
             { "MW PMod",  0x08, sel, 0x20, 0, 127, F::plain },
-            { "MW FMod",  0x08, sel, 0x21, 0, 127, F::plain } } } };
+            { "MW FMod",  0x08, sel, 0x21, 0, 127, F::plain },
+            { "MW AMod",  0x08, sel, 0x22, 0, 127, F::plain } } },
+        // What aftertouch controls on this part: channel (CAT) and poly (PAT)
+        { "AftTouch", ItemKind::params, {
+            { "CAT Ptch", 0x08, sel, 0x4D, 0x28, 0x58, F::semis },
+            { "CAT Filt", 0x08, sel, 0x4E, 0, 127, F::signed64 },
+            { "CAT Amp",  0x08, sel, 0x4F, 0, 127, F::signed64 },
+            { "CAT PMod", 0x08, sel, 0x50, 0, 127, F::plain },
+            { "CAT FMod", 0x08, sel, 0x51, 0, 127, F::plain },
+            { "CAT AMod", 0x08, sel, 0x52, 0, 127, F::plain },
+            { "PAT Ptch", 0x08, sel, 0x53, 0x28, 0x58, F::semis },
+            { "PAT Filt", 0x08, sel, 0x54, 0, 127, F::signed64 },
+            { "PAT Amp",  0x08, sel, 0x55, 0, 127, F::signed64 },
+            { "PAT PMod", 0x08, sel, 0x56, 0, 127, F::plain },
+            { "PAT FMod", 0x08, sel, 0x57, 0, 127, F::plain },
+            { "PAT AMod", 0x08, sel, 0x58, 0, 127, F::plain } } } };
 
     // On a drum part, EDIT also has the Drum Setup: settings for each drum note
     // (XG 3n rr ll, rr = the note). Choose the note first, or just play it.

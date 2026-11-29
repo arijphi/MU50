@@ -244,6 +244,7 @@ private:
     void releaseKey (int part, int key) noexcept;
     std::vector<float> voiceGlideCents, voiceGlideStep;   // cents, cents per sample
     std::vector<float> voiceExtraCents;                   // pitch we added to each voice
+    std::vector<float> voicePressureDB;                   // gain we added for poly aftertouch (PAT 55)
     void reapplyExtraPitch (int partIndex) noexcept;
     void startPortamento (int partIndex, int key, unsigned int firstPlayIndex, bool forced = false) noexcept;
     void advancePortamento (int numSamples) noexcept;

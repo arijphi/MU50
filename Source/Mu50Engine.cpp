@@ -114,6 +114,7 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     voiceGlideCents.assign (voiceSends.size(), 0.0f);
     voiceGlideStep.assign (voiceSends.size(), 0.0f);
     voiceExtraCents.assign (voiceSends.size(), 0.0f);
+    voicePressureDB.assign (voiceSends.size(), 0.0f);
     outputSampleRate = sampleRate;
 
     reverbFx.prepare (sampleRate);
@@ -1518,6 +1519,40 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
 
     const float sr = (float) outputSampleRate;
 
+    // LFO filter (wah) and amplitude (tremolo) depths from the modulation
+    // wheel (MW 21/22), channel aftertouch (CAT 51/52) and poly aftertouch
+    // (PAT 57/58): 0..127 -> up to 2400 cents of filter and +/- 6 dB of level.
+    const int mw = modWheel[(size_t) p];
+    auto lfoDepth = [&] (int mwLL, int catLL, int patLL)
+    {
+        return (mw * partRaw[(size_t) p][(size_t) mwLL].load() + cat * partRaw[(size_t) p][(size_t) catLL].load()
+                + pat * partRaw[(size_t) p][(size_t) patLL].load()) / 127;
+    };
+    const int fmod = lfoDepth (0x21, 0x51, 0x57), amod = lfoDepth (0x22, 0x52, 0x58);
+
+    if (fmod > 0 || amod > 0)
+    {
+        copy->modLfoToFilterFc = juce::jlimit (-12000, 12000, origin->modLfoToFilterFc + fmod * 19);
+        copy->modLfoToVolume = juce::jlimit (-960, 960, origin->modLfoToVolume + amod * 60 / 127);
+
+        // A sound with no LFO of its own gets a 5.5 Hz one.
+        if (origin->modLfoToPitch == 0 && origin->modLfoToFilterFc == 0 && origin->modLfoToVolume == 0)
+            copy->freqModLFO = -686;
+
+        if (copy->modLfoToFilterFc != 0 && copy->initialFilterFc > 13500)
+            copy->initialFilterFc = 13500;   // the wah needs a filter to move
+    }
+
+    // Poly aftertouch Amplitude Control (PAT 55): -100 .. +100 % at full pressure.
+    if ((size_t) i < voicePressureDB.size())
+    {
+        const float factor = juce::jlimit (0.01f, 2.0f, 1.0f + (float) raw (0x55) / 64.0f * (float) pat / 127.0f);
+        const float db = 20.0f * std::log10 (factor);
+        const float before = newNote ? 0.0f : voicePressureDB[(size_t) i];
+        v->noteGainDB += db - before;
+        voicePressureDB[(size_t) i] = db;
+    }
+
     if (newNote)
     {
         // Envelopes: times multiplied by 2^(offset/16).
@@ -1542,12 +1577,16 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
         tsf_voice_envelope_setup (&v->ampenv, &copy->ampenv, v->playingKey, velocity, TSF_TRUE, sr);
         tsf_voice_envelope_setup (&v->modenv, &copy->modenv, v->playingKey, velocity, TSF_FALSE, sr);
         tsf_voice_lfo_setup (&v->viblfo, copy->delayVibLFO, copy->freqVibLFO, sr);
+        tsf_voice_lfo_setup (&v->modlfo, copy->delayModLFO, copy->freqModLFO, sr);
     }
     else
     {
-        // A control moved while the note plays: keep the LFO where it is, change its speed.
+        // A control moved while the note plays: keep the LFOs where they are, change their speed.
         const float delta = 4.0f * tsf_cents2Hertz ((float) copy->freqVibLFO) / sr;
         v->viblfo.delta = v->viblfo.delta < 0 ? -delta : delta;
+
+        const float modDelta = 4.0f * tsf_cents2Hertz ((float) copy->freqModLFO) / sr;
+        v->modlfo.delta = v->modlfo.delta < 0 ? -modDelta : modDelta;
     }
 
     // Filter coefficients (as tsf_note_on does), keeping the filter's state.

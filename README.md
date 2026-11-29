@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Aftertouch complet et réglable à la façade (0.17.1)
+
+- Nouvelle page EDIT > AftTouch : pour chaque part, ce que l'aftertouch de canal (CAT) et polyphonique (PAT) commande : hauteur (Ptch), filtre (Filt), volume (Amp), vibrato (PMod), wah (FMod) et trémolo (AMod). Les mêmes réglages passent aussi par SysEx XG (08 nn 4D à 58).
+- Le wah et le trémolo répondent maintenant à l'aftertouch et à la molette (MW FMod, nouveau MW AMod). Le volume par aftertouch polyphonique (PAT Amp) agit note par note.
+
 ## Fenêtre redimensionnable (0.17.0)
 
 - Le coin en bas à droite de la fenêtre agrandit ou réduit tout le plugin, de 50 % à 150 %, en gardant les proportions.

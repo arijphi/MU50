@@ -341,7 +341,16 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumP
             { "AC1 Amp",  0x08, sel, 0x5C, 0, 127, F::signed64 },
             { "AC1 PMod", 0x08, sel, 0x5D, 0, 127, F::plain },
             { "AC1 FMod", 0x08, sel, 0x5E, 0, 127, F::plain },
-            { "AC1 AMod", 0x08, sel, 0x5F, 0, 127, F::plain } } } };
+            { "AC1 AMod", 0x08, sel, 0x5F, 0, 127, F::plain } } },
+        // Assignable controller AC2: which CC (default 17), and what it controls
+        { "AC2", ItemKind::params, {
+            { "AC2 CC",   0x08, sel, 0x60, 0, 0x5F, F::plain },
+            { "AC2 Ptch", 0x08, sel, 0x61, 0x28, 0x58, F::semis },
+            { "AC2 Filt", 0x08, sel, 0x62, 0, 127, F::signed64 },
+            { "AC2 Amp",  0x08, sel, 0x63, 0, 127, F::signed64 },
+            { "AC2 PMod", 0x08, sel, 0x64, 0, 127, F::plain },
+            { "AC2 FMod", 0x08, sel, 0x65, 0, 127, F::plain },
+            { "AC2 AMod", 0x08, sel, 0x66, 0, 127, F::plain } } } };
 
     // On a drum part, EDIT also has the Drum Setup: settings for each drum note
     // (XG 3n rr ll, rr = the note). Choose the note first, or just play it.
@@ -1557,6 +1566,59 @@ juce::String Mu50Panel::toHex (const Bytes& bytes)
     return parts.joinIntoString (" ");
 }
 
+juce::String Mu50Panel::channelMessageHex() const
+{
+    const int ch = engine.getPart (part).receiveChannel.load();
+    if (ch < 0 || ch > 15)
+        return {};
+
+    int cc = -1, value = 0;
+
+    if (page == Page::params || (page == Page::sysex && sysexReturnPage == Page::params))
+    {
+        const auto& ep = currentEditParam();
+        if (ep.hh != 0x08 || ep.mm != -1)
+            return {};
+
+        value = getEditValue (ep);
+        switch (ep.ll)
+        {
+            case 0x18: cc = 74; break;   // cutoff
+            case 0x19: cc = 71; break;   // resonance
+            case 0x1A: cc = 73; break;   // attack
+            case 0x1C: cc = 72; break;   // release
+            case 0x67: cc = 65; break;   // portamento switch
+            case 0x68: cc = 5;  break;   // portamento time
+            default: return {};
+        }
+        if (cc == 65)
+            value = value != 0 ? 127 : 0;
+    }
+    else if (page == Page::play || (page == Page::sysex && sysexReturnPage == Page::play))
+    {
+        const auto p = currentParam();
+        value = getValue (p);
+        switch (p)
+        {
+            case Param::volume:     cc = 7;  break;
+            case Param::expression: cc = 11; break;
+            case Param::pan:        cc = 10; break;
+            case Param::revSend:    cc = 91; break;
+            case Param::choSend:    cc = 93; break;
+            case Param::varSend:    if (variationIsInsertion()) return {}; cc = 94; break;
+            case Param::bank:       cc = 32; break;
+            case Param::program:    return toHex ({ (juce::uint8) (0xC0 | ch), (juce::uint8) (value & 0x7F) });
+            default: return {};
+        }
+    }
+    else
+    {
+        return {};
+    }
+
+    return toHex ({ (juce::uint8) (0xB0 | ch), (juce::uint8) cc, (juce::uint8) (value & 0x7F) });
+}
+
 juce::String Mu50Panel::getCurrentMessageHex() const
 {
     if (page == Page::params || (page == Page::sysex && sysexReturnPage == Page::params))
@@ -1666,11 +1728,19 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     switch (page)
     {
         case Page::sysex:
+        {
             s.messageTitle = sysexReturnPage == Page::params ? juce::String (currentEditParam().name) : nameOf (p);
             s.message = getCurrentMessageHex(); // live: follows VALUE
             if (s.message.isEmpty())
                 s.message = "(pas de message MIDI)";
+
+            // Our addition for teaching: the same setting as a channel message
+            // (CC or Program Change) on the part's channel, when there is one.
+            const auto cc = channelMessageHex();
+            if (cc.isNotEmpty() && ! s.message.startsWith ("B") && ! s.message.startsWith ("C"))
+                s.message << " CC:" << cc;
             break;
+        }
 
         case Page::info:
             s.messageTitle = infoTitle;

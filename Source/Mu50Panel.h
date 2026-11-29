@@ -86,6 +86,7 @@ public:
     };
 
     Screen getScreen() const;
+    juce::String channelMessageHex() const;   // the CC / Program Change doing the same, or empty
 
     // The message for the selected parameter at its current value, as shown
     // by a double press on ENTER. Empty if the parameter has no message.

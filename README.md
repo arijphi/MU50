@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## AC2, et le CC équivalent sur l'écran SysEx (0.22.0)
+
+- Deuxième contrôleur assignable AC2, comme sur le MU50 : CC 17 par défaut. Réglage dans EDIT > AC2, ou par SysEx XG 08 nn 60 (numéro de CC) et 08 nn 61 à 66 (hauteur, filtre, volume, vibrato, wah, trémolo).
+- 2 x ENTER (écran SysEx) : comme le vrai MU50, l'écran montre le message XG. En plus (ajout pédagogique), quand le réglage a un équivalent en message de canal, il est affiché après « CC: ». Par exemple, Volume 100 sur la part 1 donne `F0 43 10 4C 08 00 0B 64 F7 CC:B0 07 64`. Cela vaut pour Volume, Pan, Reverb, Chorus, Variation, Bank et Program, et en EDIT pour Cutoff, Resonance, Attack, Release, PortaSw et PortaTm.
+
 ## Volet MIXEUR (0.21.0)
 
 - Troisième bouton « MIXEUR », entre CLAVIER MAITRE et MONITEUR MIDI. Il ouvre une rangée de contrôles, avec leur canal MIDI et, sur chacun, un bouton de numéro de CC :

@@ -19,6 +19,18 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Modes TG300B, C/M et DOC (0.12.0)
+
+Le bouton MODE change maintenant vraiment la façon de jouer, comme sur le MU50 :
+
+- **XG** : comme avant (banques XG, batterie sur la partie 10).
+- **TG300B** (compatible GS) : le Bank Select MSB choisit la variation GS ; s'il n'existe pas dans la SoundFont, on entend le son de base (bank 0). Le LSB est ignoré. Sur la partie 10, le programme choisit le kit GS. Les SysEx GS les plus courants sont reçus : volume et transposition générale, types et niveaux de reverb et de chorus, et pour chaque partie programme, canal, mono/poly, « use for rhythm part », transposition, niveau, pan, envois.
+- **C/M** (morceaux pour MT-32 / CM-64) : banque fixe, les numéros de programme MT-32 sont joués avec le son GM le plus proche, la partie 1 ne reçoit rien, la partie 10 joue le kit CM-64 (ou le Standard Kit si la SoundFont ne l'a pas).
+- **DOC** (Disk Orchestra) : banque fixe, batterie sur la partie 15, la partie 10 est une partie normale.
+- Dans ces trois modes, Part Mode propose DrumS1 et DrumS2 mais plus « Drum », comme sur le MU50.
+- Un **XG System On** reçu d'un morceau repasse en mode XG, un **GS Reset** passe en mode TG300B.
+- **UTIL > Init** propose aussi **C/M Init** et **DOC Init**.
+
 ## Réglages détaillés des effets (0.11.0)
 
 - **EFFECT > Reverb, Chorus, Variatn** : après le type, le retour et le pan, on trouve maintenant les paramètres propres au type choisi, comme sur le MU50 :

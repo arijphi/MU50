@@ -102,6 +102,18 @@ public:
     std::atomic<bool> resetRequested { false };
     std::atomic<bool> drumResetRequested { false };   // UTIL > Init > DrumInit
 
+    // Sound Module mode (MODE button). It changes the voice map and how the
+    // parts are laid out at the next reset:
+    //  XG     : XG banks (LSB = variation, MSB 64 SFX, 126/127 kits), drums on part 10.
+    //  TG300B : GS-style banks (MSB = variation, falls back to the capital voice,
+    //           LSB ignored), GS SysEx received, drums on part 10 (DrumS1).
+    //  C/M    : fixed bank, MT-32 / CM-64 program map, part 1 off, part 10 drums (DrumS1).
+    //  DOC    : fixed bank, part 15 drums (DrumS1), part 10 normal.
+    // An XG System On from MIDI switches to XG, a GS Reset to TG300B.
+    enum SoundMode { xgMode, tg300bMode, cmMode, docMode, numSoundModes };
+    std::atomic<int> soundMode { xgMode };
+    int drumPartOfMode() const noexcept { return soundMode.load() == docMode ? 14 : 9; }
+
     // UTIL > System settings of the unit itself (not MIDI parameters).
     enum Setting { muteLock, rcvGmExcl, rcvSysExcl, rcvBankSel, contrast, numSettings };
     static int settingDefault (int id) noexcept { return id == muteLock ? 0 : id == contrast ? 2 : 1; }
@@ -139,6 +151,7 @@ public:
 private:
     void handleChannelMessage (const juce::uint8* data, int size) noexcept;
     void handleSysEx (const juce::uint8* data, int size) noexcept;
+    void handleGsParameter (int address, const juce::uint8* data, int count) noexcept;  // Roland DT1 (TG300B)
     void handleDisplay (int hh, const juce::uint8* data, int count) noexcept;
     void systemOnReceived() noexcept;
     void loadEffectDefaults (int block) noexcept;    // 0 reverb, 1 chorus, 2 variation
@@ -150,6 +163,7 @@ private:
 
     void resetPart (int partIndex) noexcept;
     void applyVoice (int partIndex) noexcept;   // bank + program -> SoundFont preset
+    void applyVoiceOtherModes (int partIndex) noexcept;   // TG300B, C/M, DOC voice maps
     void applyVolume (int partIndex) noexcept;
     void applyPan (int partIndex) noexcept;
     void applyMasterVolume() noexcept;

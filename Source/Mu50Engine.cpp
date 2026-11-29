@@ -673,11 +673,34 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
         return;
     }
 
-    // GS Reset (TG300B mode): F0 41 dd 42 12 40 00 7F 00 41 F7
+    // GS Reset: F0 41 dd 42 12 40 00 7F 00 41 F7. From a song, it puts the
+    // unit in TG300B mode (GS compatible) first.
     if (n >= 11 && d[1] == 0x41 && d[3] == 0x42 && d[4] == 0x12
         && d[5] == 0x40 && d[6] == 0x00 && d[7] == 0x7F && d[8] == 0x00)
     {
+        if (! currentFromPanel)
+            soundMode = tg300bMode;
+
         systemOnReceived();
+        return;
+    }
+
+    // Other GS parameters (Roland DT1: F0 41 dd 42 12 a1 a2 a3 data... sum F7),
+    // in TG300B mode only.
+    if (n >= 11 && d[1] == 0x41 && d[3] == 0x42 && d[4] == 0x12 && d[n - 1] == 0xF7)
+    {
+        if (soundMode.load() != tg300bMode)
+            return;
+
+        int sum = 0;
+
+        for (int i = 5; i < n - 1; ++i)
+            sum += d[i];
+
+        if ((sum & 0x7F) != 0)
+            return; // bad checksum
+
+        handleGsParameter ((d[5] << 16) | (d[6] << 8) | d[7], d + 8, n - 10);
         return;
     }
 
@@ -705,6 +728,64 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
     }
 }
 
+// TG300B mode: the most used GS parameters, turned into their XG equivalents.
+void Mu50Engine::handleGsParameter (int address, const juce::uint8* data, int count) noexcept
+{
+    for (int i = 0; i < count; ++i)
+    {
+        const int a = address + i, v = data[i] & 0x7F;
+        const int a1 = (a >> 16) & 0x7F, a2 = (a >> 8) & 0x7F, a3 = a & 0x7F;
+
+        if (a1 != 0x40)
+            continue;
+
+        if (a2 == 0x00)                      // system
+        {
+            if (a3 == 0x04) setXgParameter (0x00, 0x00, 0x04, v);          // master volume
+            if (a3 == 0x05) setXgParameter (0x00, 0x00, 0x06, v);          // master key shift
+            continue;
+        }
+
+        if (a2 == 0x01)                      // effects (macros)
+        {
+            static const int reverbs[8][2] = { {2,0}, {2,1}, {2,2}, {1,0}, {1,1}, {4,0}, {2,0}, {2,1} };
+            static const int choruses[8][2] = { {0x41,0}, {0x41,1}, {0x41,2}, {0x41,0}, {0x41,2}, {0x43,0}, {0x42,0}, {0x42,1} };
+
+            switch (a3)
+            {
+                case 0x30: setXgParameter (0x02, 0x01, 0x00, reverbs[v & 7][0]); setXgParameter (0x02, 0x01, 0x01, reverbs[v & 7][1]); break;
+                case 0x33: setXgParameter (0x02, 0x01, 0x0C, v); break;    // reverb level -> return
+                case 0x38: setXgParameter (0x02, 0x01, 0x20, choruses[v & 7][0]); setXgParameter (0x02, 0x01, 0x21, choruses[v & 7][1]); break;
+                case 0x3A: setXgParameter (0x02, 0x01, 0x2C, v); break;    // chorus level -> return
+                default: break;
+            }
+            continue;
+        }
+
+        if (a2 >= 0x10 && a2 <= 0x1F)        // part blocks: 1x = part 10 for x = 0, x for 1-9, x + 1 for A-F
+        {
+            const int x = a2 & 0x0F;
+            const int p = x == 0 ? 9 : x <= 9 ? x - 1 : x;
+            auto& part = parts[(size_t) p];
+
+            switch (a3)
+            {
+                case 0x00: part.bankMsb = v; partRaw[(size_t) p][0x01] = v; break;           // tone number: bank
+                case 0x01: setMultiPartParameter (p, 0x03, v); break;                         // program
+                case 0x02: setMultiPartParameter (p, 0x04, v >= 16 ? 0x7F : v); break;        // receive channel
+                case 0x13: setMultiPartParameter (p, 0x05, v != 0 ? 1 : 0); break;            // mono / poly
+                case 0x15: setMultiPartParameter (p, 0x07, v == 0 ? 0 : v == 1 ? 2 : 3); break; // use for rhythm part
+                case 0x16: setMultiPartParameter (p, 0x08, v); break;                         // pitch key shift
+                case 0x19: setMultiPartParameter (p, 0x0B, v); break;                         // part level
+                case 0x1C: setMultiPartParameter (p, 0x0E, v); break;                         // pan (0 = random)
+                case 0x21: setMultiPartParameter (p, 0x12, v); break;                         // chorus send
+                case 0x22: setMultiPartParameter (p, 0x13, v); break;                         // reverb send
+                default: break;
+            }
+        }
+    }
+}
+
 void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
 {
     if (hh == 0x00 && mm == 0x00)          // System
@@ -717,7 +798,11 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
             case 0x04: masterVolume = value; applyMasterVolume(); break;
             case 0x06: masterTranspose = juce::jlimit (0x28, 0x58, value); break;
             case 0x7D: resetDrumSetup(); break;  // Drum Setup Reset (value: setup number)
-            case 0x7E: systemOnReceived(); break;  // XG System On
+            case 0x7E:                                          // XG System On
+                if (! currentFromPanel)
+                    soundMode = xgMode;                         // from a song: back to XG mode
+                systemOnReceived();
+                break;
             case 0x7F: systemOnReceived(); break;  // All Parameter Reset
             case 0x00: case 0x01: case 0x02: case 0x03:      // master tune nibbles
                 for (int p = 0; p < numParts; ++p)
@@ -868,11 +953,14 @@ void Mu50Engine::resetPart (int p) noexcept
     nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1;
     portaFromKey[(size_t) p] = -1;
 
-    part.receiveChannel = p;
-    part.bankMsb = p == drumChannelDefault ? 127 : 0;
+    const int mode = soundMode.load();
+    const bool drumPart = p == drumPartOfMode();
+
+    part.receiveChannel = (mode == cmMode && p == 0) ? 0x7F : p;   // C/M: part 1 receives nothing
+    part.bankMsb = (drumPart && mode == xgMode) ? 127 : 0;
     part.bankLsb = 0;
     part.program = 0;
-    part.partMode = p == drumChannelDefault ? 1 : 0;
+    part.partMode = ! drumPart ? 0 : mode == xgMode ? 1 : 2;       // other modes: DrumS1
     part.monoPoly = 1;
     part.noteShift = 0x40;
     part.volume = 100;
@@ -883,6 +971,9 @@ void Mu50Engine::resetPart (int p) noexcept
     part.reverbSend = 40;
     part.variationSend = 0;
     resetRawDefaults (p);
+    partRaw[(size_t) p][0x01] = part.bankMsb.load();
+    partRaw[(size_t) p][0x04] = part.receiveChannel.load();
+    partRaw[(size_t) p][0x07] = part.partMode.load();
 
     playingKey[(size_t) p].fill (-1);
 
@@ -985,6 +1076,13 @@ void Mu50Engine::applyVoice (int p) noexcept
 
     auto& part = parts[(size_t) p];
     const int msb = part.bankMsb.load();
+    const int mode = soundMode.load();
+
+    if (mode != xgMode)
+    {
+        applyVoiceOtherModes (p);
+        return;
+    }
 
     // XG: bank MSB 126/127 select drum kits.
     if (msb == 127 || msb == 126)
@@ -1022,7 +1120,63 @@ void Mu50Engine::applyVoice (int p) noexcept
     if (tsf_get_presetindex (synth, part.bankLsb.load(), program) >= 0)
         tsf_channel_set_bank_preset (synth, p, part.bankLsb.load(), program);
     else
-        tsf_channel_set_presetnumber (synth, p, program, 0);
+        tsf_channel_set_bank_preset (synth, p, 0, program);   // (set_presetnumber would try the previous bank)
+}
+
+namespace
+{
+    // C/M mode: the MT-32 / CM-64 program numbers played with the nearest GM
+    // sound of the SoundFont (a usual MT-32 -> GM correspondence).
+    constexpr int mt32ToGm[128] = {
+          0,   1,   0,   2,   4,   4,   5,   3,  16,  17,  18,  16,  16,  19,  20,  21,
+          6,   6,   6,   7,   7,   7,   8, 112,  62,  62,  63,  63,  38,  38,  39,  39,
+         88,  95,  52,  98,  97,  99,  14,  54, 102,  96,  53, 102,  81, 100,  14,  80,
+         48,  48,  49,  45,  41,  40,  42,  42,  43,  46,  45,  24,  25,  28,  27, 104,
+         32,  32,  34,  33,  36,  37,  35,  35,  73,  73,  72,  72,  74,  75,  64,  65,
+         66,  67,  71,  71,  68,  69,  70,  22,  56,  59,  57,  57,  60,  60,  58,  61,
+         61,  11,  11,  98,  14,   9,  14,  13,  12, 107, 107,  77,  78,  78,  76,  76,
+         47, 117, 127, 118, 118, 116, 115, 119, 115, 112,  55, 124, 123,   0,  14, 117 };
+}
+
+void Mu50Engine::applyVoiceOtherModes (int p) noexcept
+{
+    auto& part = parts[(size_t) p];
+    const int mode = soundMode.load();
+    const int program = part.program.load();
+
+    auto trySet = [this, p] (int bank, int prg)
+    {
+        if (tsf_get_presetindex (synth, bank, prg) < 0)
+            return false;
+
+        tsf_channel_set_bank_preset (synth, p, bank, prg);
+        return true;
+    };
+
+    if (part.isDrum())
+    {
+        // TG300B: the program chooses a GS kit. C/M: the CM-64 kit (GS kit 127)
+        // when the SoundFont has it, otherwise the Standard Kit. DOC: Standard Kit.
+        const int kit = mode == tg300bMode ? program : mode == cmMode ? 127 : 0;
+
+        if (! (trySet (128, kit) || trySet (127, kit) || trySet (128, 0) || trySet (127, 0)))
+            tsf_channel_set_presetnumber (synth, p, 0, 1);
+        return;
+    }
+
+    if (mode == tg300bMode)
+    {
+        // GS: bank MSB = variation number; a missing variation plays the
+        // capital voice (bank 0), like the GS "capital tone" fallback.
+        const int msb = part.bankMsb.load();
+
+        if (! (msb > 0 && msb < 120 && trySet (msb, program)))
+            tsf_channel_set_bank_preset (synth, p, 0, program);
+        return;
+    }
+
+    // C/M and DOC: one fixed bank.
+    tsf_channel_set_bank_preset (synth, p, 0, mode == cmMode ? mt32ToGm[program & 0x7F] : program);
 }
 
 void Mu50Engine::applyVolume (int p) noexcept

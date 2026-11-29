@@ -92,8 +92,8 @@ public:
     static juce::String toHex (const Bytes& bytes);
 
     // Sound Module mode (0 XG, 1 TG300B, 2 C/M, 3 DOC), saved with the project.
-    int getSoundModuleMode() const noexcept { return soundModuleMode; }
-    void setSoundModuleMode (int m) noexcept { soundModuleMode = juce::jlimit (0, 3, m); }
+    int getSoundModuleMode() const noexcept { return engine.soundMode.load(); }
+    void setSoundModuleMode (int m) noexcept { engine.soundMode = juce::jlimit (0, 3, m); }
 
     // Mouse on the LCD icons (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI,
     // BANK): change that value of the current part, like the VALUE buttons.
@@ -217,7 +217,6 @@ private:
     juce::String infoTitle, infoText;
 
     // Sound Module mode
-    int soundModuleMode = 0;       // 0 XG, 1 TG300B, 2 C/M, 3 DOC
     int modeCursor = 0;
     bool allPart = false;
     int part = 0;

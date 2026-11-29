@@ -653,6 +653,10 @@ void Mu50Panel::setEditValue (const EditParam& p, int v)
         return;
     }
 
+    // TG300B, C/M, DOC: Part Mode "Drum" can't be chosen, only DrumS1 / DrumS2.
+    if (p.fmt == Fmt::partMode && v == 1 && engine.soundMode.load() != Mu50Engine::xgMode)
+        v = getEditValue (p) == 0 ? 2 : 0;
+
     pendingEdit = { part, drumNote, &p, v, juce::Time::getMillisecondCounter() };
     send (editMessage (p, v));
 }
@@ -727,7 +731,7 @@ void Mu50Panel::pressUtil()   { clearDisplayMessages(); openArea (Area::util); }
 void Mu50Panel::pressMode()
 {
     clearDisplayMessages();
-    modeCursor = soundModuleMode;
+    modeCursor = engine.soundMode.load();
     page = Page::mode;
 }
 
@@ -815,17 +819,17 @@ void Mu50Panel::applyModeCursor()
         return;
     }
 
-    if (soundModuleMode != modeCursor)
+    if (engine.soundMode.load() != modeCursor)
     {
-        soundModuleMode = modeCursor;
+        engine.soundMode = modeCursor;
         engine.resetRequested = true; // a mode change re-initialises the unit
     }
 }
 
 namespace
 {
-    const char* const initNames[] = { "XG Init", "GM Init", "DrumInit", "FactSet" };
-    constexpr int numInits = 4;
+    const char* const initNames[] = { "XG Init", "GM Init", "DrumInit", "FactSet", "C/M Init", "DOC Init" };
+    constexpr int numInits = 6;
 }
 
 void Mu50Panel::runInit()
@@ -838,12 +842,23 @@ void Mu50Panel::runInit()
                 engine.settings[(size_t) id] = Mu50Engine::settingDefault (id);
 
             engine.deviceNumber = deviceAll;
-            soundModuleMode = 0;
+            engine.soundMode = Mu50Engine::xgMode;
             engine.muteMask = 0;
             muteMode = MuteMode::normal;
             engine.resetRequested = true;
             break;
-        default: engine.resetRequested = true; break;              // XG / GM Init
+        case 4:                                                    // C/M Init: C/M mode, initialised
+            engine.soundMode = Mu50Engine::cmMode;
+            engine.resetRequested = true;
+            break;
+        case 5:                                                    // DOC Init
+            engine.soundMode = Mu50Engine::docMode;
+            engine.resetRequested = true;
+            break;
+        default:                                                   // XG / GM Init: XG mode
+            engine.soundMode = Mu50Engine::xgMode;
+            engine.resetRequested = true;
+            break;
     }
 
     page = Page::menu;
@@ -1158,7 +1173,7 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
             for (int i = 0; i < numModes; ++i)
                 list.items.push_back ({ i, modeNames[i] });
 
-            list.current = soundModuleMode;
+            list.current = engine.soundMode.load();
             break;
 
         default:
@@ -1281,7 +1296,9 @@ juce::String Mu50Panel::getCurrentMessageHex() const
         {
             case 1:  return "F0 7E 7F 09 01 F7";              // GM System On
             case 2:  return "F0 43 10 4C 00 00 7D 00 F7";     // Drum Setup Reset
-            case 3:  return {};                               // factory settings: no message
+            case 3:                                           // factory settings: no message
+            case 4:                                           // C/M Init, DOC Init: a mode of the unit
+            case 5:  return {};
             default: return "F0 43 10 4C 00 00 7E 00 F7";     // XG System On
         }
     }
@@ -1356,7 +1373,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     if (muteMode != MuteMode::normal && mutePart == part)
         s.muteState = muteMode == MuteMode::mute ? "MUTE" : "SOLO";
 
-    s.mode = modeNames[soundModuleMode];
+    s.mode = modeNames[engine.soundMode.load()];
     const juce::String arrow = juce::String::fromUTF8 ("\xe2\x96\xb6");
     const juce::String partLabel = "Part" + juce::String (part + 1).paddedLeft ('0', 2);
 
@@ -1436,7 +1453,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
 
         case Page::mode:
             s.leftTitle = "MODE";
-            s.leftSub = "now " + juce::String (modeNames[soundModuleMode]);
+            s.leftSub = "now " + juce::String (modeNames[engine.soundMode.load()]);
             s.line1 = arrow + modeNames[modeCursor];
             s.line2 = {};
             break;

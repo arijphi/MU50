@@ -239,6 +239,7 @@ private:
     // Aftertouch: channel (CAT) and polyphonic (PAT), with the XG control
     // depths of the part (CAT 08 pp 4D..52, PAT 53..58).
     std::array<int, 16> channelPressure {};
+    std::array<int, 16> ac1Value {};                       // assignable controller AC1 (CC set by 08 nn 59)
     std::array<std::array<juce::uint8, 128>, 16> keyPressure {};
     float aftertouchCents (int part, int key) const noexcept;
     void releaseKey (int part, int key) noexcept;

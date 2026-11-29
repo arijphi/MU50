@@ -332,7 +332,16 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumP
             { "PAT Amp",  0x08, sel, 0x55, 0, 127, F::signed64 },
             { "PAT PMod", 0x08, sel, 0x56, 0, 127, F::plain },
             { "PAT FMod", 0x08, sel, 0x57, 0, 127, F::plain },
-            { "PAT AMod", 0x08, sel, 0x58, 0, 127, F::plain } } } };
+            { "PAT AMod", 0x08, sel, 0x58, 0, 127, F::plain } } },
+        // Assignable controller AC1: which CC (default 16), and what it controls
+        { "AC1", ItemKind::params, {
+            { "AC1 CC",   0x08, sel, 0x59, 0, 0x5F, F::plain },
+            { "AC1 Ptch", 0x08, sel, 0x5A, 0x28, 0x58, F::semis },
+            { "AC1 Filt", 0x08, sel, 0x5B, 0, 127, F::signed64 },
+            { "AC1 Amp",  0x08, sel, 0x5C, 0, 127, F::signed64 },
+            { "AC1 PMod", 0x08, sel, 0x5D, 0, 127, F::plain },
+            { "AC1 FMod", 0x08, sel, 0x5E, 0, 127, F::plain },
+            { "AC1 AMod", 0x08, sel, 0x5F, 0, 127, F::plain } } } };
 
     // On a drum part, EDIT also has the Drum Setup: settings for each drum note
     // (XG 3n rr ll, rr = the note). Choose the note first, or just play it.

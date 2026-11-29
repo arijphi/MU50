@@ -34,13 +34,14 @@ namespace
             case 0x13: return 40;                      // reverb send
             case 0x08: return 0x40;
             case 0x20: return 0x0A;                    // MW LFO pitch mod depth
+            case 0x59: return 0x10;                    // AC1 controller number: CC 16
             case 0x23: return 0x42;                    // pitch bend: +2 semitones
             case 0x6D: return 1;                       // velocity limit low
             case 0x6E: return 127;
             default:
                 if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C)
-                    || (ll >= 0x4D && ll <= 0x4F) || (ll >= 0x53 && ll <= 0x55))
-                    return 0x40;                       // offsets and +/- controls (incl. aftertouch pitch/filter/amp)
+                    || (ll >= 0x4D && ll <= 0x4F) || (ll >= 0x53 && ll <= 0x55) || (ll >= 0x5A && ll <= 0x5C))
+                    return 0x40;                       // offsets and +/- controls (incl. aftertouch / AC1 pitch/filter/amp)
                 return 0;
         }
     }
@@ -615,6 +616,17 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
             }
 
             case 0xB0:
+                // Assignable controller AC1: the CC chosen for the part (08 nn 59,
+                // CC 16 by default, e.g. 2 for a breath controller) drives the
+                // AC1 depths (5A-5F), like aftertouch does.
+                if (d1 == partRaw[(size_t) p][0x59].load() && ac1Value[(size_t) p] != d2)
+                {
+                    ac1Value[(size_t) p] = d2;
+                    applyVolume (p);
+                    refreshPart (p);
+                    reapplyExtraPitch (p);
+                }
+
                 switch (d1)
                 {
                     case 0:   part.bankMsb = d2; break;              // applied at next program change
@@ -668,7 +680,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                             reapplyExtraPitch (p);
                         }
                         break;
-                    case 121: modWheel[(size_t) p] = 0; channelPressure[(size_t) p] = 0; applyVolume (p); refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
+                    case 121: modWheel[(size_t) p] = 0; channelPressure[(size_t) p] = 0; ac1Value[(size_t) p] = 0; applyVolume (p); refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
                     case 126: part.monoPoly = 0; break;
                     case 127: part.monoPoly = 1; break;
                     default:  tsf_channel_midi_control (synth, p, d1, d2); break; // sustain, RPN, all notes off...
@@ -1041,6 +1053,7 @@ void Mu50Engine::resetPart (int p) noexcept
     sostenuto[(size_t) p] = softPedal[(size_t) p] = false;
     keyHeld[(size_t) p].reset(); sostenutoKeys[(size_t) p].reset(); sostenutoDeferred[(size_t) p].reset();
     channelPressure[(size_t) p] = 0;
+    ac1Value[(size_t) p] = 0;
     keyPressure[(size_t) p].fill (0);
 
     const int mode = soundMode.load();
@@ -1141,12 +1154,13 @@ void Mu50Engine::releaseKey (int p, int key) noexcept
     k = -1;
 }
 
-// Pitch change from aftertouch (CAT and PAT Pitch Control: +/- 24 semitones at full pressure).
+// Pitch change from aftertouch and AC1 (CAT / PAT / AC1 Pitch Control: +/- 24 semitones at full value).
 float Mu50Engine::aftertouchCents (int p, int key) const noexcept
 {
     const auto& pr = partRaw[(size_t) p];
     return (float) ((pr[0x4D].load() - 64) * channelPressure[(size_t) p]
-                  + (pr[0x53].load() - 64) * keyPressure[(size_t) p][(size_t) (key & 0x7F)]) * 100.0f / 127.0f;
+                  + (pr[0x53].load() - 64) * keyPressure[(size_t) p][(size_t) (key & 0x7F)]
+                  + (pr[0x5A].load() - 64) * ac1Value[(size_t) p]) * 100.0f / 127.0f;   // + AC1 Pitch
 }
 
 void Mu50Engine::reapplyExtraPitch (int p) noexcept
@@ -1297,7 +1311,8 @@ void Mu50Engine::applyVolume (int p) noexcept
         return;
 
     // Channel aftertouch Amplitude Control (08 pp 4F): -100 .. +100 % at full pressure.
-    const float amp = (float) (partRaw[(size_t) p][0x4F].load() - 64) / 64.0f * (float) channelPressure[(size_t) p] / 127.0f;
+    const float amp = (float) (partRaw[(size_t) p][0x4F].load() - 64) / 64.0f * (float) channelPressure[(size_t) p] / 127.0f
+                    + (float) (partRaw[(size_t) p][0x5C].load() - 64) / 64.0f * (float) ac1Value[(size_t) p] / 127.0f;   // AC1 Amplitude
     const int volume = juce::jlimit (0, 127, juce::roundToInt ((float) parts[(size_t) p].volume.load() * (1.0f + amp)));
     tsf_channel_midi_control (synth, p, 7,  volume);
     tsf_channel_midi_control (synth, p, 11, parts[(size_t) p].expression.load());
@@ -1464,7 +1479,8 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
     // Aftertouch Filter Control (CAT 4E, PAT 54): +/- 9600 cents at full pressure.
     const int pressureKey = v->playingKey & 0x7F;
     const int cat = channelPressure[(size_t) p], pat = keyPressure[(size_t) p][(size_t) pressureKey];
-    const int atFilterCents = (raw (0x4E) * cat + raw (0x54) * pat) * 150 / 127;
+    const int ac1 = ac1Value[(size_t) p];
+    const int atFilterCents = (raw (0x4E) * cat + raw (0x54) * pat + raw (0x5B) * ac1) * 150 / 127;   // + AC1 Filter
     const int release = raw (0x1C);
 
     if (parts[(size_t) p].isDrum())
@@ -1504,7 +1520,8 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
 
     // Vibrato and modulation wheel (XG MW LFO Pitch Mod depth, default 10).
     const int mwDepth = partRaw[(size_t) p][0x20].load();
-    const int atDepth = (cat * partRaw[(size_t) p][0x50].load() + pat * partRaw[(size_t) p][0x56].load()) * 5 / 127;   // aftertouch LFO PMod
+    const int atDepth = (cat * partRaw[(size_t) p][0x50].load() + pat * partRaw[(size_t) p][0x56].load()
+                         + ac1 * partRaw[(size_t) p][0x5D].load()) * 5 / 127;   // aftertouch / AC1 LFO PMod
     const int vibDepth = juce::jmax (0, origin->vibLfoToPitch + (raw (0x16) * 3) / 2 + (modWheel[(size_t) p] * mwDepth * 5) / 127 + atDepth);
     copy->vibLfoToPitch = vibDepth;
 
@@ -1521,14 +1538,14 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
 
     // LFO filter (wah) and amplitude (tremolo) depths from the modulation
     // wheel (MW 21/22), channel aftertouch (CAT 51/52) and poly aftertouch
-    // (PAT 57/58): 0..127 -> up to 2400 cents of filter and +/- 6 dB of level.
+    // (PAT 57/58) and AC1 (5E/5F): 0..127 -> up to 2400 cents of filter and +/- 6 dB of level.
     const int mw = modWheel[(size_t) p];
-    auto lfoDepth = [&] (int mwLL, int catLL, int patLL)
+    auto lfoDepth = [&] (int mwLL, int catLL, int patLL, int ac1LL)
     {
         return (mw * partRaw[(size_t) p][(size_t) mwLL].load() + cat * partRaw[(size_t) p][(size_t) catLL].load()
-                + pat * partRaw[(size_t) p][(size_t) patLL].load()) / 127;
+                + pat * partRaw[(size_t) p][(size_t) patLL].load() + ac1 * partRaw[(size_t) p][(size_t) ac1LL].load()) / 127;
     };
-    const int fmod = lfoDepth (0x21, 0x51, 0x57), amod = lfoDepth (0x22, 0x52, 0x58);
+    const int fmod = lfoDepth (0x21, 0x51, 0x57, 0x5E), amod = lfoDepth (0x22, 0x52, 0x58, 0x5F);
 
     if (fmod > 0 || amod > 0)
     {

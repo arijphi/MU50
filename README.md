@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Contrôleur assignable AC1 (0.18.0)
+
+- Comme sur le vrai MU50, chaque part a un contrôleur assignable AC1 : un numéro de CC (CC 16 par défaut, de 0 à 95), et ce qu'il commande : hauteur, filtre, volume, vibrato (PMod), wah (FMod) et trémolo (AMod).
+- Réglage dans EDIT > AC1, ou par SysEx XG : 08 nn 59 pour le numéro de CC, 08 nn 5A à 5F pour les profondeurs.
+- Exemple pour un contrôleur à souffle (CC 2) sur la part 1 : `F0 43 10 4C 08 00 59 02 F7`, puis par exemple `F0 43 10 4C 08 00 5B 60 F7` pour qu'il ouvre le filtre.
+
 ## Correction : mode « F# » (0.17.3)
 
 - Un champ de saisie resté ouvert pouvait envoyer sa valeur à un autre écran, par exemple MODE, et y mettre un mode inexistant (affiché « F# »). Le champ se ferme maintenant dès qu'on touche un autre bouton ou qu'on clique ailleurs. Une valeur tapée n'est appliquée que si l'écran n'a pas changé, et le mode reste toujours entre XG et PERFORM.

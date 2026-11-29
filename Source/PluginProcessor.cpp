@@ -354,6 +354,7 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("inputGain", (double) inputGain.load());
     xml.setAttribute ("powered", powered.load());
     xml.setAttribute ("monitorVisible", monitorVisible);
+    xml.setAttribute ("uiScale", (double) uiScale);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
     xml.setAttribute ("soundModuleMode", panel.getSoundModuleMode());
@@ -387,6 +388,7 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     inputGain = (float) xml->getDoubleAttribute ("inputGain", 0.7);
     powered = xml->getBoolAttribute ("powered", true);
     monitorVisible = xml->getBoolAttribute ("monitorVisible", false);
+    uiScale = juce::jlimit (0.5f, 1.5f, (float) xml->getDoubleAttribute ("uiScale", 1.0));
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
     panel.setSoundModuleMode (xml->getIntAttribute ("soundModuleMode", 0));

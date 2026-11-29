@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Fenêtre redimensionnable (0.17.0)
+
+- Le coin en bas à droite de la fenêtre agrandit ou réduit tout le plugin, de 50 % à 150 %, en gardant les proportions.
+- La taille choisie est gardée avec le projet Logic.
+
 ## Bouton du moniteur centré (0.16.1)
 
 - Le bouton « MONITEUR MIDI » est centré sous la façade. C'est une touche à LED comme les filtres : la LED verte est allumée quand le moniteur est ouvert.

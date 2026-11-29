@@ -15,8 +15,8 @@ namespace
     juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
 }
 
-MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
-    : AudioProcessorEditor (&p), processor (p),
+EditorContent::EditorContent (MU50EmuProcessor& p)
+    : processor (p),
       frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered)
 {
     addAndMakeVisible (frontPanel);
@@ -121,7 +121,7 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     noKeyboard (*this);
 }
 
-MU50EmuEditor::~MU50EmuEditor()
+EditorContent::~EditorContent()
 {
     for (auto* b : monitorButtons())
         b->setLookAndFeel (nullptr);
@@ -129,9 +129,9 @@ MU50EmuEditor::~MU50EmuEditor()
     monitorToggle.setLookAndFeel (nullptr);
 }
 
-std::vector<juce::Button*> MU50EmuEditor::monitorButtons() const
+std::vector<juce::Button*> EditorContent::monitorButtons() const
 {
-    auto* self = const_cast<MU50EmuEditor*> (this);
+    auto* self = const_cast<EditorContent*> (this);
     std::vector<juce::Button*> list { &self->allButton };
 
     for (auto* b : kindButtons)   list.push_back (b);
@@ -141,7 +141,7 @@ std::vector<juce::Button*> MU50EmuEditor::monitorButtons() const
     return list;
 }
 
-void MU50EmuEditor::updateSize()
+void EditorContent::updateSize()
 {
     const bool show = processor.monitorVisible;
     monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "MONITEUR MIDI  \xe2\x96\xb4" : "MONITEUR MIDI  \xe2\x96\xbe"));
@@ -150,17 +150,20 @@ void MU50EmuEditor::updateSize()
         b->setVisible (show);
 
     setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight + (show ? monitorHeight : 0));
+
+    if (onNativeSizeChanged)
+        onNativeSizeChanged();
 }
 
 //==============================================================================
-bool MU50EmuEditor::passes (const Line& line) const noexcept
+bool EditorContent::passes (const Line& line) const noexcept
 {
     return kindButtons[(int) line.kind]->getToggleState()
         && sourceButtons[(int) line.source]->getToggleState()
         && (channelFilter < 0 || line.channel == channelFilter);
 }
 
-std::vector<const MU50EmuEditor::Line*> MU50EmuEditor::visibleLines() const
+std::vector<const EditorContent::Line*> EditorContent::visibleLines() const
 {
     std::vector<const Line*> list;
 
@@ -171,7 +174,7 @@ std::vector<const MU50EmuEditor::Line*> MU50EmuEditor::visibleLines() const
     return list;
 }
 
-juce::String MU50EmuEditor::formatLine (const Line& line) const
+juce::String EditorContent::formatLine (const Line& line) const
 {
     juce::String text;
     text << juce::String ((line.timeMs - startMs) / 1000.0, 3).paddedLeft (' ', 8) << "  "
@@ -187,7 +190,7 @@ juce::String MU50EmuEditor::formatLine (const Line& line) const
     return text;
 }
 
-void MU50EmuEditor::filtersChanged()
+void EditorContent::filtersChanged()
 {
     channelButton.setButtonText (channelFilter < 0 ? juce::String ("Canal : tous") : "Canal : " + juce::String (channelFilter + 1));
     scrollOffset = 0;
@@ -195,7 +198,7 @@ void MU50EmuEditor::filtersChanged()
     repaint (monitorArea);
 }
 
-void MU50EmuEditor::showChannelMenu()
+void EditorContent::showChannelMenu()
 {
     juce::PopupMenu menu;
     menu.setLookAndFeel (look.get());
@@ -205,7 +208,7 @@ void MU50EmuEditor::showChannelMenu()
     for (int ch = 0; ch < 16; ++ch)
         menu.addItem (ch + 2, "Canal " + juce::String (ch + 1), true, channelFilter == ch);
 
-    juce::Component::SafePointer<MU50EmuEditor> safe (this);
+    juce::Component::SafePointer<EditorContent> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
     {
         if (safe == nullptr || result == 0)
@@ -216,12 +219,12 @@ void MU50EmuEditor::showChannelMenu()
     });
 }
 
-int MU50EmuEditor::logRows() const noexcept
+int EditorContent::logRows() const noexcept
 {
     return juce::jmax (1, (logArea.getHeight() - 24) / 15 - 1);   // minus the column header
 }
 
-void MU50EmuEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+void EditorContent::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     if (! processor.monitorVisible || ! logArea.contains (e.getPosition()))
         return;
@@ -232,7 +235,7 @@ void MU50EmuEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
     repaint (logArea);
 }
 
-void MU50EmuEditor::mouseDown (const juce::MouseEvent& e)
+void EditorContent::mouseDown (const juce::MouseEvent& e)
 {
     if (! processor.monitorVisible || ! logArea.contains (e.getPosition()))
         return;
@@ -247,7 +250,7 @@ void MU50EmuEditor::mouseDown (const juce::MouseEvent& e)
     repaint (logArea);
 }
 
-void MU50EmuEditor::timerCallback()
+void EditorContent::timerCallback()
 {
     bool changed = false;
     SysExMonitor::Entry incoming;
@@ -299,7 +302,7 @@ void MU50EmuEditor::timerCallback()
         repaint (monitorArea);
 }
 
-void MU50EmuEditor::paint (juce::Graphics& g)
+void EditorContent::paint (juce::Graphics& g)
 {
     // Below the front panel: a second unit in the same case.
     g.fillAll (juce::Colour (0xff0c0c0d));
@@ -412,7 +415,7 @@ void MU50EmuEditor::paint (juce::Graphics& g)
     FrontPanel::paintEngraved (g, foot, footerArea.toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
 }
 
-void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
+void EditorContent::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
 {
     FrontPanel::paintLcdWindow (g, area.toFloat().reduced (6.0f));
 
@@ -449,7 +452,7 @@ void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
     }
 }
 
-void MU50EmuEditor::resized()
+void EditorContent::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
@@ -492,4 +495,45 @@ void MU50EmuEditor::resized()
     partsArea = area.removeFromRight (400);
     area.removeFromRight (8);
     logArea = area;
+}
+
+//==============================================================================
+MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
+    : AudioProcessorEditor (&p), processor (p), content (p)
+{
+    addAndMakeVisible (content);
+    setWantsKeyboardFocus (false);
+    setMouseClickGrabsKeyboardFocus (false);
+
+    // Logic does not always offer its own resizing for AU windows: draw our corner.
+    setResizable (true, true);
+
+    content.onNativeSizeChanged = [this] { nativeSizeChanged(); };
+    nativeSizeChanged();
+}
+
+void MU50EmuEditor::nativeSizeChanged()
+{
+    const int w = content.getWidth(), h = content.getHeight();
+    const float scale = juce::jlimit (minScale, maxScale, processor.uiScale);
+
+    if (auto* c = getConstrainer())
+    {
+        c->setFixedAspectRatio ((double) w / (double) h);
+        c->setSizeLimits (juce::roundToInt (w * minScale), juce::roundToInt (h * minScale),
+                          juce::roundToInt (w * maxScale), juce::roundToInt (h * maxScale));
+    }
+
+    setSize (juce::roundToInt (w * scale), juce::roundToInt (h * scale));
+    resized();   // the size may be unchanged while the content's height changed
+}
+
+void MU50EmuEditor::resized()
+{
+    if (content.getWidth() <= 0)
+        return;
+
+    const float scale = juce::jlimit (minScale, maxScale, (float) getWidth() / (float) content.getWidth());
+    processor.uiScale = scale;
+    content.setTransform (juce::AffineTransform::scale (scale));
 }

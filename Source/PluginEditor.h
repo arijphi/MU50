@@ -5,16 +5,23 @@
 #include <deque>
 #include <array>
 #include <vector>
+#include <functional>
 
 // The front panel, and under it a MIDI monitor in the same case: every
 // message received (Logic, MIDI ports, front panel), with filters by kind,
 // source and channel, pause and scrolling, like Logic's own monitor.
-class MU50EmuEditor : public juce::AudioProcessorEditor,
+//
+// It is drawn at its native size (1140 px wide) and scaled as a whole by the
+// editor below, so the window can be made smaller or larger from its corner.
+class EditorContent : public juce::Component,
                       private juce::Timer
 {
 public:
-    explicit MU50EmuEditor (MU50EmuProcessor&);
-    ~MU50EmuEditor() override;
+    explicit EditorContent (MU50EmuProcessor&);
+    ~EditorContent() override;
+
+    // Called when the native size changes (monitor opened or closed).
+    std::function<void()> onNativeSizeChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -74,6 +81,28 @@ private:
     juce::TextButton clearButton { "Effacer" };
 
     std::vector<juce::Button*> monitorButtons() const;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EditorContent)
+};
+
+// The plugin window: the content above, scaled to the window's size. The
+// bottom-right corner resizes it, keeping the proportions (50 % to 150 %).
+class MU50EmuEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit MU50EmuEditor (MU50EmuProcessor&);
+
+    void resized() override;
+
+    EditorContent& getContent() noexcept { return content; }
+
+    static constexpr float minScale = 0.5f, maxScale = 1.5f;
+
+private:
+    void nativeSizeChanged();
+
+    MU50EmuProcessor& processor;
+    EditorContent content;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MU50EmuEditor)
 };

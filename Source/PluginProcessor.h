@@ -76,6 +76,9 @@ public:
     // MIDI monitor under the front panel: folded by default.
     bool monitorVisible = false;
 
+    // Window zoom chosen from its corner (1 = native size).
+    float uiScale = 1.0f;
+
     // Where the plugin looks for a General MIDI SoundFont (.sf2).
     static juce::File getSoundFontFolder();
     juce::String getSoundFontStatus() const;

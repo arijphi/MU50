@@ -1437,6 +1437,26 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices (int maxEntries) const
     return list;
 }
 
+bool Mu50Panel::setPartBarValue (int partIndex, float fraction)
+{
+    if (page != Page::params || partIndex < 0 || partIndex >= Mu50Engine::numParts)
+        return false;
+
+    const auto& ep = currentEditParam();
+
+    if (ep.mm != -1 || ep.hh == -2 || ep.fmt == Fmt::devNo)
+        return false;   // not a per-part parameter: no bars on the LCD
+
+    if (performing() && partIndex >= Mu50Engine::performParts)
+        return false;
+
+    part = partIndex;
+    allPart = false;
+    const int lo = ep.min, hi = editMax (ep);
+    setEditValue (ep, lo + juce::roundToInt (juce::jlimit (0.0f, 1.0f, fraction) * (float) (hi - lo)));
+    return true;
+}
+
 void Mu50Panel::chooseValue (int value)
 {
     if (page == Page::sysex)

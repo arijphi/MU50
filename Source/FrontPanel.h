@@ -76,9 +76,14 @@ private:
     // Long lists of values (0-127...): a click on the LCD lets you type the
     // value instead (Return = OK, Esc = cancel). Right-click still shows the list.
     void showValueEntry();
-    void commitValueEntry();
+    void commitValueEntry (const juce::String& text);
     void closeValueEntry();
-    juce::TextEditor valueEntry;
+    juce::Component::SafePointer<juce::CallOutBox> entryBox;
+
+    // EDIT, per-part parameter: dragging the 16 bars of the LCD
+    int barPartAt (juce::Point<float>) const;
+    float barFractionAt (juce::Point<float>) const;
+    bool draggingBars = false;
     Mu50Panel::ChoiceList entryList;
     static constexpr int typedEntryThreshold = 24;
     bool inputPlugged = false;

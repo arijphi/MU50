@@ -690,9 +690,9 @@ void FrontPanel::mouseMove (const juce::MouseEvent& e)
 void FrontPanel::mouseDown (const juce::MouseEvent& e)
 {
     dragIcon.clear();
+    draggingBars = false;
 
-    if (e.eventComponent != &valueEntry)
-        closeValueEntry();
+    closeValueEntry();
 
     if (e.eventComponent != this || ! power.load())
         return;
@@ -717,6 +717,16 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // EDIT, per-part parameter: the 16 bars on the left of the LCD are
+    // faders, pulled up or down with the mouse.
+    if (dotBounds.contains (e.getPosition()) && barPartAt (e.position) >= 0 && panel.getScreen().hasPartBars)
+    {
+        draggingBars = panel.setPartBarValue (barPartAt (e.position), barFractionAt (e.position));
+        repaint();
+        if (draggingBars)
+            return;
+    }
+
     // A click on the text of the LCD: list of everything that can be chosen
     // there, or for a long range of values, a field to type the value in.
     if (dotBounds.contains (e.getPosition()))
@@ -729,8 +739,92 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
     }
 }
 
+namespace
+{
+    // The field where a value is typed. It opens in a small window of its own
+    // over the LCD: the plugin's window leaves the keyboard to Logic (so that
+    // Return, Space... still drive Logic's transport), a separate window can
+    // take it while the value is typed.
+    class ValueEntryBox : public juce::Component
+    {
+    public:
+        ValueEntryBox (const juce::String& current, const juce::String& title)
+        {
+            const auto font = juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
+            editor.setFont (font);
+            editor.setJustification (juce::Justification::centredLeft);
+            editor.setIndents (8, 4);
+            editor.setColour (juce::TextEditor::backgroundColourId, lcdGlow);
+            editor.setColour (juce::TextEditor::textColourId, ink);
+            editor.setColour (juce::TextEditor::highlightColourId, ink.withAlpha (0.85f));
+            editor.setColour (juce::TextEditor::highlightedTextColourId, lcdGlow);
+            editor.setColour (juce::TextEditor::outlineColourId, ink);
+            editor.setColour (juce::TextEditor::focusedOutlineColourId, ink);
+            editor.setColour (juce::CaretComponent::caretColourId, ink);
+            editor.setTextToShowWhenEmpty (title, ink.withAlpha (0.4f));
+            editor.setText (current, false);
+
+            editor.onReturnKey = [this]
+            {
+                const auto text = editor.getText();
+                auto commit = onCommit;
+                close();
+
+                if (commit)
+                    commit (text);
+            };
+            editor.onEscapeKey = [this] { close(); };
+
+            hint.setText (title + " : tape la valeur, Entree = OK, Echap = annuler", juce::dontSendNotification);
+            hint.setFont (juce::Font (juce::FontOptions (11.0f)));
+            hint.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.75f));
+
+            addAndMakeVisible (editor);
+            addAndMakeVisible (hint);
+            setSize (300, 62);
+        }
+
+        std::function<void (const juce::String&)> onCommit;
+
+        void resized() override
+        {
+            auto r = getLocalBounds();
+            hint.setBounds (r.removeFromBottom (18));
+            editor.setBounds (r);
+        }
+
+        void parentHierarchyChanged() override
+        {
+            // Once the little window is on screen, give it the keyboard.
+            juce::Component::SafePointer<ValueEntryBox> safe (this);
+            juce::MessageManager::callAsync ([safe]
+            {
+                if (safe == nullptr)
+                    return;
+
+                safe->editor.setWantsKeyboardFocus (true);
+                if (auto* top = safe->getTopLevelComponent())
+                    top->toFront (true);
+                safe->editor.grabKeyboardFocus();
+                safe->editor.selectAll();
+            });
+        }
+
+    private:
+        void close()
+        {
+            if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                box->dismiss();
+        }
+
+        juce::TextEditor editor;
+        juce::Label hint;
+    };
+}
+
 void FrontPanel::showValueEntry()
 {
+    closeValueEntry();
     entryList = panel.getValueChoices (100000);
 
     if (entryList.items.empty())
@@ -741,50 +835,31 @@ void FrontPanel::showValueEntry()
         if (c.value == entryList.current)
             currentLabel = c.label.upToFirstOccurrenceOf ("  ", false, false).trim();
 
-    const auto font = juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
-    valueEntry.setFont (font);
-    valueEntry.setJustification (juce::Justification::centredLeft);
-    valueEntry.setIndents (8, 4);
-    valueEntry.setColour (juce::TextEditor::backgroundColourId, lcdGlow);
-    valueEntry.setColour (juce::TextEditor::textColourId, ink);
-    valueEntry.setColour (juce::TextEditor::highlightColourId, ink.withAlpha (0.85f));
-    valueEntry.setColour (juce::TextEditor::highlightedTextColourId, lcdGlow);
-    valueEntry.setColour (juce::TextEditor::outlineColourId, ink);
-    valueEntry.setColour (juce::TextEditor::focusedOutlineColourId, ink);
-    valueEntry.setColour (juce::CaretComponent::caretColourId, ink);
-    valueEntry.setTooltip (entryList.title + " : tape la valeur puis Entree (Esc = annuler, clic droit = liste)");
-    valueEntry.setTextToShowWhenEmpty (entryList.title, ink.withAlpha (0.4f));
+    auto content = std::make_unique<ValueEntryBox> (currentLabel, entryList.title);
+    juce::Component::SafePointer<FrontPanel> safe (this);
+    content->onCommit = [safe] (const juce::String& text)
+    {
+        if (safe != nullptr)
+            safe->commitValueEntry (text);
+    };
 
-    valueEntry.onReturnKey = [this] { commitValueEntry(); };
-    valueEntry.onEscapeKey = [this] { closeValueEntry(); };
-    valueEntry.onFocusLost = [this] { closeValueEntry(); };
-
-    if (valueEntry.getParentComponent() == nullptr)
-        addChildComponent (valueEntry);
-
+    // Over the value, on the right of the LCD, in screen coordinates (the
+    // editor may be scaled).
     const auto area = dotBounds.withTrimmedTop (dotBounds.getHeight() / 2).reduced (2, 2);
-    valueEntry.setBounds (area.withTrimmedLeft (juce::jmax (0, area.getWidth() - 220)));   // over the value, on the right
-    valueEntry.setText (currentLabel, false);
-    valueEntry.setVisible (true);
-    valueEntry.setWantsKeyboardFocus (true);   // the editor turns keyboard focus off everywhere else
-    valueEntry.setMouseClickGrabsKeyboardFocus (true);
-    valueEntry.grabKeyboardFocus();
-    valueEntry.selectAll();
+    const auto target = localAreaToGlobal (area.withTrimmedLeft (juce::jmax (0, area.getWidth() - 220)));
+    entryBox = &juce::CallOutBox::launchAsynchronously (std::move (content), target, nullptr);
 }
 
-void FrontPanel::commitValueEntry()
+void FrontPanel::commitValueEntry (const juce::String& text)
 {
     // The screen changed since the field opened (MIDI, another control...):
     // the typed value no longer applies to it.
     const auto now = panel.getValueChoices (100000);
     if (panel.getClickKind() != Mu50Panel::ClickKind::values || now.title != entryList.title
         || now.items.size() != entryList.items.size())
-    {
-        closeValueEntry();
         return;
-    }
 
-    const auto typed = valueEntry.getText().trim();
+    const auto typed = text.trim();
     auto norm = [] (const juce::String& t) { return t.removeCharacters (" ").toUpperCase(); };
     const auto key = norm (typed);
     int found = -1;
@@ -819,8 +894,6 @@ void FrontPanel::commitValueEntry()
         }
     }
 
-    closeValueEntry();
-
     if (found >= 0)
     {
         panel.chooseValue (found);
@@ -830,18 +903,41 @@ void FrontPanel::commitValueEntry()
 
 void FrontPanel::closeValueEntry()
 {
-    if (! valueEntry.isVisible())
-        return;
+    if (entryBox != nullptr)
+        entryBox->dismiss();
 
-    valueEntry.onFocusLost = nullptr;
-    valueEntry.setVisible (false);
-    valueEntry.setWantsKeyboardFocus (false);
-    giveAwayKeyboardFocus();
-    repaint (lcdBounds);
+    entryBox = nullptr;
+}
+
+int FrontPanel::barPartAt (juce::Point<float> pos) const
+{
+    // Bars: 3 dots wide every 4 dots, from dot column 1 (16 parts = 64 dots).
+    const float dx = (pos.x - (float) dotBounds.getX()) / 3.0f;
+    if (dx < 0.0f || dx >= 65.0f)
+        return -1;
+
+    return juce::jlimit (0, 15, (int) ((dx - 1.0f) / 4.0f));
+}
+
+float FrontPanel::barFractionAt (juce::Point<float> pos) const
+{
+    // Bars stand on dot row 25 and are up to 24 dots high.
+    const float dy = (pos.y - (float) dotBounds.getY()) / 3.0f;
+    return juce::jlimit (0.0f, 1.0f, (24.5f - dy) / 24.0f);
 }
 
 void FrontPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    if (draggingBars && e.eventComponent == this)
+    {
+        // Sweep across the bars like a row of faders.
+        const float dx = juce::jlimit ((float) dotBounds.getX(), (float) dotBounds.getX() + 64.0f * 3.0f - 1.0f, e.position.x);
+        const int partIndex = barPartAt ({ dx, e.position.y });
+        if (partIndex >= 0 && panel.setPartBarValue (partIndex, barFractionAt (e.position)))
+            repaint();
+        return;
+    }
+
     if (dragIcon.isEmpty() || e.eventComponent != this)
         return;
 
@@ -881,6 +977,7 @@ void FrontPanel::mouseDoubleClick (const juce::MouseEvent& e)
 void FrontPanel::mouseUp (const juce::MouseEvent& e)
 {
     dragIcon.clear();
+    draggingBars = false;
 
     // POWER/VOL: a click (without turning it) switches the unit on or off.
     if (e.eventComponent == &volumeKnob && ! e.mouseWasDraggedSinceMouseDown() && ! e.mods.isAltDown())

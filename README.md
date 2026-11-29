@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Saisie au clavier réparée, barres de l'écran réglables (0.19.2)
+
+- Le champ de saisie s'ouvre maintenant dans une petite fenêtre au-dessus de l'écran, qui prend le clavier. Dans Logic, les touches tapées allaient avant à Logic (les chiffres changeaient de Screenset) au lieu d'aller dans le champ.
+- En EDIT, pour un paramètre de part (Cutoff, CAT Ptch...), les 16 barres à gauche de l'écran se règlent à la souris, comme des faders. On clique sur une barre et on la monte ou la descend, ou on glisse sur plusieurs barres. La part cliquée devient la part choisie.
+
 ## Le clavier maître suit le MIDI reçu (0.19.1)
 
 - Quand on joue sur un clavier externe (par Logic ou par un port MIDI), les touches du clavier maître s'allument, le curseur d'aftertouch suit la pression reçue, et le petit écran liste les messages avec leur source (LOG, PORT ou CLAV).

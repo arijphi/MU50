@@ -116,6 +116,10 @@ void MU50EmuEditor::paint (juce::Graphics& g)
                 area.removeFromTop (18), juce::Justification::centredLeft);
 
     g.drawText (processor.getSoundFontStatus(), area.removeFromTop (18), juce::Justification::centredLeft);
+    g.drawText ("Side Chain : relie = " + juce::String (processor.sideChainPullOk.load() ? "oui" : "non")
+                    + ", silence signalee = " + juce::String (processor.sideChainSilentFlag.load() ? "oui" : "non")
+                    + ", fiche INPUT = " + juce::String (processor.inputConnected.load() ? "branchee" : "debranchee"),
+                area.removeFromTop (18), juce::Justification::centredLeft);
 
     area.removeFromTop (8);
     area.removeFromBottom (44); // buttons

@@ -7,12 +7,16 @@
 namespace
 {
     thread_local bool auInputPulled = false;
+    thread_local bool auInputSilent = false;
     thread_local bool auInputKnown = false;
 }
 
-void mu50InputPulled (bool connected) noexcept
+void mu50SideChainPulled (bool succeeded, bool silent) noexcept;
+
+void mu50SideChainPulled (bool succeeded, bool silent) noexcept
 {
-    auInputPulled = connected;
+    auInputPulled = succeeded;
+    auInputSilent = silent;
     auInputKnown = true;
 }
 
@@ -156,8 +160,22 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         inputLevel = 0.0f;
     }
 
-    // Plugged = Logic feeds the Side Chain input (AU), or sound arrives (other hosts).
-    inputConnected = auInputKnown ? auInputPulled : (inputLevel.load() > 0.0003f);
+    // Plugged: Logic feeds the Side Chain input with something that is not
+    // flagged as silence, or sound arrived in the last 2 seconds.
+    if (inputLevel.load() > 0.0003f)
+        samplesSinceInputSignal = 0;
+    else
+        samplesSinceInputSignal = juce::jmin (samplesSinceInputSignal + numSamples, 1 << 30);
+
+    const bool recentSignal = samplesSinceInputSignal < (int) (2.0 * getSampleRate());
+
+    if (auInputKnown)
+    {
+        sideChainPullOk = auInputPulled;
+        sideChainSilentFlag = auInputSilent;
+    }
+
+    inputConnected = (auInputKnown && auInputPulled && ! auInputSilent) || recentSignal;
     auInputKnown = false;
 
     buffer.clear();

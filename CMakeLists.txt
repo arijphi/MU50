@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MU50Emu VERSION 0.6.2)
+project(MU50Emu VERSION 0.6.3)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,14 +20,19 @@ FetchContent_MakeAvailable(JUCE)
 # when no sound is playing). JUCE does not expose this.
 set(MU50_AU_WRAPPER "${juce_SOURCE_DIR}/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm")
 file(READ "${MU50_AU_WRAPPER}" MU50_AU_TEXT)
-if(NOT MU50_AU_TEXT MATCHES "mu50InputPulled")
-    string(REPLACE "            pulledSucceeded[i] = succeeded;"
-                   "            pulledSucceeded[i] = succeeded;\n            if (i == 0) mu50InputPulled (succeeded);"
+set(MU50_AU_CALL "            if (i == 0) mu50SideChainPulled (succeeded, (flags & kAudioUnitRenderAction_OutputIsSilence) != 0);")
+if(NOT MU50_AU_TEXT MATCHES "mu50SideChainPulled")
+    # Older version of this patch (0.6.1): remove it first.
+    string(REPLACE "void mu50InputPulled (bool) noexcept;\n" "" MU50_AU_TEXT "${MU50_AU_TEXT}")
+    string(REPLACE "\n            if (i == 0) mu50InputPulled (succeeded);" "" MU50_AU_TEXT "${MU50_AU_TEXT}")
+
+    string(REPLACE "            const bool succeeded = (input.PullInput (flags, timestamp, i, nFrames) == noErr);\n"
+                   "            const bool succeeded = (input.PullInput (flags, timestamp, i, nFrames) == noErr);\n${MU50_AU_CALL}\n"
                    MU50_AU_TEXT "${MU50_AU_TEXT}")
-    if(NOT MU50_AU_TEXT MATCHES "mu50InputPulled")
+    if(NOT MU50_AU_TEXT MATCHES "mu50SideChainPulled")
         message(FATAL_ERROR "MU50: could not patch the JUCE AU wrapper (JUCE version changed?)")
     endif()
-    file(WRITE "${MU50_AU_WRAPPER}" "void mu50InputPulled (bool) noexcept;\n${MU50_AU_TEXT}")
+    file(WRITE "${MU50_AU_WRAPPER}" "void mu50SideChainPulled (bool, bool) noexcept;\n${MU50_AU_TEXT}")
 endif()
 
 juce_add_plugin(MU50Emu

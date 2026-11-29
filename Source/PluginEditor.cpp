@@ -92,10 +92,13 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     }
 
     monitorToggle.setLookAndFeel (look.get());
-    monitorToggle.setClickingTogglesState (false);
+    // A latching key, like the filters: its LED is lit while the monitor is open.
+    monitorToggle.setClickingTogglesState (true);
+    monitorToggle.setToggleState (processor.monitorVisible, juce::dontSendNotification);
+    monitorToggle.setTooltip ("Ouvrir ou fermer le moniteur MIDI");
     monitorToggle.onClick = [this]
     {
-        processor.monitorVisible = ! processor.monitorVisible;
+        processor.monitorVisible = monitorToggle.getToggleState();
         updateSize();
     };
     addAndMakeVisible (monitorToggle);
@@ -141,7 +144,7 @@ std::vector<juce::Button*> MU50EmuEditor::monitorButtons() const
 void MU50EmuEditor::updateSize()
 {
     const bool show = processor.monitorVisible;
-    monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "\xe2\x96\xbe Moniteur MIDI" : "\xe2\x96\xb8 Moniteur MIDI"));
+    monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "MONITEUR MIDI  \xe2\x96\xb4" : "MONITEUR MIDI  \xe2\x96\xbe"));
 
     for (auto* b : monitorButtons())
         b->setVisible (show);
@@ -450,7 +453,7 @@ void MU50EmuEditor::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
-    monitorToggle.setBounds (bounds.removeFromTop (toggleHeight).reduced (8, 3).withTrimmedLeft (22).withWidth (170));
+    monitorToggle.setBounds (bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220, toggleHeight - 6));
     monitorArea = bounds;
 
     auto area = monitorArea.reduced (24, 8);

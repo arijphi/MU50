@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Bouton du moniteur centré (0.16.1)
+
+- Le bouton « MONITEUR MIDI » est centré sous la façade. C'est une touche à LED comme les filtres : la LED verte est allumée quand le moniteur est ouvert.
+
 ## Moniteur MIDI complet, avec filtres (0.16.0)
 
 - Le moniteur affiche maintenant tout le MIDI reçu, pas seulement les SysEx : notes, CC (avec leur nom), Program Change, Pitch Bend, aftertouch, SysEx (avec leur explication XG/GM) et messages système.

@@ -1024,9 +1024,13 @@ void FrontPanel::paintBody (juce::Graphics& g)
     g.drawLine (962, 83, 972, 83, 1.0f);
     g.drawLine (1006, 83, 1016, 83, 1.0f);
 
+    // Help printed like "TECHNOLOGY COLLEGE EDITION"
     g.setFont (sans (8.5f, false));
-    engravedText (g, "Maj+clic PART = ALL", { 1042.0f, 54.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, bodyText.withAlpha (0.5f), true);
-    engravedText (g, "2 x ENTER = SysEx", { 1042.0f, 118.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, bodyText.withAlpha (0.5f), true);
+    const auto help = bodyText.withAlpha (0.8f);
+    engravedText (g, "MAJ + CLIC PART", { 1042.0f, 49.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, help, true);
+    engravedText (g, "= ALL",           { 1042.0f, 60.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, help, true);
+    engravedText (g, "2 x ENTER",       { 1042.0f, 113.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, help, true);
+    engravedText (g, "= SYSEX",         { 1042.0f, 124.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, help, true);
 }
 
 void FrontPanel::paintPlate (juce::Graphics& g)
@@ -1067,7 +1071,8 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     juce::Path title;
     ga.createPath (title);
     title.applyTransform (juce::AffineTransform::shear (-0.25f, 0.0f).translated ((float) lcdBounds.getX() + 128.0f, 31.5f));
-    g.strokePath (title, juce::PathStrokeType (1.3f));
+    g.setColour (juce::Colour (0xff0c0b0a));   // solid black letters
+    g.fillPath (title);
 
     // Labels under the LCD icons
     g.setFont (sans (9.5f));
@@ -1523,4 +1528,53 @@ void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row,
         g.setColour (on);
         g.fillPath (tri);
     }
+}
+
+//==============================================================================
+juce::Image FrontPanel::makeCaseTexture (int width, int height)
+{
+    return makeBrushed (width, height, juce::Colour (0xff585a61), 0.055f, 3);
+}
+
+void FrontPanel::paintCaseShading (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    juce::ColourGradient shade (juce::Colours::white.withAlpha (0.10f), 0, area.getY(),
+                                juce::Colours::black.withAlpha (0.30f), 0, area.getBottom(), false);
+    shade.addColour (0.25, juce::Colours::white.withAlpha (0.02f));
+    shade.addColour (0.75, juce::Colours::black.withAlpha (0.12f));
+    g.setGradientFill (shade);
+    g.fillRect (area);
+
+    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), area.getCentreX(), area.getCentreY(),
+                                             juce::Colours::black.withAlpha (0.22f), area.getX(), area.getCentreY(), true));
+    g.fillRect (area);
+}
+
+void FrontPanel::paintLcdWindow (juce::Graphics& g, juce::Rectangle<float> glass)
+{
+    // Recessed black frame, then the green backlight, brighter in the middle
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff050504), 0, glass.getY() - 6.0f,
+                                             juce::Colour (0xff2a2a26), 0, glass.getBottom() + 6.0f, false));
+    g.fillRoundedRectangle (glass.expanded (6.0f), 5.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.25f));
+    g.drawLine (glass.getX() - 4.0f, glass.getBottom() + 6.6f, glass.getRight() - 4.0f, glass.getBottom() + 6.6f, 0.8f);
+
+    g.setGradientFill (juce::ColourGradient (lcdGlow, glass.getCentreX(), glass.getCentreY(),
+                                             lcdEdge, glass.getX(), glass.getY(), true));
+    g.fillRect (glass);
+
+    // faint dot-matrix grain
+    g.setColour (ink.withAlpha (0.035f));
+
+    for (float y = glass.getY() + 1.0f; y < glass.getBottom(); y += 3.0f)
+        g.fillRect (glass.getX(), y, glass.getWidth(), 0.6f);
+}
+
+juce::Colour FrontPanel::lcdInk()   { return ink; }
+juce::Colour FrontPanel::caseText() { return bodyText; }
+
+void FrontPanel::paintEngraved (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r,
+                                juce::Justification j, juce::Colour colour)
+{
+    engravedText (g, text, r, j, colour, true);
 }

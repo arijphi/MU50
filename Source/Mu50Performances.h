@@ -54,7 +54,8 @@ namespace Mu50Pfm
             case 0x6D: return 1;
             case 0x6E: return 127;
             default:
-                if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C))
+                if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C)
+                    || (ll >= 0x4D && ll <= 0x4F) || (ll >= 0x53 && ll <= 0x55))
                     return 0x40;
                 return 0;
         }

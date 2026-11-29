@@ -19,6 +19,14 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Pédales, aftertouch, moniteur aux couleurs du MU50 (0.14.0)
+
+- **Sostenuto** (CC66) : les notes tenues au moment où on appuie restent jusqu'au relâchement. **Soft** (CC67) : notes plus douces.
+- **Portamento Control** (CC84) : la note suivante glisse depuis la note indiquée, même si le portamento est coupé.
+- **Aftertouch** canal et polyphonique, avec les réglages XG de la partie (`08 pp 4D…52` et `53…58`) : hauteur, filtre, volume (canal seulement) et vibrato. Comme sur le MU50, par défaut l'aftertouch ne change rien tant qu'on n'a pas réglé ces profondeurs.
+- Façade : le logo **MU50** en lettres pleines noires, les aides « MAJ + CLIC PART = ALL » et « 2 x ENTER = SYSEX » écrites comme « TECHNOLOGY COLLEGE EDITION ».
+- **Moniteur MIDI** : même alu brossé que le boîtier, écrans dans le style de l'écran du MU50.
+
 ## Boîtier en relief (0.13.1)
 
 - Le boîtier a un chanfrein éclairé en haut et dans l'ombre en bas, et un léger reflet : il ne fait plus « à plat ».

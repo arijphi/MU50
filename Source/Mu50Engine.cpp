@@ -38,8 +38,9 @@ namespace
             case 0x6D: return 1;                       // velocity limit low
             case 0x6E: return 127;
             default:
-                if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C))
-                    return 0x40;                       // offsets and +/- controls
+                if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C)
+                    || (ll >= 0x4D && ll <= 0x4F) || (ll >= 0x53 && ll <= 0x55))
+                    return 0x40;                       // offsets and +/- controls (incl. aftertouch pitch/filter/amp)
                 return 0;
         }
     }
@@ -534,7 +535,10 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 
                     // Velocity Sense: depth (slope, 64 = normal) and offset (64 = none).
                     // A low offset can leave a note silent, as on the real unit.
-                    const int velocity = juce::jmin (127, (d2 * pr[0x0C].load()) / 64 + pr[0x0D].load() - 64);
+                    int velocity = juce::jmin (127, (d2 * pr[0x0C].load()) / 64 + pr[0x0D].load() - 64);
+
+                    if (softPedal[(size_t) p])
+                        velocity = juce::jmax (1, (velocity * 3) / 4);   // Soft pedal
 
                     if (velocity < 1)
                         break;
@@ -543,6 +547,9 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                         cutDrumNotes (p, d1);
 
                     playingKey[(size_t) p][(size_t) d1] = (juce::int8) key;
+                    keyHeld[(size_t) p].set ((size_t) d1);
+                    sostenutoDeferred[(size_t) p].reset ((size_t) d1);
+                    keyPressure[(size_t) p][(size_t) key] = 0;
                     const unsigned int firstPlayIndex = synth->voicePlayIndex;
                     tsf_channel_note_on (synth, p, key, (float) velocity / 127.0f);
 
@@ -554,7 +561,18 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     startNewVoices (p, firstPlayIndex);
 
                     if (! part.isDrum())
-                        startPortamento (p, key, firstPlayIndex);
+                    {
+                        // Portamento Control (CC84): this note glides from the given key,
+                        // even with the Portamento switch off.
+                        if (const int from = portaControlKey[(size_t) p]; from >= 0)
+                        {
+                            portaControlKey[(size_t) p] = -1;
+                            portaFromKey[(size_t) p] = from;
+                            startPortamento (p, key, firstPlayIndex, true);
+                        }
+                        else
+                            startPortamento (p, key, firstPlayIndex);
+                    }
 
                     meterVelocity[(size_t) p] = d2;
                     break;
@@ -563,15 +581,35 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 
             case 0x80:
             {
-                auto& k = playingKey[(size_t) p][(size_t) d1];
+                keyHeld[(size_t) p].reset ((size_t) d1);
 
                 if (part.isDrum() && getDrumRaw (getDrumSetupOfPart (p), d1, 0x09) == 0)
                     break; // this drum note ignores note-off: it plays to its end
 
-                if (k >= 0)
-                    tsf_channel_note_off (synth, p, k);
+                // Sostenuto: a note held when the pedal went down waits for the pedal.
+                if (sostenuto[(size_t) p] && sostenutoKeys[(size_t) p].test ((size_t) d1))
+                {
+                    sostenutoDeferred[(size_t) p].set ((size_t) d1);
+                    break;
+                }
 
-                k = -1;
+                releaseKey (p, d1);
+                break;
+            }
+
+            case 0xD0:   // channel aftertouch
+                channelPressure[(size_t) p] = d1;
+                applyVolume (p);
+                refreshPart (p);
+                reapplyExtraPitch (p);
+                break;
+
+            case 0xA0:   // polyphonic aftertouch, on the key as it sounds
+            {
+                const int k = playingKey[(size_t) p][(size_t) d1];
+                keyPressure[(size_t) p][(size_t) (k >= 0 ? k : d1)] = (juce::uint8) d2;
+                refreshPart (p);
+                reapplyExtraPitch (p);
                 break;
             }
 
@@ -587,6 +625,28 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     case 93:  part.chorusSend = d2; break;
                     case 94:  part.variationSend = d2; break;
                     case 1:   modWheel[(size_t) p] = d2; refreshPart (p); break;
+                    case 66:  // Sostenuto
+                    {
+                        const bool down = d2 >= 64;
+
+                        if (down && ! sostenuto[(size_t) p])
+                            sostenutoKeys[(size_t) p] = keyHeld[(size_t) p];
+
+                        if (! down && sostenuto[(size_t) p])
+                        {
+                            for (int key = 0; key < 128; ++key)
+                                if (sostenutoDeferred[(size_t) p].test ((size_t) key))
+                                    releaseKey (p, key);
+
+                            sostenutoDeferred[(size_t) p].reset();
+                            sostenutoKeys[(size_t) p].reset();
+                        }
+
+                        sostenuto[(size_t) p] = down;
+                        break;
+                    }
+                    case 67:  softPedal[(size_t) p] = d2 >= 64; break;  // Soft
+                    case 84:  portaControlKey[(size_t) p] = d2; break; // Portamento Control: source key
                     case 5:   setMultiPartParameter (p, 0x68, d2); break;          // portamento time
                     case 65:  setMultiPartParameter (p, 0x67, d2 >= 64 ? 1 : 0); break; // portamento switch
                     // XG sound controllers: the same as the part's EDIT settings
@@ -607,7 +667,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                             reapplyExtraPitch (p);
                         }
                         break;
-                    case 121: modWheel[(size_t) p] = 0; refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
+                    case 121: modWheel[(size_t) p] = 0; channelPressure[(size_t) p] = 0; applyVolume (p); refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
                     case 126: part.monoPoly = 0; break;
                     case 127: part.monoPoly = 1; break;
                     default:  tsf_channel_midi_control (synth, p, d1, d2); break; // sustain, RPN, all notes off...
@@ -961,6 +1021,11 @@ void Mu50Engine::resetPart (int p) noexcept
     modWheel[(size_t) p] = 0;
     nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1;
     portaFromKey[(size_t) p] = -1;
+    portaControlKey[(size_t) p] = -1;
+    sostenuto[(size_t) p] = softPedal[(size_t) p] = false;
+    keyHeld[(size_t) p].reset(); sostenutoKeys[(size_t) p].reset(); sostenutoDeferred[(size_t) p].reset();
+    channelPressure[(size_t) p] = 0;
+    keyPressure[(size_t) p].fill (0);
 
     const int mode = soundMode.load();
     const bool drumPart = p == drumPartOfMode();
@@ -1050,6 +1115,24 @@ void Mu50Engine::applyTuning (int p) noexcept
 // TinySoundFont recomputes a voice's pitch from scratch when the pitch wheel
 // or the tuning changes: add back what we added (Drum Setup pitch, portamento).
 // (Recomputed here the same way, so calling this twice changes nothing.)
+void Mu50Engine::releaseKey (int p, int key) noexcept
+{
+    auto& k = playingKey[(size_t) p][(size_t) key];
+
+    if (k >= 0)
+        tsf_channel_note_off (synth, p, k);
+
+    k = -1;
+}
+
+// Pitch change from aftertouch (CAT and PAT Pitch Control: +/- 24 semitones at full pressure).
+float Mu50Engine::aftertouchCents (int p, int key) const noexcept
+{
+    const auto& pr = partRaw[(size_t) p];
+    return (float) ((pr[0x4D].load() - 64) * channelPressure[(size_t) p]
+                  + (pr[0x53].load() - 64) * keyPressure[(size_t) p][(size_t) (key & 0x7F)]) * 100.0f / 127.0f;
+}
+
 void Mu50Engine::reapplyExtraPitch (int p) noexcept
 {
     if (synth == nullptr || synth->channels == nullptr || p >= synth->channels->channelNum)
@@ -1066,7 +1149,7 @@ void Mu50Engine::reapplyExtraPitch (int p) noexcept
         if (v->playingPreset != -1 && v->playingChannel == p)
         {
             tsf_voice_calcpitchratio (v, shift, synth->outSampleRate);
-            v->pitchInputTimecents += voiceExtraCents[(size_t) i];
+            v->pitchInputTimecents += voiceExtraCents[(size_t) i] + aftertouchCents (p, v->playingKey);
         }
     }
 }
@@ -1197,7 +1280,10 @@ void Mu50Engine::applyVolume (int p) noexcept
     if (synth == nullptr)
         return;
 
-    tsf_channel_midi_control (synth, p, 7,  parts[(size_t) p].volume.load());
+    // Channel aftertouch Amplitude Control (08 pp 4F): -100 .. +100 % at full pressure.
+    const float amp = (float) (partRaw[(size_t) p][0x4F].load() - 64) / 64.0f * (float) channelPressure[(size_t) p] / 127.0f;
+    const int volume = juce::jlimit (0, 127, juce::roundToInt ((float) parts[(size_t) p].volume.load() * (1.0f + amp)));
+    tsf_channel_midi_control (synth, p, 7,  volume);
     tsf_channel_midi_control (synth, p, 11, parts[(size_t) p].expression.load());
 }
 
@@ -1358,6 +1444,11 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
     auto raw = [this, p] (int ll) { return partRaw[(size_t) p][(size_t) ll].load() - 64; };
 
     int cutoff = raw (0x18), resonance = raw (0x19), attack = raw (0x1A), decay = raw (0x1B);
+
+    // Aftertouch Filter Control (CAT 4E, PAT 54): +/- 9600 cents at full pressure.
+    const int pressureKey = v->playingKey & 0x7F;
+    const int cat = channelPressure[(size_t) p], pat = keyPressure[(size_t) p][(size_t) pressureKey];
+    const int atFilterCents = (raw (0x4E) * cat + raw (0x54) * pat) * 150 / 127;
     const int release = raw (0x1C);
 
     if (parts[(size_t) p].isDrum())
@@ -1392,9 +1483,13 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
         copy->initialFilterQ = juce::jlimit (0, 240, origin->initialFilterQ + resonance * 2);
     }
 
+    if (atFilterCents != 0)
+        copy->initialFilterFc = juce::jlimit (1500, 13500, juce::jmin (13500, copy->initialFilterFc) + atFilterCents);
+
     // Vibrato and modulation wheel (XG MW LFO Pitch Mod depth, default 10).
     const int mwDepth = partRaw[(size_t) p][0x20].load();
-    const int vibDepth = juce::jmax (0, origin->vibLfoToPitch + (raw (0x16) * 3) / 2 + (modWheel[(size_t) p] * mwDepth * 5) / 127);
+    const int atDepth = (cat * partRaw[(size_t) p][0x50].load() + pat * partRaw[(size_t) p][0x56].load()) * 5 / 127;   // aftertouch LFO PMod
+    const int vibDepth = juce::jmax (0, origin->vibLfoToPitch + (raw (0x16) * 3) / 2 + (modWheel[(size_t) p] * mwDepth * 5) / 127 + atDepth);
     copy->vibLfoToPitch = vibDepth;
 
     if (vibDepth > 0)
@@ -1457,12 +1552,12 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
 
 // Portamento: new notes start from the part's previous note and glide to
 // their own pitch. Portamento Time 0..127 -> about 0 .. 2.5 s for the glide.
-void Mu50Engine::startPortamento (int p, int key, unsigned int firstPlayIndex) noexcept
+void Mu50Engine::startPortamento (int p, int key, unsigned int firstPlayIndex, bool forced) noexcept
 {
     const int from = portaFromKey[(size_t) p];
     portaFromKey[(size_t) p] = key;
 
-    if (partRaw[(size_t) p][0x67].load() == 0 || from < 0 || from == key)
+    if ((partRaw[(size_t) p][0x67].load() == 0 && ! forced) || from < 0 || from == key)
         return;
 
     const float t = (float) partRaw[(size_t) p][0x68].load() / 127.0f;

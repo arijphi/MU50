@@ -5,6 +5,7 @@
 #include <juce_core/juce_core.h>
 #include "Mu50Effects.h"
 #include <array>
+#include <bitset>
 #include <atomic>
 #include <vector>
 
@@ -228,10 +229,23 @@ private:
 
     // Portamento: the last note of each part, and each voice's glide still to go.
     std::array<int, 16> portaFromKey {};
+    std::array<int, 16> portaControlKey {};          // CC84: the next note glides from this key (-1: none)
+
+    // Sostenuto (CC66): the notes held when the pedal goes down keep sounding
+    // until it comes up. Soft (CC67): softer new notes.
+    std::array<bool, 16> sostenuto {}, softPedal {};
+    std::array<std::bitset<128>, 16> keyHeld {}, sostenutoKeys {}, sostenutoDeferred {};
+
+    // Aftertouch: channel (CAT) and polyphonic (PAT), with the XG control
+    // depths of the part (CAT 08 pp 4D..52, PAT 53..58).
+    std::array<int, 16> channelPressure {};
+    std::array<std::array<juce::uint8, 128>, 16> keyPressure {};
+    float aftertouchCents (int part, int key) const noexcept;
+    void releaseKey (int part, int key) noexcept;
     std::vector<float> voiceGlideCents, voiceGlideStep;   // cents, cents per sample
     std::vector<float> voiceExtraCents;                   // pitch we added to each voice
     void reapplyExtraPitch (int partIndex) noexcept;
-    void startPortamento (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
+    void startPortamento (int partIndex, int key, unsigned int firstPlayIndex, bool forced = false) noexcept;
     void advancePortamento (int numSamples) noexcept;
     void cutDrumNotes (int partIndex, int key) noexcept;   // Alternate Group, Key Assign single
 

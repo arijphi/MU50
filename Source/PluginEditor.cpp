@@ -2,9 +2,8 @@
 
 namespace
 {
-    const juce::Colour panelColour  { 0xff2b2d31 };
-    const juce::Colour lcdColour    { 0xff9fbf6a };
-    const juce::Colour lcdInkColour { 0xff1d2a12 };
+    // The monitor continues the unit: brushed case, LCD windows, same printing.
+    const juce::Colour lcdInkColour = FrontPanel::lcdInk();
 }
 
 MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
@@ -93,19 +92,29 @@ void MU50EmuEditor::timerCallback()
 
 void MU50EmuEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (panelColour);
+    // Below the front panel: the same brushed metal as the case.
+    auto below = getLocalBounds().withTrimmedTop (FrontPanel::preferredHeight);
+
+    if (caseTexture.getWidth() != below.getWidth() || caseTexture.getHeight() != below.getHeight())
+        caseTexture = FrontPanel::makeCaseTexture (below.getWidth(), below.getHeight());
+
+    g.setOpacity (1.0f);
+    g.drawImageAt (caseTexture, below.getX(), below.getY());
+    FrontPanel::paintCaseShading (g, below.toFloat());
+    g.setColour (juce::Colours::black.withAlpha (0.6f));
+    g.fillRect (below.withHeight (1));
 
     if (! processor.monitorVisible)
         return;
 
     auto area = monitorArea.reduced (16, 8);
+    const auto text = FrontPanel::caseText();
 
-    g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-    g.drawText ("Moniteur MIDI", area.removeFromTop (28), juce::Justification::centredLeft);
+    FrontPanel::paintEngraved (g, "MONITEUR MIDI", area.removeFromTop (28).toFloat(), juce::Justification::centredLeft, text);
 
-    g.setFont (juce::FontOptions (13.0f));
-    g.setColour (juce::Colours::lightgrey);
+    g.setFont (juce::FontOptions (12.5f));
+    g.setColour (text.withAlpha (0.8f));
 
     const auto ports = processor.getListeningPorts();
     g.drawText ("Ecoute aussi : " + (ports.isEmpty() ? juce::String ("aucun port MIDI") : ports.joinIntoString (", ")),
@@ -129,10 +138,9 @@ void MU50EmuEditor::paint (juce::Graphics& g)
     area.removeFromRight (12);
     paintParts (g, partsArea);
 
-    g.setColour (lcdColour);
-    g.fillRoundedRectangle (area.toFloat(), 6.0f);
+    FrontPanel::paintLcdWindow (g, area.toFloat().reduced (6.0f));
 
-    auto lcd = area.reduced (12, 8);
+    auto lcd = area.reduced (16, 12);
     g.setColour (lcdInkColour);
     g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.0f, juce::Font::plain));
 
@@ -158,10 +166,9 @@ void MU50EmuEditor::paint (juce::Graphics& g)
 
 void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
 {
-    g.setColour (lcdColour);
-    g.fillRoundedRectangle (area.toFloat(), 6.0f);
+    FrontPanel::paintLcdWindow (g, area.toFloat().reduced (6.0f));
 
-    auto inner = area.reduced (10, 6);
+    auto inner = area.reduced (14, 10);
     const int rowHeight = inner.getHeight() / (Mu50Engine::numParts + 1);
 
     g.setColour (lcdInkColour);

@@ -28,6 +28,7 @@ private:
     FrontPanel frontPanel;
     juce::TooltipWindow tooltips { this };
     juce::Rectangle<int> monitorArea;
+    juce::Image caseTexture;
     juce::TextButton monitorToggle;
 
     static constexpr int toggleHeight = 28;

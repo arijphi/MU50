@@ -34,6 +34,17 @@ public:
     static constexpr int preferredWidth = 1140;
     static constexpr int preferredHeight = 240;
 
+    // The look of the unit, for the other parts of the window (MIDI monitor):
+    // the brushed metal of the case, an LCD window (black frame + backlight),
+    // the LCD ink, and the light grey of the printing on the case.
+    static juce::Image makeCaseTexture (int width, int height);
+    static void paintCaseShading (juce::Graphics&, juce::Rectangle<float> area);
+    static void paintLcdWindow (juce::Graphics&, juce::Rectangle<float> glass);
+    static juce::Colour lcdInk();
+    static juce::Colour caseText();
+    static void paintEngraved (juce::Graphics&, const juce::String& text, juce::Rectangle<float> r,
+                               juce::Justification, juce::Colour);
+
     class RoundButton;
 
 private:

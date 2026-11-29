@@ -31,7 +31,10 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    // Infinite tail: Logic must never put the plugin to sleep, because MIDI and
+    // SysEx can arrive at any time through the "MU50 Emu" port, even when the
+    // plugin is silent and its own track receives nothing.
+    double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }

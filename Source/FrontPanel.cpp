@@ -602,7 +602,7 @@ void FrontPanel::resized()
 
     if (bodyTexture.getWidth() != getWidth() || bodyTexture.getHeight() != getHeight())
     {
-        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff45464c), 0.06f, 1);
+        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff6c6e76), 0.05f, 1);
         plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), juce::Colour (0xffeee5ca), 0.035f, 2);
     }
     lcdBounds   = { 244, 42, 420, 150 };

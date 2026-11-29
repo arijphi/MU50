@@ -31,7 +31,7 @@ Corrections faites d'après le mode d'emploi :
 
 ## Façade plus claire (0.7.1)
 
-Le métal brossé de la façade est plus clair, pour que le MU50 se détache bien sur le fond noir de Logic.
+Le métal brossé de la façade est plus clair (gris alu en 0.7.3), pour que le MU50 se détache bien sur le fond noir de Logic.
 
 ## Drum Setup : régler chaque instrument de batterie (0.7.0)
 

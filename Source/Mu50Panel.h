@@ -140,7 +140,8 @@ public:
     enum class ClickKind { none, values, voices };
     ClickKind getClickKind() const;
 
-    ChoiceList getValueChoices() const;   // values, menu items or modes
+    // values, menu items or modes; long ranges are thinned to about maxEntries
+    ChoiceList getValueChoices (int maxEntries = 128) const;
     void chooseValue (int value);
 
     // Voices (or drum kits) of the loaded SoundFont, one group per bank.

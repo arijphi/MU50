@@ -72,6 +72,15 @@ private:
 
     void togglePower();
     void showLcdMenu (juce::Point<int> screenPosition);
+
+    // Long lists of values (0-127...): a click on the LCD lets you type the
+    // value instead (Return = OK, Esc = cancel). Right-click still shows the list.
+    void showValueEntry();
+    void commitValueEntry();
+    void closeValueEntry();
+    juce::TextEditor valueEntry;
+    Mu50Panel::ChoiceList entryList;
+    static constexpr int typedEntryThreshold = 24;
     bool inputPlugged = false;
 
     juce::OwnedArray<RoundButton> buttons;

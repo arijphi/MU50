@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Saisie des valeurs au clavier (0.17.2)
+
+- Pour une valeur à longue liste (0-127, notes, -64..+63...), un clic sur le texte de l'écran ouvre un champ : tape la valeur puis Entrée. Echap annule.
+- On tape la valeur comme elle s'affiche (100, +12, C3, L63...). Un nombre qui n'existe pas prend la valeur la plus proche.
+- Un clic droit sur l'écran affiche toujours la liste complète. Les listes courtes (menus, modes) s'ouvrent comme avant.
+
 ## Aftertouch complet et réglable à la façade (0.17.1)
 
 - Nouvelle page EDIT > AftTouch : pour chaque part, ce que l'aftertouch de canal (CAT) et polyphonique (PAT) commande : hauteur (Ptch), filtre (Filt), volume (Amp), vibrato (PMod), wah (FMod) et trémolo (AMod). Les mêmes réglages passent aussi par SysEx XG (08 nn 4D à 58).

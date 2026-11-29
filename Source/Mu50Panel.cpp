@@ -1338,14 +1338,15 @@ Mu50Panel::ClickKind Mu50Panel::getClickKind() const
     }
 }
 
-Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
+Mu50Panel::ChoiceList Mu50Panel::getValueChoices (int maxEntries) const
 {
     ChoiceList list;
 
-    auto range = [&list] (int lo, int hi, int current, const std::function<juce::String (int)>& label)
+    auto range = [&list, maxEntries] (int lo, int hi, int current, const std::function<juce::String (int)>& label)
     {
         const int count = hi - lo + 1;
-        const int step = juce::jmax (1, (count + 127) / 128); // at most ~128 entries
+        const int limit = juce::jmax (1, maxEntries);
+        const int step = juce::jmax (1, (count + limit - 1) / limit); // at most ~maxEntries entries
 
         for (int v = lo; v <= hi; v += step)
             list.items.push_back ({ v, label (v) });

@@ -1,4 +1,5 @@
 #include "FrontPanel.h"
+#include <limits>
 #include "LcdFont.h"
 
 namespace
@@ -711,9 +712,117 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // A click on the text of the LCD: list of everything that can be chosen there.
+    // A click on the text of the LCD: list of everything that can be chosen
+    // there, or for a long range of values, a field to type the value in.
     if (dotBounds.contains (e.getPosition()))
-        showLcdMenu (e.getScreenPosition());
+    {
+        if (! e.mods.isPopupMenu() && panel.getClickKind() == Mu50Panel::ClickKind::values
+            && (int) panel.getValueChoices().items.size() > typedEntryThreshold)
+            showValueEntry();
+        else
+            showLcdMenu (e.getScreenPosition());
+    }
+}
+
+void FrontPanel::showValueEntry()
+{
+    entryList = panel.getValueChoices (100000);
+
+    if (entryList.items.empty())
+        return;
+
+    juce::String currentLabel;
+    for (const auto& c : entryList.items)
+        if (c.value == entryList.current)
+            currentLabel = c.label.upToFirstOccurrenceOf ("  ", false, false).trim();
+
+    const auto font = juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
+    valueEntry.setFont (font);
+    valueEntry.setJustification (juce::Justification::centredLeft);
+    valueEntry.setIndents (8, 4);
+    valueEntry.setColour (juce::TextEditor::backgroundColourId, lcdGlow);
+    valueEntry.setColour (juce::TextEditor::textColourId, ink);
+    valueEntry.setColour (juce::TextEditor::highlightColourId, ink.withAlpha (0.85f));
+    valueEntry.setColour (juce::TextEditor::highlightedTextColourId, lcdGlow);
+    valueEntry.setColour (juce::TextEditor::outlineColourId, ink);
+    valueEntry.setColour (juce::TextEditor::focusedOutlineColourId, ink);
+    valueEntry.setColour (juce::CaretComponent::caretColourId, ink);
+    valueEntry.setTooltip (entryList.title + " : tape la valeur puis Entree (Esc = annuler, clic droit = liste)");
+    valueEntry.setTextToShowWhenEmpty (entryList.title, ink.withAlpha (0.4f));
+
+    valueEntry.onReturnKey = [this] { commitValueEntry(); };
+    valueEntry.onEscapeKey = [this] { closeValueEntry(); };
+    valueEntry.onFocusLost = [this] { closeValueEntry(); };
+
+    if (valueEntry.getParentComponent() == nullptr)
+        addChildComponent (valueEntry);
+
+    const auto area = dotBounds.withTrimmedTop (dotBounds.getHeight() / 2).reduced (2, 2);
+    valueEntry.setBounds (area.withTrimmedLeft (juce::jmax (0, area.getWidth() - 220)));   // over the value, on the right
+    valueEntry.setText (currentLabel, false);
+    valueEntry.setVisible (true);
+    valueEntry.setWantsKeyboardFocus (true);   // the editor turns keyboard focus off everywhere else
+    valueEntry.setMouseClickGrabsKeyboardFocus (true);
+    valueEntry.grabKeyboardFocus();
+    valueEntry.selectAll();
+}
+
+void FrontPanel::commitValueEntry()
+{
+    const auto typed = valueEntry.getText().trim();
+    auto norm = [] (const juce::String& t) { return t.removeCharacters (" ").toUpperCase(); };
+    const auto key = norm (typed);
+    int found = -1;
+
+    // 1. The label as shown (C3, L63, +12, 100...), or its first word
+    for (const auto& c : entryList.items)
+        if (norm (c.label) == key || norm (c.label.upToFirstOccurrenceOf ("  ", false, false)) == key)
+        {
+            found = c.value;
+            break;
+        }
+
+    // 2. A number: the entry whose label starts with that number (12 -> +12),
+    //    otherwise the closest one.
+    if (found < 0 && typed.containsOnly ("+-0123456789") && typed.containsAnyOf ("0123456789"))
+    {
+        const int n = typed.trimCharactersAtStart ("+").getIntValue();
+        int bestDistance = std::numeric_limits<int>::max();
+
+        for (const auto& c : entryList.items)
+        {
+            const auto label = c.label.trim();
+            if (! label.substring (0, 1).containsAnyOf ("+-0123456789"))
+                continue;
+
+            const int distance = std::abs (label.trimCharactersAtStart ("+").getIntValue() - n);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                found = c.value;
+            }
+        }
+    }
+
+    closeValueEntry();
+
+    if (found >= 0)
+    {
+        panel.chooseValue (found);
+        repaint();
+    }
+}
+
+void FrontPanel::closeValueEntry()
+{
+    if (! valueEntry.isVisible())
+        return;
+
+    valueEntry.onFocusLost = nullptr;
+    valueEntry.setVisible (false);
+    valueEntry.setWantsKeyboardFocus (false);
+    giveAwayKeyboardFocus();
+    repaint (lcdBounds);
 }
 
 void FrontPanel::mouseDrag (const juce::MouseEvent& e)

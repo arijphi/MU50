@@ -16,7 +16,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(MU50Emu
-    COMPANY_NAME "MU50Emu"
+    COMPANY_NAME "Venus Audio"
     BUNDLE_ID "org.mu50emu.plugin"
     PLUGIN_MANUFACTURER_CODE Mu5e
     PLUGIN_CODE Mu50

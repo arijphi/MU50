@@ -41,4 +41,4 @@ cmake -S . -B build -G Xcode
 cmake --build build --config Release
 ```
 
-Le plugin est copié automatiquement dans `~/Library/Audio/Plug-Ins/Components/`. Dans Logic, il apparaît dans les instruments, sous « MU50Emu ».
+Le plugin est copié automatiquement dans `~/Library/Audio/Plug-Ins/Components/`. Dans Logic, il apparaît dans les instruments, sous « Venus Audio ».

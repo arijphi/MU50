@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "Mu50Panel.h"
+#include "Mu50EffectParams.h"
 
 namespace
 {
@@ -76,7 +77,42 @@ namespace
 // Addresses and ranges follow the XG specification.
 const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a) const
 {
+    if (a == Area::effect && ! effectMenu.empty())
+        return effectMenu;
+
     return menuTable (a, engine.getPart (part).isDrum());
+}
+
+int Mu50Panel::effectTypesKey() const
+{
+    int key = 0;
+
+    for (int ll : { 0x00, 0x01, 0x20, 0x21, 0x40, 0x41 })
+        key = key * 128 + engine.getEffectRaw (ll);
+
+    return key;
+}
+
+void Mu50Panel::rebuildEffectMenu()
+{
+    using namespace Mu50FxParams;
+    effectMenuKey = effectTypesKey();
+    effectMenu = menuTable (Area::effect, false);
+    pendingEdit.param = nullptr;   // it may point into the old menu
+
+    const Block blocks[] = { Block::reverb, Block::chorus, Block::variation };
+
+    for (int i = 0; i < 3; ++i)
+    {
+        const int typeAddress = i * 0x20;
+
+        for (const auto& prm : paramsFor (blocks[i], engine.getEffectRaw (typeAddress), engine.getEffectRaw (typeAddress + 1)))
+        {
+            const bool two = isTwoByte (blocks[i], prm.number);
+            effectMenu[(size_t) i].params.push_back ({ prm.name, 0x02, 0x01, address (blocks[i], prm.number),
+                                                       prm.min, prm.max, two ? Fmt::fxParam2 : Fmt::fxParam, (int) prm.unit });
+        }
+    }
 }
 
 bool Mu50Panel::onDrumSetup() const
@@ -88,6 +124,9 @@ bool Mu50Panel::onDrumSetup() const
 
 void Mu50Panel::followPlayedNotes()
 {
+    if (effectTypesKey() != effectMenuKey)
+        rebuildEffectMenu();
+
     const int count = engine.noteOnCount[(size_t) part].load();
 
     if (count != seenNoteCount[(size_t) part])
@@ -241,6 +280,7 @@ juce::String Mu50Panel::areaName (Area a)
 Mu50Panel::Mu50Panel (Mu50Engine& e, std::function<void (const Bytes&)> sendToEngine)
     : engine (e), send (std::move (sendToEngine))
 {
+    rebuildEffectMenu();
 }
 
 //==============================================================================
@@ -505,6 +545,9 @@ int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
             return 0; // unknown type: shown as the first entry
         }
 
+        if (p.fmt == Fmt::fxParam2)
+            return (engine.getEffectRaw (p.ll) << 7) | engine.getEffectRaw (p.ll + 1);
+
         const int v = engine.getEffectRaw (p.ll);
         return p.fmt == Fmt::varPart ? (v > 15 ? 16 : v) : v;
     }
@@ -558,6 +601,11 @@ Mu50Panel::Bytes Mu50Panel::editMessage (const EditParam& p, int v) const
 
         case Fmt::varPart:
             bytes.push_back ((juce::uint8) (v >= 16 ? 0x7F : v));
+            break;
+
+        case Fmt::fxParam2:    // variation parameters 1-10: MSB, LSB
+            bytes.push_back ((juce::uint8) ((v >> 7) & 0x7F));
+            bytes.push_back ((juce::uint8) (v & 0x7F));
             break;
 
         case Fmt::plain:
@@ -637,6 +685,8 @@ juce::String Mu50Panel::formatEdit (const EditParam& p, int v) const
         case Fmt::revType:
         case Fmt::choType:
         case Fmt::varType:    return (*typeList (p.fmt))[(size_t) v].name;
+        case Fmt::fxParam:
+        case Fmt::fxParam2:   return Mu50FxParams::format ((Mu50FxParams::Unit) p.unit, v);
     }
 
     return juce::String (v);

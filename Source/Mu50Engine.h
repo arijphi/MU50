@@ -78,6 +78,7 @@ public:
     // Raw XG parameter values as last received, for the EDIT / EFFECT / UTIL
     // pages: Multi Part (08 pp ll), Effect 1 (02 01 ll) and System (00 00 ll).
     int getPartRaw (int partIndex, int ll) const noexcept   { return partRaw[(size_t) partIndex][(size_t) (ll & 0x7F)].load(); }
+    int getEffectParam (int block, int number) const noexcept;   // XG effect parameter 1..16
     int getEffectRaw (int ll) const noexcept                { return effectRaw[(size_t) (ll & 0x7F)].load(); }
     int getSystemRaw (int ll) const noexcept                { return systemRaw[(size_t) (ll & 0x7F)].load(); }
 
@@ -140,6 +141,9 @@ private:
     void handleSysEx (const juce::uint8* data, int size) noexcept;
     void handleDisplay (int hh, const juce::uint8* data, int count) noexcept;
     void systemOnReceived() noexcept;
+    void loadEffectDefaults (int block) noexcept;    // 0 reverb, 1 chorus, 2 variation
+    void applyEffectParams() noexcept;
+    std::atomic<bool> effectParamsDirty { true };
     bool currentFromPanel = false;
     void setXgParameter (int hh, int mm, int ll, int value) noexcept;
     void setMultiPartParameter (int partIndex, int ll, int value) noexcept;

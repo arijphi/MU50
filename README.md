@@ -19,6 +19,15 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Réglages détaillés des effets (0.11.0)
+
+- **EFFECT > Reverb, Chorus, Variatn** : après le type, le retour et le pan, on trouve maintenant les paramètres propres au type choisi, comme sur le MU50 :
+  - Reverb (Hall, Room, Stage, Plate, White Room, Tunnel, Basement) : RevTime, Diffusn, InitDly, HPF, LPF.
+  - Chorus, Celeste, Flanger, Symphonic : LFOFreq, LFODpth, FB Level, DlyOfst.
+  - Variation : les délais (Lch, Rch, Cch, LchDly…), les retours (FB Level), Drive et OutLevel des distorsions, les gains de l'EQ, la fréquence et la profondeur des Rotary, Tremolo, AutoPan, Phaser et AutoWah, et Dry/Wet.
+- Changer de type recharge les valeurs par défaut de ce type, comme sur l'appareil.
+- Les messages XG correspondants (`02 01 02…`, `02 01 22…`, `02 01 42…`, les paramètres 1 à 10 de la Variation sur deux octets) sont reçus, et tout est sauvé avec le projet.
+
 ## UTIL complet, Bulk Dump, textes à l'écran (0.10.0)
 
 - **UTIL > System** : en plus de M.Tune et DevNo :

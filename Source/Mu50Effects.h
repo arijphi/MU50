@@ -66,13 +66,19 @@ namespace Mu50Fx
         // msb/lsb: XG reverb type. Returns false for "no effect".
         bool setType (int msb, int lsb);
 
+        // The XG reverb parameters: time (as a ratio of the type's own time),
+        // diffusion 0..1, initial delay in ms, high-pass and low-pass in Hz (0 = Thru).
+        void setParams (float timeRatio, float diffusion, float initialDelayMs, float hpfHz, float lpfHz) noexcept;
+
         // Wet signal only.
         void process (float* left, float* right, int n) noexcept;
 
     private:
         juce::Reverb reverb;
+        juce::Reverb::Parameters typeParams;
         DelayLine preDelayL, preDelayR;
         float preDelay = 0.0f, sr = 44100.0f;
+        float hpCoef = 0.0f, lpCoef = 1.0f, hpState[2] {}, hpPrev[2] {}, lpState[2] {};
     };
 
     //==========================================================================
@@ -91,6 +97,9 @@ namespace Mu50Fx
 
         enum class Kind { chorus, celeste, flanger, symphonic };
         void setKind (Kind k, int variant);
+
+        // The XG chorus parameters: LFO speed (Hz), depth (ms), feedback (-1..1), delay offset (ms).
+        void setParams (float rateHz, float depthMilliseconds, float feedbackAmount, float offsetMs) noexcept;
 
         // Wet signal only.
         void process (float* left, float* right, int n) noexcept;
@@ -114,6 +123,10 @@ namespace Mu50Fx
         // Returns false for "no effect".
         bool setType (int msb, int lsb);
 
+        // The 16 XG variation parameters of the current type (raw values;
+        // parameters 1-10 already combined from their two bytes).
+        void setParams (const int* values) noexcept;
+
         // In place. As a system effect (wetOnly) the output is the effect alone;
         // as an insertion it is the part's processed sound.
         void process (float* left, float* right, int n, bool wetOnly) noexcept;
@@ -123,6 +136,11 @@ namespace Mu50Fx
                           autoPan, phaser, distortion, eq, autoWah };
 
         void processDelay (float* l, float* r, int n, bool wetOnly) noexcept;
+        void processAlgo (float* l, float* r, int n, bool wetOnly) noexcept;
+    public:
+        Reverb& getReverb() noexcept { return reverb; }
+        Modulation& getModulation() noexcept { return modulation; }
+    private:
 
         Algo algo = Algo::none;
         float sr = 44100.0f;
@@ -142,6 +160,12 @@ namespace Mu50Fx
         // auto wah: state-variable filter
         float svfLow[2] {}, svfBand[2] {};
 
-        std::vector<float> scratchL, scratchR;
+        std::vector<float> scratchL, scratchR, dryL, dryR;
+        int typeMsb = 0;
+        float delayFbR = 0.3f, wet = 1.0f, lfoDepth = 1.0f, outGain = 1.0f, wahOffset = 0.0f, wahQ = 0.16f;
+
+        // EQ types
+        juce::IIRFilter eqLow[2], eqMid[2], eqHigh[2];
+        bool eqActive = false;
     };
 }

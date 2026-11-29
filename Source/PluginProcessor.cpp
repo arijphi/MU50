@@ -284,6 +284,17 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
     for (int ll : { 0x0C, 0x0D, 0x2C, 0x2D, 0x2E, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B })
         xg (0x02, 0x01, ll, { engine.getEffectRaw (ll) });
 
+    // Effect type parameters (after the types, which load each type's defaults)
+    auto effectRange = [&] (int first, int last)
+    {
+        for (int ll = first; ll <= last; ++ll)
+            xg (0x02, 0x01, ll, { engine.getEffectRaw (ll) });
+    };
+
+    effectRange (0x02, 0x0B); effectRange (0x10, 0x15);   // reverb
+    effectRange (0x22, 0x2B); effectRange (0x30, 0x35);   // chorus
+    effectRange (0x42, 0x55); effectRange (0x70, 0x75);   // variation
+
     // Parts
     for (int p = 0; p < Mu50Engine::numParts; ++p)
     {

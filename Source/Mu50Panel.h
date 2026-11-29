@@ -133,7 +133,8 @@ public:
     // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
                      revType, choType, varType, varConnect, varPart, pan, devNo,
-                     drumNote, drumPan, altGroup, keyAssign };
+                     drumNote, drumPan, altGroup, keyAssign,
+                     fxParam, fxParam2 };   // effect type parameters (unit: Mu50FxParams::Unit); 2: two data bytes
 
     static constexpr int unitSetting = -3;   // EditParam.hh: a setting of the unit (ll = Mu50Engine::Setting)
 
@@ -145,6 +146,7 @@ public:
                             // hh = 0x30: Drum Setup (0x30 or 0x31, after the part's mode)
         int min, max;
         Fmt fmt;
+        int unit = 0;       // fxParam / fxParam2: a Mu50FxParams::Unit
     };
 
     enum class ItemKind { params, initialize, notEmulated };
@@ -186,6 +188,13 @@ private:
     // EDIT / EFFECT / UTIL
     const std::vector<MenuItem>& menuFor (Area) const;   // EDIT has DrumSetup on a drum part
     static const std::vector<MenuItem>& menuTable (Area, bool drumPart);
+
+    // EFFECT menu: the fixed entries, then the parameters of each block's
+    // current effect type. Rebuilt (from the timer) when a type changes.
+    std::vector<MenuItem> effectMenu;
+    int effectMenuKey = -1;
+    void rebuildEffectMenu();
+    int effectTypesKey() const;
     bool onDrumSetup() const;
     int menuPos() const;
     static juce::String areaName (Area);

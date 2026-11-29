@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "Mu50Engine.h"
+#include "Mu50EffectParams.h"
 
 #define TSF_IMPLEMENTATION
 #include "ThirdParty/TinySoundFont/tsf.h"
@@ -128,6 +129,91 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     }
 }
 
+void Mu50Engine::loadEffectDefaults (int block) noexcept
+{
+    using namespace Mu50FxParams;
+    const auto b = block == 0 ? Block::reverb : block == 1 ? Block::chorus : Block::variation;
+    const int typeAddress = block * 0x20;
+
+    for (const auto& prm : paramsFor (b, effectRaw[(size_t) typeAddress].load(), effectRaw[(size_t) typeAddress + 1].load()))
+    {
+        const int a = address (b, prm.number);
+
+        if (isTwoByte (b, prm.number))
+        {
+            effectRaw[(size_t) a] = (prm.def >> 7) & 0x7F;
+            effectRaw[(size_t) a + 1] = prm.def & 0x7F;
+        }
+        else
+        {
+            effectRaw[(size_t) a] = prm.def;
+        }
+    }
+
+    effectParamsDirty = true;
+}
+
+// Current value of an effect parameter (number 1..16) of a block.
+int Mu50Engine::getEffectParam (int block, int number) const noexcept
+{
+    using namespace Mu50FxParams;
+    const auto b = block == 0 ? Block::reverb : block == 1 ? Block::chorus : Block::variation;
+    const int a = address (b, number);
+
+    return isTwoByte (b, number) ? (effectRaw[(size_t) a].load() << 7) | effectRaw[(size_t) a + 1].load()
+                                 : effectRaw[(size_t) a].load();
+}
+
+void Mu50Engine::applyEffectParams() noexcept
+{
+    using namespace Mu50FxParams;
+
+    auto applyReverb = [this] (Mu50Fx::Reverb& fx, int block, int msb, int lsb)
+    {
+        const auto b = block == 0 ? Block::reverb : Block::variation;
+        const auto& list = paramsFor (b, msb, lsb);
+
+        if (list.empty())
+            return;
+
+        const float defaultTime = revTimeSeconds (list[0].def);
+        fx.setParams (revTimeSeconds (getEffectParam (block, 1)) / defaultTime,
+                      (float) getEffectParam (block, 2) / 10.0f,
+                      initDelayMs (getEffectParam (block, 3)),
+                      hpfHz (getEffectParam (block, 4)),
+                      lpfHz (getEffectParam (block, 5)));
+    };
+
+    auto applyModulation = [this] (Mu50Fx::Modulation& fx, int block)
+    {
+        fx.setParams (lfoHz (getEffectParam (block, 1)),
+                      (float) getEffectParam (block, 2) * 0.05f,
+                      0.9f * (float) (getEffectParam (block, 3) - 64) / 64.0f,
+                      offsetMs (getEffectParam (block, 4)));
+    };
+
+    const int revMsb = effectRaw[0x00].load(), choMsb = effectRaw[0x20].load(), varMsb = effectRaw[0x40].load();
+
+    if (revMsb != 0)
+        applyReverb (reverbFx, 0, revMsb, effectRaw[0x01].load());
+
+    if (choMsb >= 0x41 && choMsb <= 0x44)
+        applyModulation (chorusFx, 1);
+
+    std::array<int, 16> v {};
+
+    for (int i = 0; i < 16; ++i)
+        v[(size_t) i] = getEffectParam (2, i + 1);
+
+    variationFx.setParams (v.data());
+
+    if (varMsb >= 0x41 && varMsb <= 0x44)
+        applyModulation (variationFx.getModulation(), 2);
+    else if (varMsb != 0 && ! paramsFor (Block::variation, varMsb, effectRaw[0x41].load()).empty()
+             && paramsFor (Block::variation, varMsb, effectRaw[0x41].load())[0].unit == Unit::revTime)
+        applyReverb (variationFx.getReverb(), 2, varMsb, effectRaw[0x41].load());
+}
+
 void Mu50Engine::updateEffectTypes() noexcept
 {
     const int rev = (effectRaw[0x00].load() << 7) | effectRaw[0x01].load();
@@ -158,6 +244,9 @@ void Mu50Engine::updateEffectTypes() noexcept
         appliedVariationType = var;
         variationOn = variationFx.setType (var >> 7, var & 0x7F);
     }
+
+    if (effectParamsDirty.exchange (false))
+        applyEffectParams();
 }
 
 void Mu50Engine::render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept
@@ -648,6 +737,12 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
     if (hh == 0x02 && mm == 0x01)          // Effect 1
     {
         effectRaw[(size_t) (ll & 0x7F)] = value;
+        effectParamsDirty = true;
+
+        // A new effect type starts from that type's own parameter values.
+        // (Sent as MSB + LSB, or as the MSB alone.)
+        if (ll == 0x00 || ll == 0x01 || ll == 0x20 || ll == 0x21 || ll == 0x40 || ll == 0x41)
+            loadEffectDefaults (ll >> 5);
 
         switch (ll)
         {
@@ -826,6 +921,9 @@ void Mu50Engine::resetEffectAndSystemDefaults() noexcept
     effectRaw[0x40] = 0x05; effectRaw[0x56] = 0x40; effectRaw[0x57] = 0x40;
     effectRaw[0x5A] = 0x00;  // insertion
     effectRaw[0x5B] = 0x7F;  // variation part: off
+
+    for (int block = 0; block < 3; ++block)
+        loadEffectDefaults (block);
 }
 
 void Mu50Engine::applyTuning (int p) noexcept

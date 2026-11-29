@@ -19,6 +19,17 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Mode PERFORM (0.13.0)
+
+MODE > PERFORM transforme le MU50 en instrument à 4 parties jouées depuis **un seul canal MIDI**, pour superposer des sons ou partager le clavier (pas de partie batterie dans ce mode).
+
+- **256 performances** : 128 **Pre** (les nôtres : Pno&Str, BassPno, VelSwtch, StrQuart, Orchestr…, les suivantes sont vides) et 128 **Int**, la mémoire interne.
+- **PLAY, All Part** : **PfmBank** (Pre / Int) et **PfmNo.** choisissent la performance (son nom s'affiche), **Rcv CH** choisit le canal des 4 parties (1 à 16, ou all), puis M.Volume, retours d'effets et Transpose.
+- **PLAY, une partie** (PART − / + entre 1 et 4) : Rcv CH dit si la partie joue (on / off), puis banque, programme, volume, pan, envois, NoteShift.
+- **EDIT** : **Common** pour le nom (8 lettres, une par une avec VALUE), les réglages de la partie (Filter, EG, Vibrato, Others : limites de notes et de vélocité pour les splits), puis **Copy** (d'une performance Pre ou Int vers une Int) et **Store** (la performance en cours vers une Int). ENTER lance Copy ou Store.
+- **EFFECT** : les effets de la performance.
+- La mémoire Int est gardée dans un fichier commun à tous les projets, comme la mémoire du vrai MU50 : `~/Library/Application Support/Venus Audio/MU50/Performances.xml`. La performance en cours est aussi sauvée avec le projet.
+
 ## Modes TG300B, C/M et DOC (0.12.0)
 
 Le bouton MODE change maintenant vraiment la façon de jouer, comme sur le MU50 :

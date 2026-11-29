@@ -322,7 +322,7 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
         // Expression is a controller of the part's MIDI channel
         const int ch = pt.receiveChannel.load();
 
-        if (ch < 16)
+        if (ch < 16 && engine.soundMode.load() != Mu50Engine::performMode)
             out.push_back ({ (juce::uint8) (0xB0 | ch), 0x0B, (juce::uint8) pt.expression.load() });
     }
 
@@ -347,6 +347,10 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
     xml.setAttribute ("soundModuleMode", panel.getSoundModuleMode());
+    xml.setAttribute ("performBank", panel.getPerformBank());
+    xml.setAttribute ("performNumber", panel.getPerformNumber());
+    xml.setAttribute ("performName", panel.getPerformName());
+    xml.setAttribute ("performChannel", engine.performChannel.load());
 
     static const char* const settingNames[] = { "muteLock", "rcvGmExcl", "rcvSysExcl", "rcvBankSel", "contrast" };
 
@@ -376,6 +380,9 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
     panel.setSoundModuleMode (xml->getIntAttribute ("soundModuleMode", 0));
+    panel.setPerformState (xml->getIntAttribute ("performBank", 0), xml->getIntAttribute ("performNumber", 0),
+                           xml->getStringAttribute ("performName", "Pno&Str"));
+    engine.performChannel = juce::jlimit (0, 16, xml->getIntAttribute ("performChannel", 0));
 
     static const char* const settingNames[] = { "muteLock", "rcvGmExcl", "rcvSysExcl", "rcvBankSel", "contrast" };
 

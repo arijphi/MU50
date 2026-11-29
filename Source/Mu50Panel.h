@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Mu50Engine.h"
+#include "Mu50Performances.h"
 #include <array>
 #include <functional>
 #include <vector>
@@ -48,7 +49,7 @@ public:
         bool allPart = false;
         int part = 0;                    // 0-15
         juce::String port = "A";
-        int receiveChannel = 0;          // 0-15, or > 15 = off
+        int receiveChannel = 0;          // 0-15, 16 = off, 17 = all (PERFORM)
         juce::String bank, program;      // "000", "001"
         bool cursorOnBank = false;
         bool cursorOnProgram = false;
@@ -59,6 +60,7 @@ public:
         bool paramIsCentred = false;     // pan / note shift: bar from the centre
         juce::String muteState;          // "", "MUTE", "SOLO"
         juce::String mode = "XG";
+        juce::String playLine1, playLine2;   // if set: the two text lines of the Play page (PERFORM)
 
         // Current part's values, for the segment icons under the dot matrix.
         int volume = 100, expression = 127, pan = 64, reverb = 40, chorus = 0, variation = 0, noteShift = 0;
@@ -93,7 +95,19 @@ public:
 
     // Sound Module mode (0 XG, 1 TG300B, 2 C/M, 3 DOC), saved with the project.
     int getSoundModuleMode() const noexcept { return engine.soundMode.load(); }
-    void setSoundModuleMode (int m) noexcept { engine.soundMode = juce::jlimit (0, 3, m); }
+    void setSoundModuleMode (int m) noexcept { engine.soundMode = juce::jlimit (0, 4, m); }
+
+    // PERFORM mode: the current performance (bank 0 = Preset, 1 = Internal),
+    // and its name being edited. Saved with the project.
+    int getPerformBank() const noexcept { return perfBank; }
+    int getPerformNumber() const noexcept { return perfNumber; }
+    juce::String getPerformName() const { return perfName; }
+    void setPerformState (int bank, int number, const juce::String& name)
+    {
+        perfBank = juce::jlimit (0, 1, bank);
+        perfNumber = juce::jlimit (0, Mu50Pfm::numPerformances - 1, number);
+        perfName = name.substring (0, Mu50Pfm::nameLength);
+    }
 
     // Mouse on the LCD icons (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI,
     // BANK): change that value of the current part, like the VALUE buttons.
@@ -134,9 +148,12 @@ public:
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
                      revType, choType, varType, varConnect, varPart, pan, devNo,
                      drumNote, drumPan, altGroup, keyAssign,
-                     fxParam, fxParam2 };   // effect type parameters (unit: Mu50FxParams::Unit); 2: two data bytes
+                     fxParam, fxParam2, pfmChar, pfmBank, pfmNo };   // effect type parameters (unit: Mu50FxParams::Unit); 2: two data bytes
 
     static constexpr int unitSetting = -3;   // EditParam.hh: a setting of the unit (ll = Mu50Engine::Setting)
+    static constexpr int pfmNameChar = -4;   // EditParam.hh: a letter of the performance name (ll = 0-7)
+    static constexpr int pfmJob = -5;        // EditParam.hh: a Copy / Store choice (ll = PfmJob)
+    enum PfmJob { copySrcBank, copySrcNo, copyDest, storeDest, numPfmJobs };
 
     struct EditParam
     {
@@ -162,7 +179,8 @@ public:
 
 private:
     enum class Param { rcvCh, bank, program, volume, expression, pan, revSend, choSend, varSend, noteShift,
-                       devNo, masterVolume, revReturn, choReturn, varReturn, transpose };
+                       devNo, masterVolume, revReturn, choReturn, varReturn, transpose,
+                       pfmBank, pfmNumber, pfmChannel };
 
     const std::vector<Param>& currentParams() const;
     Param currentParam() const;
@@ -235,6 +253,18 @@ private:
     Pending pending;
 
     struct PendingEdit { int part = -1; int note = -1; const EditParam* param = nullptr; int value = 0; juce::uint32 time = 0; };
+
+    // PERFORM mode
+    bool performing() const noexcept { return engine.soundMode.load() == Mu50Engine::performMode; }
+    int lastPart() const noexcept { return performing() ? Mu50Engine::performParts - 1 : Mu50Engine::numParts - 1; }
+    void loadPerformance (int bank, int number);
+    void sendPerformance (const Mu50Pfm::Performance&);
+    Mu50Pfm::Performance capturePerformance() const;
+    void runPerformanceJob (bool store);
+    int perfBank = 0, perfNumber = 0;
+    juce::String perfName = "Pno&Str";
+    std::array<int, numPfmJobs> pfmJobValues { 0, 0, 0, 0 };
+    Mu50Pfm::InternalMemory internalMemory;
 
     // Drum Setup
     int drumNote = 36;                         // C1, the bass drum

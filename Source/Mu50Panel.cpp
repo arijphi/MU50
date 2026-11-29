@@ -80,7 +80,129 @@ const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a) const
     if (a == Area::effect && ! effectMenu.empty())
         return effectMenu;
 
+    if (a == Area::edit && performing())
+    {
+        // Performance Edit: Common (the name), the part settings, Copy and Store.
+        static const std::vector<MenuItem> perform = []
+        {
+            std::vector<MenuItem> items;
+            MenuItem common { "Common", ItemKind::params, {} };
+            static const char* const letters[] = { "Name 1", "Name 2", "Name 3", "Name 4", "Name 5", "Name 6", "Name 7", "Name 8" };
+
+            for (int i = 0; i < Mu50Pfm::nameLength; ++i)
+                common.params.push_back ({ letters[i], pfmNameChar, 0, i, 32, 126, Fmt::pfmChar });
+
+            items.push_back (common);
+
+            for (const auto& item : menuTable (Area::edit, false))
+                items.push_back (item);
+
+            items.push_back ({ "Copy", ItemKind::params, {
+                { "From",    pfmJob, 0, copySrcBank, 0, 1, Fmt::pfmBank },
+                { "From No", pfmJob, 0, copySrcNo, 0, Mu50Pfm::numPerformances - 1, Fmt::pfmNo },
+                { "To Int",  pfmJob, 0, copyDest, 0, Mu50Pfm::numPerformances - 1, Fmt::pfmNo } } });
+            items.push_back ({ "Store", ItemKind::params, {
+                { "To Int",  pfmJob, 0, storeDest, 0, Mu50Pfm::numPerformances - 1, Fmt::pfmNo } } });
+            return items;
+        }();
+
+        return perform;
+    }
+
     return menuTable (a, engine.getPart (part).isDrum());
+}
+
+//==============================================================================
+// PERFORM mode
+void Mu50Panel::sendPerformance (const Mu50Pfm::Performance& pf)
+{
+    const int dev = engine.deviceNumber.load();
+    const auto deviceByte = (juce::uint8) (0x10 | (dev >= deviceAll ? 0 : dev));
+
+    auto block = [&] (int hh, int mm, int ll, const juce::uint8* data, int count)
+    {
+        Bytes b { 0xF0, 0x43, deviceByte, 0x4C, (juce::uint8) hh, (juce::uint8) mm, (juce::uint8) ll };
+
+        for (int i = 0; i < count; ++i)
+            b.push_back ((juce::uint8) (data[i] & 0x7F));
+
+        b.push_back (0xF7);
+        send (b);
+    };
+
+    // Effects first: a type loads its default parameters, then a stored
+    // performance's own parameters follow it in the same block.
+    if (pf.fullEffects)
+        block (0x02, 0x01, 0x00, pf.effects.data(), Mu50Pfm::effectBytes);
+    else
+        for (auto [first, last] : { std::pair { 0x00, 0x01 }, { 0x0C, 0x0D }, { 0x20, 0x21 }, { 0x2C, 0x2E }, { 0x40, 0x41 }, { 0x56, 0x5B } })
+            block (0x02, 0x01, first, pf.effects.data() + first, last - first + 1);
+
+    for (int p = 0; p < Mu50Pfm::numParts; ++p)
+        block (0x08, p, 0x00, pf.parts[(size_t) p].data(), Mu50Pfm::partBytes);
+}
+
+void Mu50Panel::loadPerformance (int bank, int number)
+{
+    perfBank = juce::jlimit (0, 1, bank);
+    perfNumber = juce::jlimit (0, Mu50Pfm::numPerformances - 1, number);
+
+    const auto& pf = perfBank == 0 ? Mu50Pfm::presets()[(size_t) perfNumber] : internalMemory.get (perfNumber);
+    perfName = pf.name;
+    sendPerformance (pf);
+}
+
+Mu50Pfm::Performance Mu50Panel::capturePerformance() const
+{
+    Mu50Pfm::Performance pf;
+    pf.name = perfName;
+    pf.fullEffects = true;
+
+    for (int ll = 0; ll < Mu50Pfm::effectBytes; ++ll)
+        pf.effects[(size_t) ll] = (juce::uint8) engine.getEffectRaw (ll);
+
+    for (int p = 0; p < Mu50Pfm::numParts; ++p)
+    {
+        const auto& pt = engine.getPart (p);
+        auto& d = pf.parts[(size_t) p];
+
+        for (int ll = 0; ll < Mu50Pfm::partBytes; ++ll)
+            d[(size_t) ll] = (juce::uint8) (engine.getPartRaw (p, ll) & 0x7F);
+
+        // Values that MIDI controllers change live
+        d[0x01] = (juce::uint8) pt.bankMsb.load();
+        d[0x02] = (juce::uint8) pt.bankLsb.load();
+        d[0x03] = (juce::uint8) pt.program.load();
+        d[0x04] = (juce::uint8) (pt.receiveChannel.load() == 0x7F ? 0x7F : 0);
+        d[0x05] = (juce::uint8) pt.monoPoly.load();
+        d[0x07] = 0;
+        d[0x08] = (juce::uint8) pt.noteShift.load();
+        d[0x0B] = (juce::uint8) pt.volume.load();
+        d[0x0E] = (juce::uint8) pt.pan.load();
+        d[0x11] = (juce::uint8) pt.dryLevel.load();
+        d[0x12] = (juce::uint8) pt.chorusSend.load();
+        d[0x13] = (juce::uint8) pt.reverbSend.load();
+        d[0x14] = (juce::uint8) pt.variationSend.load();
+    }
+
+    return pf;
+}
+
+void Mu50Panel::runPerformanceJob (bool store)
+{
+    if (store)
+    {
+        const int dest = pfmJobValues[storeDest];
+        internalMemory.set (dest, capturePerformance());
+        perfBank = 1;
+        perfNumber = dest;
+        showInfo ("Store", "Int" + juce::String (dest + 1).paddedLeft ('0', 3) + " " + perfName);
+        return;
+    }
+
+    const int srcBank = pfmJobValues[copySrcBank], src = pfmJobValues[copySrcNo], dest = pfmJobValues[copyDest];
+    internalMemory.set (dest, srcBank == 0 ? Mu50Pfm::presets()[(size_t) src] : internalMemory.get (src));
+    showInfo ("Copy", "Termine !");
 }
 
 int Mu50Panel::effectTypesKey() const
@@ -293,7 +415,15 @@ const std::vector<Mu50Panel::Param>& Mu50Panel::currentParams() const
     static const std::vector<Param> all { Param::devNo, Param::masterVolume, Param::revReturn,
                                           Param::choReturn, Param::varReturn, Param::transpose };
 
-    return allPart ? all : single;
+    // PERFORM: the performance is chosen in All Part, with the MIDI channel of the 4 parts.
+    static const std::vector<Param> performAll { Param::pfmBank, Param::pfmNumber, Param::pfmChannel, Param::devNo,
+                                                 Param::masterVolume, Param::revReturn, Param::choReturn,
+                                                 Param::varReturn, Param::transpose };
+
+    if (allPart)
+        return performing() ? performAll : all;
+
+    return single;
 }
 
 Mu50Panel::Param Mu50Panel::currentParam() const
@@ -326,8 +456,11 @@ int Mu50Panel::maxValue (Param p) const
 
     switch (p)
     {
-        case Param::rcvCh:
-        case Param::devNo:     return 16;
+        case Param::rcvCh:     return performing() ? 1 : 16;   // PERFORM: part on / off
+        case Param::devNo:
+        case Param::pfmChannel: return 16;
+        case Param::pfmBank:   return 1;
+        case Param::pfmNumber: return Mu50Pfm::numPerformances - 1;
         case Param::noteShift:
         case Param::transpose: return 0x58;
         default:               return 127;
@@ -354,6 +487,9 @@ juce::String Mu50Panel::nameOf (Param p)
         case Param::choReturn:    return "ChoRtn";
         case Param::varReturn:    return "VarRtn";
         case Param::transpose:    return "Trans";
+        case Param::pfmBank:      return "PfmBank";
+        case Param::pfmNumber:    return "PfmNo.";
+        case Param::pfmChannel:   return "Rcv CH";
     }
 
     return {};
@@ -363,7 +499,11 @@ juce::String Mu50Panel::format (Param p, int v) const
 {
     switch (p)
     {
-        case Param::rcvCh:     return v >= channelOff ? "off" : juce::String (v + 1);
+        case Param::rcvCh:     return performing() ? juce::String (v != 0 ? "on" : "off")
+                                              : v >= channelOff ? "off" : juce::String (v + 1);
+        case Param::pfmChannel: return v >= 16 ? "all" : juce::String (v + 1);
+        case Param::pfmBank:   return v == 0 ? "Pre" : "Int";
+        case Param::pfmNumber: return juce::String (v + 1).paddedLeft ('0', 3);
         case Param::devNo:     return v >= deviceAll ? "all" : juce::String (v + 1);
         case Param::bank:      return juce::String (v).paddedLeft ('0', 3);
         case Param::program:   return juce::String (v + 1).paddedLeft ('0', 3);
@@ -389,7 +529,11 @@ int Mu50Panel::getValue (Param p) const
 
     switch (p)
     {
-        case Param::rcvCh:        return juce::jmin (channelOff, pt.receiveChannel.load());
+        case Param::rcvCh:        return performing() ? (pt.receiveChannel.load() != 0x7F ? 1 : 0)
+                                                      : juce::jmin (channelOff, pt.receiveChannel.load());
+        case Param::pfmBank:      return perfBank;
+        case Param::pfmNumber:    return perfNumber;
+        case Param::pfmChannel:   return engine.performChannel.load();
         case Param::bank:         return pt.bankMsb.load() != 0 ? pt.bankMsb.load() : pt.bankLsb.load();
         case Param::program:      return pt.program.load();
         case Param::volume:       return pt.volume.load();
@@ -424,7 +568,8 @@ Mu50Panel::Bytes Mu50Panel::messageFor (Param p, int v) const
 {
     switch (p)
     {
-        case Param::rcvCh:        return xg (0x08, part, 0x04, v >= channelOff ? 0x7F : v);
+        case Param::rcvCh:        return performing() ? xg (0x08, part, 0x04, v != 0 ? 0 : 0x7F)
+                                                      : xg (0x08, part, 0x04, v >= channelOff ? 0x7F : v);
         case Param::bank:         return xg (0x08, part, 0x02, v);
         case Param::program:      return xg (0x08, part, 0x03, v);
         case Param::volume:       return xg (0x08, part, 0x0B, v);
@@ -444,7 +589,9 @@ Mu50Panel::Bytes Mu50Panel::messageFor (Param p, int v) const
         case Param::expression:
         {
             // Expression is not an XG part parameter: the MU50 shows the control change.
-            const int ch = engine.getPart (part).receiveChannel.load();
+            const int pc = engine.performChannel.load();
+            const int ch = performing() ? (engine.getPart (part).receiveChannel.load() == 0x7F ? 16 : pc >= 16 ? 0 : pc)
+                                        : engine.getPart (part).receiveChannel.load();
 
             if (ch > 15)
                 return {};
@@ -452,6 +599,9 @@ Mu50Panel::Bytes Mu50Panel::messageFor (Param p, int v) const
             return { (juce::uint8) (0xB0 | ch), 0x0B, (juce::uint8) v };
         }
 
+        case Param::pfmBank:
+        case Param::pfmNumber:
+        case Param::pfmChannel:
         case Param::devNo:
             return {}; // a setting of the unit itself, not a MIDI message
     }
@@ -466,6 +616,18 @@ void Mu50Panel::setValue (Param p, int v)
     if (p == Param::devNo)
     {
         engine.deviceNumber = v;
+        return;
+    }
+
+    if (p == Param::pfmChannel)
+    {
+        engine.performChannel = v;
+        return;
+    }
+
+    if (p == Param::pfmBank || p == Param::pfmNumber)
+    {
+        loadPerformance (p == Param::pfmBank ? v : perfBank, p == Param::pfmNumber ? v : perfNumber);
         return;
     }
 
@@ -510,6 +672,12 @@ int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
 
     if (p.hh == -2)
         return drumNote;
+
+    if (p.hh == pfmNameChar)
+        return (int) perfName.paddedRight (' ', Mu50Pfm::nameLength)[p.ll];
+
+    if (p.hh == pfmJob)
+        return pfmJobValues[(size_t) p.ll];
 
     if (p.hh == unitSetting)
         return engine.settings[(size_t) p.ll].load();
@@ -647,6 +815,21 @@ void Mu50Panel::setEditValue (const EditParam& p, int v)
         return;
     }
 
+    if (p.hh == pfmNameChar)
+    {
+        auto name = perfName.paddedRight (' ', Mu50Pfm::nameLength);
+        perfName = name.substring (0, p.ll) + juce::String::charToString ((juce::juce_wchar) v)
+                 + name.substring (p.ll + 1);
+        perfName = perfName.trimEnd();
+        return;
+    }
+
+    if (p.hh == pfmJob)
+    {
+        pfmJobValues[(size_t) p.ll] = v;
+        return;
+    }
+
     if (p.hh == unitSetting)
     {
         engine.settings[(size_t) p.ll] = v;
@@ -691,6 +874,18 @@ juce::String Mu50Panel::formatEdit (const EditParam& p, int v) const
         case Fmt::varType:    return (*typeList (p.fmt))[(size_t) v].name;
         case Fmt::fxParam:
         case Fmt::fxParam2:   return Mu50FxParams::format ((Mu50FxParams::Unit) p.unit, v);
+        case Fmt::pfmBank:    return v == 0 ? "Pre" : "Int";
+        case Fmt::pfmNo:
+        {
+            const bool preset = p.ll == copySrcNo && pfmJobValues[copySrcBank] == 0;
+            const auto& pf = preset ? Mu50Pfm::presets()[(size_t) v] : internalMemory.get (v);
+            return juce::String (v + 1).paddedLeft ('0', 3) + " " + pf.name;
+        }
+        case Fmt::pfmChar:
+        {
+            // the letter, then the whole name
+            return juce::String::charToString ((juce::juce_wchar) v) + "  " + perfName;
+        }
     }
 
     return juce::String (v);
@@ -771,6 +966,14 @@ void Mu50Panel::pressEnter()
     {
         case Page::play:
         case Page::params:
+            if (page == Page::params && area == Area::edit && performing()
+                && (juce::String (currentItem().name) == "Copy" || juce::String (currentItem().name) == "Store"))
+            {
+                runPerformanceJob (juce::String (currentItem().name) == "Store");
+                lastEnterTime = 0;
+                return;
+            }
+
             if (lastEnterTime != 0 && now - lastEnterTime < doublePressMs)
             {
                 sysexReturnPage = page;
@@ -813,9 +1016,18 @@ void Mu50Panel::pressEnter()
 
 void Mu50Panel::applyModeCursor()
 {
-    if (modeCursor == 4)
+    if (modeCursor == Mu50Engine::performMode)
     {
-        showInfo ("PERFORM", "Pas encore emule");
+        if (! performing())
+        {
+            // Into PERFORM: the unit is re-initialised for 4 parts on one
+            // channel, then the current performance is loaded.
+            engine.soundMode = Mu50Engine::performMode;
+            send (xg (0x00, 0x00, 0x7E, 0x00));
+            loadPerformance (perfBank, perfNumber);
+            allPart = true;
+            part = 0;
+        }
         return;
     }
 
@@ -900,7 +1112,7 @@ void Mu50Panel::pressPart (int delta)
         }
         else if (area == Area::edit)
         {
-            part = juce::jlimit (0, Mu50Engine::numParts - 1, part + delta);
+            part = juce::jlimit (0, lastPart(), part + delta);
         }
         return;
     }
@@ -914,7 +1126,7 @@ void Mu50Panel::pressPart (int delta)
         return;
     }
 
-    part = juce::jlimit (0, Mu50Engine::numParts - 1, part + delta);
+    part = juce::jlimit (0, lastPart(), part + delta);
 }
 
 void Mu50Panel::pressBothParts()
@@ -1025,7 +1237,7 @@ void Mu50Panel::nudgeIcon (const juce::String& icon, int delta)
     {
         page = Page::play;
         allPart = false;
-        part = juce::jlimit (0, Mu50Engine::numParts - 1, part + delta);
+        part = juce::jlimit (0, lastPart(), part + delta);
         return;
     }
 
@@ -1127,7 +1339,15 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
         {
             const auto p = currentParam();
             list.title = nameOf (p);
-            range (minValue (p), maxValue (p), getValue (p), [this, p] (int v) { return format (p, v); });
+            range (minValue (p), maxValue (p), getValue (p), [this, p] (int v)
+            {
+                if (p != Param::pfmNumber)
+                    return format (p, v);
+
+                // the list of performances also names them
+                const auto& pf = perfBank == 0 ? Mu50Pfm::presets()[(size_t) v] : internalMemory.get (v);
+                return format (p, v) + "  " + pf.name;
+            });
             break;
         }
 
@@ -1330,6 +1550,10 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
 
     const auto& pt = engine.getPart (part);
     s.receiveChannel = juce::jmin (channelOff, pt.receiveChannel.load());
+
+    if (performing())   // the performance's channel (17: all), or off
+        s.receiveChannel = pt.receiveChannel.load() == 0x7F ? 16 : juce::jmin (17, engine.performChannel.load() + (engine.performChannel.load() >= 16 ? 1 : 0));
+
     s.bank = format (Param::bank, getValue (Param::bank));
     s.program = format (Param::program, getValue (Param::program));
     s.voiceName = lcdVoiceName (engine.getVoiceName (part));
@@ -1374,6 +1598,13 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
         s.muteState = muteMode == MuteMode::mute ? "MUTE" : "SOLO";
 
     s.mode = modeNames[engine.soundMode.load()];
+
+    if (performing() && allPart && (p == Param::pfmBank || p == Param::pfmNumber))
+    {
+        const juce::String a = juce::String::fromUTF8 ("\xe2\x96\xb6");
+        s.playLine1 = a + (perfBank == 0 ? "Pre" : "Int") + format (Param::pfmNumber, perfNumber);
+        s.playLine2 = perfName;
+    }
     const juce::String arrow = juce::String::fromUTF8 ("\xe2\x96\xb6");
     const juce::String partLabel = "Part" + juce::String (part + 1).paddedLeft ('0', 2);
 

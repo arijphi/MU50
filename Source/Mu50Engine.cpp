@@ -475,11 +475,20 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
     const int d1 = size > 1 ? data[1] & 0x7F : 0;
     const int d2 = size > 2 ? data[2] & 0x7F : 0;
 
+    const bool perform = soundMode.load() == performMode;
+
     for (int p = 0; p < numParts; ++p)
     {
         auto& part = parts[(size_t) p];
 
-        if (part.receiveChannel.load() != channel)
+        if (perform)
+        {
+            const int pc = performChannel.load();
+
+            if (p >= performParts || part.receiveChannel.load() == 0x7F || (pc < 16 && pc != channel))
+                continue;
+        }
+        else if (part.receiveChannel.load() != channel)
             continue;
 
         const bool muted = (muteMask.load() >> p) & 1u;
@@ -956,7 +965,9 @@ void Mu50Engine::resetPart (int p) noexcept
     const int mode = soundMode.load();
     const bool drumPart = p == drumPartOfMode();
 
-    part.receiveChannel = (mode == cmMode && p == 0) ? 0x7F : p;   // C/M: part 1 receives nothing
+    part.receiveChannel = (mode == cmMode && p == 0) ? 0x7F               // C/M: part 1 receives nothing
+                        : mode == performMode ? (p < performParts ? 0 : 0x7F) // PERFORM: parts 1-4
+                        : p;
     part.bankMsb = (drumPart && mode == xgMode) ? 127 : 0;
     part.bankLsb = 0;
     part.program = 0;
@@ -1078,14 +1089,16 @@ void Mu50Engine::applyVoice (int p) noexcept
     const int msb = part.bankMsb.load();
     const int mode = soundMode.load();
 
-    if (mode != xgMode)
+    if (mode != xgMode && mode != performMode)
     {
         applyVoiceOtherModes (p);
         return;
     }
 
-    // XG: bank MSB 126/127 select drum kits.
-    if (msb == 127 || msb == 126)
+    // XG: bank MSB 126/127 select drum kits (PERFORM has no drum parts).
+    if (mode == performMode)
+        part.partMode = 0;
+    else if (msb == 127 || msb == 126)
         part.partMode = juce::jmax (1, part.partMode.load());
     else if (part.partMode.load() != 0 && msb == 0 && p != drumChannelDefault)
         part.partMode = 0;

@@ -110,9 +110,17 @@ public:
     //  C/M    : fixed bank, MT-32 / CM-64 program map, part 1 off, part 10 drums (DrumS1).
     //  DOC    : fixed bank, part 15 drums (DrumS1), part 10 normal.
     // An XG System On from MIDI switches to XG, a GS Reset to TG300B.
-    enum SoundMode { xgMode, tg300bMode, cmMode, docMode, numSoundModes };
+    //  PERFORM: parts 1-4 only, all played from one MIDI channel (performChannel,
+    //           0-15 or 16 = all), no drum part; a part with Rcv CH off is unused.
+    enum SoundMode { xgMode, tg300bMode, cmMode, docMode, performMode, numSoundModes };
     std::atomic<int> soundMode { xgMode };
-    int drumPartOfMode() const noexcept { return soundMode.load() == docMode ? 14 : 9; }
+    std::atomic<int> performChannel { 0 };
+    static constexpr int performParts = 4;
+    int drumPartOfMode() const noexcept
+    {
+        const int m = soundMode.load();
+        return m == docMode ? 14 : m == performMode ? -1 : 9;
+    }
 
     // UTIL > System settings of the unit itself (not MIDI parameters).
     enum Setting { muteLock, rcvGmExcl, rcvSysExcl, rcvBankSel, contrast, numSettings };

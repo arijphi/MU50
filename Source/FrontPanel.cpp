@@ -1253,7 +1253,12 @@ void FrontPanel::renderDots (const Mu50Panel::Screen& s)
     const juce::String arrow = juce::String::charToString ((juce::juce_wchar) 0x25B6);
     juce::String line1, line2;
 
-    if (s.cursorOnBank || s.cursorOnProgram)
+    if (s.playLine1.isNotEmpty())
+    {
+        line1 = s.playLine1;
+        line2 = s.playLine2;
+    }
+    else if (s.cursorOnBank || s.cursorOnProgram)
     {
         line1 = arrow + (s.cursorOnBank ? "BANK" + s.bank : "PGM#" + s.program);
         line2 = s.voiceName;
@@ -1391,7 +1396,7 @@ void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row,
     drawSevenSegmentText (g, column ("PART").reduced (2.0f, 3.0f),
                           s.allPart ? juce::String ("AL") : juce::String (s.part + 1).paddedLeft (' ', 2));
     drawSevenSegmentText (g, column ("MIDI").reduced (2.0f, 3.0f),
-                          s.allPart ? juce::String ("  ") : s.receiveChannel > 15 ? juce::String ("oF")
+                          s.allPart ? juce::String ("  ") : s.receiveChannel > 16 ? juce::String ("AL") : s.receiveChannel > 15 ? juce::String ("oF")
                                                                                   : juce::String (s.receiveChannel + 1).paddedLeft (' ', 2));
 
     // BANK/PGM#: a small keyboard (or drum) symbol

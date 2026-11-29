@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Moniteur à la teinte exacte du MU50 (0.15.2)
+
+- L'alu brossé du moniteur a le même éclairage que la façade : le reflet en haut et l'ombre en bas gardent la même taille en pixels, au lieu de s'étirer sur la hauteur du moniteur (qui le rendait plus clair).
+- Les écrans du moniteur utilisent la même police que l'écran du MU50 (monospace grasse).
+
 ## Moniteur MIDI réparé et habillé, messages de mode (0.15.1)
 
 - Le texte du moniteur MIDI s'affiche de nouveau (il était devenu transparent en 0.14.0).

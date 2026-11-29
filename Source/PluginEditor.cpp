@@ -152,7 +152,7 @@ void MU50EmuEditor::paint (juce::Graphics& g)
 
     auto lcd = area.reduced (16, 12);
     g.setColour (FrontPanel::lcdInk());
-    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.0f, juce::Font::plain));
+    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
 
     if (lines.empty())
     {
@@ -182,7 +182,7 @@ void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
     const int rowHeight = inner.getHeight() / (Mu50Engine::numParts + 1);
 
     g.setColour (FrontPanel::lcdInk());
-    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::plain));
+    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
 
     g.drawText ("Pt Ca Bnk Prg Vol Exp Pan Rev Son", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
 

@@ -1491,12 +1491,23 @@ void FrontPanel::paintCase (juce::Graphics& g, juce::Rectangle<int> bounds, cons
         // light from above on a slightly rounded front: a soft sheen in the
         // upper third, darker towards the bottom edge
         {
+            // The stops are placed in pixels from the front panel's own
+            // height, so a taller box (the MIDI monitor) gets the same sheen
+            // on top and the same shadow at the bottom, with the panel's
+            // mid tone in between, instead of a stretched, lighter gradient.
+            const double h = juce::jmax (1.0, (double) body.getHeight());
+            const double ref = juce::jmin (h, (double) preferredHeight);
+            auto top = [h, ref] (double f) { return juce::jlimit (0.0, 1.0, f * ref / h); };
+            auto bot = [h, ref] (double f) { return juce::jlimit (0.0, 1.0, 1.0 - (1.0 - f) * ref / h); };
+
             juce::ColourGradient shade (juce::Colours::white.withAlpha (0.16f), 0, body.getY(),
                                         juce::Colours::black.withAlpha (0.34f), 0, body.getBottom(), false);
-            shade.addColour (0.10, juce::Colours::white.withAlpha (0.10f));
-            shade.addColour (0.30, juce::Colours::white.withAlpha (0.03f));
-            shade.addColour (0.65, juce::Colours::black.withAlpha (0.08f));
-            shade.addColour (0.90, juce::Colours::black.withAlpha (0.22f));
+            shade.addColour (top (0.10), juce::Colours::white.withAlpha (0.10f));
+            shade.addColour (top (0.30), juce::Colours::white.withAlpha (0.03f));
+            shade.addColour (top (0.65), juce::Colours::black.withAlpha (0.08f));
+            if (h > ref)
+                shade.addColour (bot (0.65), juce::Colours::black.withAlpha (0.08f));
+            shade.addColour (bot (0.90), juce::Colours::black.withAlpha (0.22f));
             g.setGradientFill (shade);
             g.fillRect (body);
         }

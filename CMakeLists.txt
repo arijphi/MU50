@@ -34,7 +34,9 @@ target_sources(MU50Emu PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/SysExMonitor.cpp
-    Source/Mu50Engine.cpp)
+    Source/Mu50Engine.cpp
+    Source/Mu50Panel.cpp
+    Source/FrontPanel.cpp)
 
 target_compile_definitions(MU50Emu PUBLIC
     JUCE_WEB_BROWSER=0

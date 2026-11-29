@@ -57,11 +57,29 @@ public:
     void handleMidi (const juce::uint8* data, int size) noexcept;
     void render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept;
 
+    // Audio thread, once per block: silences parts that have just been muted.
+    void applyMutes() noexcept;
+
     // XG System On / GM System On: every part back to its default.
     void resetAll() noexcept;
 
     const Part& getPart (int index) const noexcept { return parts[(size_t) index]; }
     int getMasterVolume() const noexcept { return masterVolume.load(); }
+    int getMasterTranspose() const noexcept { return masterTranspose.load(); }
+    int getReverbReturn() const noexcept { return reverbReturn.load(); }
+    int getChorusReturn() const noexcept { return chorusReturn.load(); }
+    int getVariationReturn() const noexcept { return variationReturn.load(); }
+
+    // Device number (front panel "DevNo."): 0-15, or 16 = "all".
+    // XG SysEx whose device number does not match is ignored, like the real unit.
+    std::atomic<int> deviceNumber { 16 };
+
+    // MUTE/SOLO: bit n set = part n muted. Written by the front panel.
+    std::atomic<juce::uint32> muteMask { 0 };
+
+    // Last note-on velocity per part, for the front panel level meters.
+    // The panel resets it to 0 once it has read it.
+    mutable std::array<std::atomic<int>, numParts> meterVelocity {};
 
     // Name of the sound a part currently uses (for display, message thread).
     juce::String getVoiceName (int partIndex) const;
@@ -85,6 +103,10 @@ private:
     std::array<Part, numParts> parts;
     std::atomic<int> masterVolume { 127 };
     std::atomic<int> masterTranspose { 0x40 };
+    std::atomic<int> reverbReturn { 0x40 };
+    std::atomic<int> chorusReturn { 0x40 };
+    std::atomic<int> variationReturn { 0x40 };
+    juce::uint32 appliedMuteMask = 0; // audio thread only
 
     // Which key each part actually started for each incoming key, so that
     // a note-off still finds its note after a note-shift change.

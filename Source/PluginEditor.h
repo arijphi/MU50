@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "FrontPanel.h"
 #include <deque>
 
 // Step 1 window: an LCD-looking panel listing the last SysEx messages received.
@@ -24,6 +25,9 @@ private:
     };
 
     MU50EmuProcessor& processor;
+    FrontPanel frontPanel;
+    juce::TooltipWindow tooltips { this };
+    juce::Rectangle<int> monitorArea;
     std::deque<Line> lines;
     juce::String lastHex;
     int ticks = 0;

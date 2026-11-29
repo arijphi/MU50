@@ -8,8 +8,11 @@ namespace
 }
 
 MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
-    : AudioProcessorEditor (&p), processor (p)
+    : AudioProcessorEditor (&p), processor (p),
+      frontPanel (p.getPanel(), p.getEngine(), p.outputGain)
 {
+    addAndMakeVisible (frontPanel);
+
     copyButton.onClick = [this]
     {
         if (lastHex.isNotEmpty())
@@ -26,7 +29,7 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     addAndMakeVisible (copyButton);
     addAndMakeVisible (clearButton);
 
-    setSize (1140, 560);
+    setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + 470);
     startTimerHz (20);
 }
 
@@ -38,7 +41,9 @@ void MU50EmuEditor::timerCallback()
     while (processor.getMonitor().pop (e))
     {
         Line line;
-        line.source = e.source == SysExMonitor::Source::host ? "Logic" : "Port MIDI";
+        line.source = e.source == SysExMonitor::Source::host     ? "Logic"
+                    : e.source == SysExMonitor::Source::midiPort ? "Port MIDI"
+                                                                 : "Facade";
         line.hex = SysExMonitor::toHex (e);
         line.description = SysExMonitor::describe (e);
 
@@ -53,18 +58,18 @@ void MU50EmuEditor::timerCallback()
 
     // Counters change even without SysEx, so refresh the header regularly.
     if (changed || ++ticks % 10 == 0)
-        repaint();
+        repaint (monitorArea);
 }
 
 void MU50EmuEditor::paint (juce::Graphics& g)
 {
     g.fillAll (panelColour);
 
-    auto area = getLocalBounds().reduced (16);
+    auto area = monitorArea.reduced (16, 8);
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-    g.drawText ("MU50 Emu - Etape 2 : le son", area.removeFromTop (28), juce::Justification::centredLeft);
+    g.drawText ("Moniteur MIDI", area.removeFromTop (28), juce::Justification::centredLeft);
 
     g.setFont (juce::FontOptions (13.0f));
     g.setColour (juce::Colours::lightgrey);
@@ -154,7 +159,11 @@ void MU50EmuEditor::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
 
 void MU50EmuEditor::resized()
 {
-    auto bottom = getLocalBounds().reduced (16).removeFromBottom (32);
+    auto bounds = getLocalBounds();
+    frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
+    monitorArea = bounds;
+
+    auto bottom = monitorArea.reduced (16, 8).removeFromBottom (32);
     copyButton.setBounds (bottom.removeFromLeft (220));
     bottom.removeFromLeft (8);
     clearButton.setBounds (bottom.removeFromLeft (100));

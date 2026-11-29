@@ -126,11 +126,16 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
         if (part.receiveChannel.load() != channel)
             continue;
 
+        const bool muted = (muteMask.load() >> p) & 1u;
+
         switch (status)
         {
             case 0x90:
                 if (d2 > 0)
                 {
+                    if (muted)
+                        break;
+
                     int key = d1;
 
                     if (! part.isDrum())
@@ -144,6 +149,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 
                     playingKey[(size_t) p][(size_t) d1] = (juce::int8) key;
                     tsf_channel_note_on (synth, p, key, (float) d2 / 127.0f);
+                    meterVelocity[(size_t) p] = d2;
                     break;
                 }
                 [[fallthrough]]; // note-on with velocity 0 = note-off
@@ -203,6 +209,11 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
     // XG parameter change: F0 43 1n 4C hh mm ll dd [dd...] F7
     if (n >= 9 && d[1] == 0x43 && (d[2] & 0xF0) == 0x10 && d[3] == 0x4C && d[n - 1] == 0xF7)
     {
+        const int dev = deviceNumber.load();
+
+        if (dev != 16 && (d[2] & 0x0F) != dev)
+            return; // addressed to another device number
+
         const int hh = d[4], mm = d[5], ll = d[6];
         const int numData = n - 8;
 
@@ -240,7 +251,19 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
         return;
     }
 
-    // 02 01 xx (effects) and 3n (drum setup): stored and emulated in later steps.
+    if (hh == 0x02 && mm == 0x01)          // Effect 1
+    {
+        switch (ll)
+        {
+            case 0x0C: reverbReturn = value; break;
+            case 0x2C: chorusReturn = value; break;
+            case 0x56: variationReturn = value; break;
+            default: break; // effect types and parameters: later steps
+        }
+        return;
+    }
+
+    // 3n (drum setup): later steps.
 }
 
 void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
@@ -267,10 +290,31 @@ void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
 }
 
 //==============================================================================
+void Mu50Engine::applyMutes() noexcept
+{
+    const auto mask = muteMask.load();
+
+    if (mask == appliedMuteMask)
+        return;
+
+    const auto newlyMuted = mask & ~appliedMuteMask;
+    appliedMuteMask = mask;
+
+    if (synth == nullptr)
+        return;
+
+    for (int p = 0; p < numParts; ++p)
+        if ((newlyMuted >> p) & 1u)
+            tsf_channel_note_off_all (synth, p);
+}
+
 void Mu50Engine::resetAll() noexcept
 {
     masterVolume = 127;
     masterTranspose = 0x40;
+    reverbReturn = 0x40;
+    chorusReturn = 0x40;
+    variationReturn = 0x40;
 
     for (int p = 0; p < numParts; ++p)
         resetPart (p);

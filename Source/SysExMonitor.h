@@ -7,12 +7,13 @@
 // Collects the SysEx messages the plugin receives, without allocating memory
 // on the audio thread or the MIDI thread. The editor drains it on a timer.
 //
-// Two independent single-producer FIFOs: one fed by Logic (processBlock),
-// one fed by CoreMIDI ports (virtual "MU50 Emu" input and IAC buses).
+// Three independent single-producer FIFOs: one fed by Logic (processBlock),
+// one fed by CoreMIDI ports (virtual "MU50 Emu" input and IAC buses), and one
+// fed by the emulated front panel (message thread).
 class SysExMonitor
 {
 public:
-    enum class Source { host = 0, midiPort = 1 };
+    enum class Source { host = 0, midiPort = 1, panel = 2 };
 
     struct Entry
     {
@@ -44,5 +45,5 @@ private:
         std::array<Entry, capacity> slots;
     };
 
-    Queue queues[2];
+    Queue queues[3];
 };

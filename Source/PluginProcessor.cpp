@@ -102,8 +102,11 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
-    // Messages from the MIDI port apply at the start of the block.
-    portMidi.drain ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
+    engine.applyMutes();
+
+    // Messages from the MIDI port and the front panel apply at the start of the block.
+    portMidi.drain  ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
+    panelMidi.drain ([this] (const juce::uint8* data, int size) { engine.handleMidi (data, size); });
 
     // Messages from Logic apply at their exact position in the block.
     int position = 0;
@@ -126,6 +129,10 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     engine.render (buffer, position, buffer.getNumSamples() - position);
+
+    // POWER/VOL knob (square law, like a volume pot).
+    const float g = outputGain.load();
+    buffer.applyGain (g * g * 1.5f);
 }
 
 void MU50EmuProcessor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)

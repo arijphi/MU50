@@ -19,6 +19,18 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Étape 3 : la façade et le mode PLAY
+
+La fenêtre montre la façade du MU50 : écran LCD, boutons, bouton de volume POWER/VOL.
+
+- **PART – / +** : choisir la partie (1 à 16). Maj + clic sur un bouton PART = les deux boutons ensemble (All Part). EXIT bascule aussi en All Part.
+- **SELECT ◀ / ▶** : choisir le paramètre : Rcv CH, BANK, PGM#, Volume, Expresn, Pan, RevSend, ChoSend, VarSend, NoteSft. En All Part : DevNo., M.Volum, RevRtn, ChoRtn, VarRtn, Trans.
+- **VALUE – / +** : changer la valeur (maintenir appuyé pour défiler, de plus en plus vite).
+- **MUTE/SOLO** : chaque appui fait muet → solo → normal pour la partie choisie.
+- **Double-clic sur ENTER** : affiche le message MIDI du paramètre (SysEx XG, ou control change pour l'expression). EXIT revient. Le bouton « Copier » met ce message dans le presse-papiers.
+- Chaque réglage fait sur la façade passe par le même message SysEx que celui affiché : la façade et les SysEx externes suivent exactement le même chemin.
+- EDIT, EFFECT, UTIL et MODE arrivent à l'étape 4.
+
 ## Étape 2 : le son
 
 16 parties multitimbrales, 32 voix de polyphonie. Les messages MIDI (notes, programmes, volume, pan, expression, pitch bend) et les SysEx XG des parties (banque, programme, canal de réception, mode batterie, transposition, volume, pan, envois d'effets) agissent sur le son. XG System On et GM System On réinitialisent tout. Les effets ne sont pas encore émulés.

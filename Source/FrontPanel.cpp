@@ -141,71 +141,175 @@ namespace
         g.fillPath (slot, t);
     }
 
-    // A machined aluminium knob with a black knurled skirt.
+    // Concentric "machined" aluminium: brightness follows the angle around the
+    // centre, like light on a turned metal surface (anisotropic reflection).
+    void fillTurnedMetal (juce::Graphics& g, juce::Point<float> c, float r, float lightAngle,
+                          juce::Colour dark, juce::Colour light)
+    {
+        constexpr int steps = 120;
+        const float twoPi = juce::MathConstants<float>::twoPi;
+
+        for (int i = 0; i < steps; ++i)
+        {
+            const float a0 = (float) i / (float) steps * twoPi;
+            const float a1 = (float) (i + 1) / (float) steps * twoPi + 0.01f;
+            const float mid = 0.5f * (a0 + a1);
+            const float k = std::pow (std::abs (std::cos (mid - lightAngle)), 3.0f);
+            juce::Path seg;
+            seg.addPieSegment (c.x - r, c.y - r, 2 * r, 2 * r, a0, a1, 0.0f);
+            g.setColour (dark.interpolatedWith (light, k));
+            g.fillPath (seg);
+        }
+
+        // fine turning rings
+        for (float rr = 1.5f; rr < r; rr += 1.3f)
+        {
+            g.setColour ((((int) (rr * 7.0f)) % 3 == 0 ? juce::Colours::white : juce::Colours::black).withAlpha (0.05f));
+            g.drawEllipse (c.x - rr, c.y - rr, 2 * rr, 2 * rr, 0.5f);
+        }
+    }
+
+    // A studio knob: soft shadow, black ribbed rubber skirt, aluminium cap with
+    // a slightly concave top, and an engraved white pointer.
     void drawMetalKnob (juce::Graphics& g, juce::Point<float> c, float r, float angle, bool withTicks)
     {
+        const float twoPi = juce::MathConstants<float>::twoPi;
+
         if (withTicks)
         {
-            g.setColour (juce::Colour (0xffb0b0b4).withAlpha (0.7f));
-
             for (int i = 0; i <= 10; ++i)
             {
                 const float a = juce::jmap ((float) i, 0.0f, 10.0f, -2.36f, 2.36f);
-                const float r0 = r + 4.0f, r1 = r + (i % 5 == 0 ? 9.0f : 7.0f);
+                const bool major = i % 5 == 0;
+                const float r0 = r + 5.0f, r1 = r + (major ? 10.0f : 8.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.8f));
+                g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0 + 1.0f,
+                            c.x + std::sin (a) * r1, c.y - std::cos (a) * r1 + 1.0f, major ? 1.6f : 1.1f);
+                g.setColour (juce::Colour (0xffd8d8dc).withAlpha (major ? 0.9f : 0.6f));
                 g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0,
-                            c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, i % 5 == 0 ? 1.4f : 1.0f);
+                            c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, major ? 1.6f : 1.1f);
             }
         }
 
-        // shadow
-        for (int i = 5; i >= 1; --i)
+        // Soft drop shadow, cast down and to the right
+        for (int i = 8; i >= 1; --i)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.12f));
-            g.fillEllipse (c.x - r - (float) i * 0.8f, c.y - r + 2.0f - (float) i * 0.5f + (float) i,
-                           2 * r + (float) i * 1.6f, 2 * r + (float) i * 1.6f);
+            const float e = (float) i * 0.9f;
+            g.setColour (juce::Colours::black.withAlpha (0.07f));
+            g.fillEllipse (c.x - r - e + 1.5f, c.y - r - e + 3.5f, 2 * (r + e), 2 * (r + e));
         }
 
-        // knurled skirt
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c2c30), c.x, c.y - r, juce::Colour (0xff050506), c.x, c.y + r, false));
+        // Ribbed skirt: alternating ridges, lit from the top left
+        g.setColour (juce::Colour (0xff060607));
         g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
 
-        for (int i = 0; i < 48; ++i)
+        constexpr int ridges = 36;
+        for (int i = 0; i < ridges; ++i)
         {
-            const float a = (float) i / 48.0f * juce::MathConstants<float>::twoPi + angle;
-            g.drawLine (c.x + std::sin (a) * r * 0.82f, c.y - std::cos (a) * r * 0.82f,
-                        c.x + std::sin (a) * r * 0.98f, c.y - std::cos (a) * r * 0.98f, 1.0f);
+            const float a0 = (float) i / (float) ridges * twoPi + angle;
+            const float a1 = a0 + twoPi / (float) ridges * 0.55f;
+            const float light = 0.5f + 0.5f * std::cos (0.5f * (a0 + a1) + 0.8f); // brightest towards top left
+            juce::Path ridge;
+            ridge.addPieSegment (c.x - r, c.y - r, 2 * r, 2 * r, a0, a1, 0.80f);
+            g.setColour (juce::Colour (0xff1c1c20).interpolatedWith (juce::Colour (0xff5a5a62), light * light));
+            g.fillPath (ridge);
         }
 
-        // brushed cap with turning reflections
-        const float cr = r * 0.74f;
-        juce::ColourGradient cap (juce::Colour (0xffe6e6e8), c.x - cr, c.y - cr, juce::Colour (0xff7c7c82), c.x + cr, c.y + cr, false);
-        cap.addColour (0.45, juce::Colour (0xffb4b4ba));
-        g.setGradientFill (cap);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawEllipse (c.x - r + 0.5f, c.y - r + 0.5f, 2 * r - 1.0f, 2 * r - 1.0f, 0.8f);
+
+        // Collar between skirt and cap
+        const float cr = r * 0.78f;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2a2e), c.x, c.y - cr, juce::Colour (0xff000000), c.x, c.y + cr, false));
+        g.fillEllipse (c.x - cr - 1.2f, c.y - cr - 1.2f, 2 * cr + 2.4f, 2 * cr + 2.4f);
+
+        // Aluminium cap
+        fillTurnedMetal (g, c, cr, -0.6f, juce::Colour (0xff6e6e74), juce::Colour (0xfff2f2f4));
+
+        // concave top: darker towards the top edge, lighter towards the bottom
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.22f), c.x, c.y - cr,
+                                                 juce::Colours::white.withAlpha (0.10f), c.x, c.y + cr, false));
         g.fillEllipse (c.x - cr, c.y - cr, 2 * cr, 2 * cr);
 
-        for (int i = 0; i < 4; ++i)
-        {
-            const float a = (float) i * juce::MathConstants<float>::halfPi + 0.5f;
-            juce::Path wedge;
-            wedge.addPieSegment (c.x - cr, c.y - cr, 2 * cr, 2 * cr, a - 0.22f, a + 0.22f, 0.0f);
-            g.setColour (juce::Colours::white.withAlpha (i % 2 == 0 ? 0.22f : 0.0f));
-            g.fillPath (wedge);
-        }
+        // chamfer
+        g.setColour (juce::Colours::white.withAlpha (0.55f));
+        juce::Path chamfer;
+        chamfer.addCentredArc (c.x, c.y, cr - 0.6f, cr - 0.6f, 0.0f, -2.6f, 0.4f, true);
+        g.strokePath (chamfer, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawEllipse (c.x - cr, c.y - cr, 2 * cr, 2 * cr, 0.7f);
 
-        for (float rr = cr * 0.2f; rr < cr; rr += 1.6f)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.035f));
-            g.drawEllipse (c.x - rr, c.y - rr, 2 * rr, 2 * rr, 0.6f);
-        }
-
-        g.setColour (juce::Colours::black.withAlpha (0.5f));
-        g.drawEllipse (c.x - cr, c.y - cr, 2 * cr, 2 * cr, 0.8f);
-
-        // pointer
-        g.setColour (juce::Colour (0xff101012));
+        // Engraved pointer: dark groove with a white fill
         const float s = std::sin (angle), co = std::cos (angle);
-        g.drawLine (c.x + s * cr * 0.25f, c.y - co * cr * 0.25f, c.x + s * cr * 0.92f, c.y - co * cr * 0.92f, 2.2f);
+        const juce::Line<float> pointer (c.x + s * cr * 0.30f, c.y - co * cr * 0.30f, c.x + s * cr * 0.90f, c.y - co * cr * 0.90f);
+        g.setColour (juce::Colours::black.withAlpha (0.7f));
+        g.drawLine (pointer, 3.0f);
+        g.setColour (juce::Colours::white);
+        g.drawLine (pointer.withShortenedStart (0.5f).withShortenedEnd (0.5f), 1.6f);
+
+        // Pointer line on the skirt too, so the position reads from a distance
+        g.setColour (juce::Colour (0xffe8e8e8));
+        g.drawLine (c.x + s * r * 0.84f, c.y - co * r * 0.84f, c.x + s * r * 0.99f, c.y - co * r * 0.99f, 2.0f);
+    }
+
+    // A panel jack socket: knurled chrome nut, washer, and a deep dark hole.
+    void drawJack (juce::Graphics& g, juce::Point<float> c, float holeR)
+    {
+        const float twoPi = juce::MathConstants<float>::twoPi;
+        const float nutR = holeR * 2.05f;
+
+        // shadow
+        for (int i = 6; i >= 1; --i)
+        {
+            const float e = (float) i * 0.8f;
+            g.setColour (juce::Colours::black.withAlpha (0.08f));
+            g.fillEllipse (c.x - nutR - e + 1.0f, c.y - nutR - e + 2.5f, 2 * (nutR + e), 2 * (nutR + e));
+        }
+
+        // dark washer on the panel
+        g.setColour (juce::Colour (0xff0c0c0e));
+        g.fillEllipse (c.x - nutR - 2.0f, c.y - nutR - 2.0f, 2 * nutR + 4.0f, 2 * nutR + 4.0f);
+
+        // knurled ring nut: fine teeth around the edge
+        fillTurnedMetal (g, c, nutR, -0.7f, juce::Colour (0xff55555b), juce::Colour (0xffe6e6ea));
+
+        constexpr int teeth = 40;
+        for (int i = 0; i < teeth; ++i)
+        {
+            const float a = (float) i / (float) teeth * twoPi;
+            const float light = 0.5f + 0.5f * std::cos (a + 0.8f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f - 0.2f * light));
+            g.drawLine (c.x + std::sin (a) * nutR * 0.80f, c.y - std::cos (a) * nutR * 0.80f,
+                        c.x + std::sin (a) * nutR * 0.99f, c.y - std::cos (a) * nutR * 0.99f, 1.0f);
+        }
+
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.drawEllipse (c.x - nutR, c.y - nutR, 2 * nutR, 2 * nutR, 0.8f);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawEllipse (c.x - nutR * 0.78f, c.y - nutR * 0.78f, 2 * nutR * 0.78f, 2 * nutR * 0.78f, 0.8f);
+
+        // threaded sleeve
+        const float sleeveR = holeR * 1.35f;
+        juce::ColourGradient sleeve (juce::Colour (0xff2a2a2e), c.x, c.y - sleeveR, juce::Colour (0xffb8b8be), c.x, c.y + sleeveR, false);
+        g.setGradientFill (sleeve);
+        g.fillEllipse (c.x - sleeveR, c.y - sleeveR, 2 * sleeveR, 2 * sleeveR);
+
+        for (float rr = holeR + 0.8f; rr < sleeveR; rr += 1.2f)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.25f));
+            g.drawEllipse (c.x - rr, c.y - rr, 2 * rr, 2 * rr, 0.5f);
+        }
+
+        // the hole: black, with depth (lighter inner wall at the bottom)
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff000000), c.x, c.y - holeR * 0.3f,
+                                                 juce::Colour (0xff3a3a40), c.x, c.y + holeR, false));
+        g.fillEllipse (c.x - holeR, c.y - holeR, 2 * holeR, 2 * holeR);
+        g.setColour (juce::Colour (0xff000000));
+        g.fillEllipse (c.x - holeR * 0.72f, c.y - holeR * 0.85f, holeR * 1.44f, holeR * 1.44f);
+
+        // a glint of the contact inside
+        g.setColour (juce::Colour (0xffb89a5a).withAlpha (0.5f));
+        g.fillEllipse (c.x + holeR * 0.15f, c.y + holeR * 0.25f, holeR * 0.35f, holeR * 0.22f);
     }
 
     class PanelLook : public juce::LookAndFeel_V4
@@ -495,8 +599,9 @@ void FrontPanel::paintBody (juce::Graphics& g)
         shape.addRoundedRectangle (body, 6.0f);
         g.reduceClipRegion (shape);
 
+        g.setOpacity (1.0f); // drawImage uses the current colour's opacity
+
         if (bodyTexture.isValid())
-            g.setOpacity (1.0f);
             g.drawImageAt (bodyTexture, 0, 0);
 
         // light from above, darker towards the bottom
@@ -542,27 +647,9 @@ void FrontPanel::paintBody (juce::Graphics& g)
                   bodyText.withAlpha (0.5f), true);
 
     // Jacks (drawn only: the INPUT section is not emulated)
-    auto jack = [&g] (float cx, float cy, float r)
-    {
-        // hexagonal chrome nut
-        juce::Path nut;
-        nut.addPolygon ({ cx, cy }, 6, r + 4.0f, 0.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillPath (nut, juce::AffineTransform::translation (0.0f, 2.0f));
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffdcdce0), cx - r, cy - r, juce::Colour (0xff505056), cx + r, cy + r, false));
-        g.fillPath (nut);
-        g.setColour (juce::Colours::black.withAlpha (0.5f));
-        g.strokePath (nut, juce::PathStrokeType (0.8f));
-
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff6a6a70), cx, cy + r, juce::Colour (0xffc8c8cc), cx, cy - r, false));
-        g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff000000), cx, cy - r * 0.5f, juce::Colour (0xff2a2a2e), cx, cy + r * 0.5f, false));
-        g.fillEllipse (cx - r * 0.55f, cy - r * 0.55f, r * 1.1f, r * 1.1f);
-    };
-
-    jack (60, 92, 11);
-    drawMetalKnob (g, { 152.0f, 92.0f }, 16.0f, -0.9f, false);
-    jack (60, 163, 8);
+    drawJack (g, { 60.0f, 92.0f }, 7.0f);
+    drawMetalKnob (g, { 152.0f, 92.0f }, 15.0f, -0.9f, false);
+    drawJack (g, { 60.0f, 163.0f }, 5.0f);
 
     g.setFont (sans (10.5f));
     engravedText (g, "INPUT", { 118.0f, 58.0f, 70.0f, 14.0f }, juce::Justification::centred, bodyText, true);
@@ -621,8 +708,9 @@ void FrontPanel::paintPlate (juce::Graphics& g)
         shape.addRoundedRectangle (plate, 3.0f);
         g.reduceClipRegion (shape);
 
+        g.setOpacity (1.0f); // drawImage uses the current colour's opacity
+
         if (plateTexture.isValid())
-            g.setOpacity (1.0f); // drawImage uses the current colour's opacity
             g.drawImageAt (plateTexture, plateBounds.getX(), plateBounds.getY());
 
         g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), 0, plate.getY(),

@@ -28,6 +28,11 @@ private:
     FrontPanel frontPanel;
     juce::TooltipWindow tooltips { this };
     juce::Rectangle<int> monitorArea;
+    juce::TextButton monitorToggle;
+
+    static constexpr int toggleHeight = 28;
+    static constexpr int monitorHeight = 470;
+    void updateSize();
     std::deque<Line> lines;
     juce::String lastHex;
     int ticks = 0;

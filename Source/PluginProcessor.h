@@ -54,6 +54,9 @@ public:
     // POWER/VOL knob on the front panel: output gain, 0..1.
     std::atomic<float> outputGain { 0.8f };
 
+    // MIDI monitor under the front panel: folded by default.
+    bool monitorVisible = false;
+
     // Where the plugin looks for a General MIDI SoundFont (.sf2).
     static juce::File getSoundFontFolder();
     juce::String getSoundFontStatus() const;

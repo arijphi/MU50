@@ -29,8 +29,25 @@ MU50EmuEditor::MU50EmuEditor (MU50EmuProcessor& p)
     addAndMakeVisible (copyButton);
     addAndMakeVisible (clearButton);
 
-    setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + 470);
+    monitorToggle.setClickingTogglesState (false);
+    monitorToggle.onClick = [this]
+    {
+        processor.monitorVisible = ! processor.monitorVisible;
+        updateSize();
+    };
+    addAndMakeVisible (monitorToggle);
+
+    updateSize();
     startTimerHz (20);
+}
+
+void MU50EmuEditor::updateSize()
+{
+    const bool show = processor.monitorVisible;
+    monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "\xe2\x96\xbe Moniteur MIDI" : "\xe2\x96\xb8 Moniteur MIDI"));
+    copyButton.setVisible (show);
+    clearButton.setVisible (show);
+    setSize (FrontPanel::preferredWidth, FrontPanel::preferredHeight + toggleHeight + (show ? monitorHeight : 0));
 }
 
 void MU50EmuEditor::timerCallback()
@@ -57,13 +74,16 @@ void MU50EmuEditor::timerCallback()
     }
 
     // Counters change even without SysEx, so refresh the header regularly.
-    if (changed || ++ticks % 10 == 0)
+    if (processor.monitorVisible && (changed || ++ticks % 10 == 0))
         repaint (monitorArea);
 }
 
 void MU50EmuEditor::paint (juce::Graphics& g)
 {
     g.fillAll (panelColour);
+
+    if (! processor.monitorVisible)
+        return;
 
     auto area = monitorArea.reduced (16, 8);
 
@@ -161,6 +181,7 @@ void MU50EmuEditor::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
+    monitorToggle.setBounds (bounds.removeFromTop (toggleHeight).reduced (8, 3).withWidth (170));
     monitorArea = bounds;
 
     auto bottom = monitorArea.reduced (16, 8).removeFromBottom (32);

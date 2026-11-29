@@ -348,6 +348,33 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     s.paramBar = (float) (v - minValue (p)) / (float) (maxValue (p) - minValue (p));
     s.paramIsCentred = p == Param::pan || p == Param::noteShift || p == Param::transpose;
 
+    s.volume = getValue (Param::volume);
+    s.expression = getValue (Param::expression);
+    s.pan = getValue (Param::pan);
+    s.reverb = getValue (Param::revSend);
+    s.chorus = getValue (Param::choSend);
+    s.variation = getValue (Param::varSend);
+    s.noteShift = getValue (Param::noteShift) - 0x40;
+    s.isDrum = pt.isDrum();
+
+    if (! allPart)
+    {
+        switch (p)
+        {
+            case Param::rcvCh:      s.selectedIcon = "MIDI"; break;
+            case Param::bank:
+            case Param::program:    s.selectedIcon = "BANK"; break;
+            case Param::volume:     s.selectedIcon = "VOL"; break;
+            case Param::expression: s.selectedIcon = "EXP"; break;
+            case Param::pan:        s.selectedIcon = "PAN"; break;
+            case Param::revSend:    s.selectedIcon = "REV"; break;
+            case Param::choSend:    s.selectedIcon = "CHO"; break;
+            case Param::varSend:    s.selectedIcon = "VAR"; break;
+            case Param::noteShift:  s.selectedIcon = "KEY"; break;
+            default: break;
+        }
+    }
+
     if (muteMode != MuteMode::normal && mutePart == part)
         s.muteState = muteMode == MuteMode::mute ? "MUTE" : "SOLO";
 

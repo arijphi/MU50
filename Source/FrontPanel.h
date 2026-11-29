@@ -3,9 +3,14 @@
 #include "Mu50Panel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
-// The emulated MU50 front panel: LCD, buttons, knobs. Drawn in vector, after
-// the layout of the real unit (no Yamaha artwork). All behaviour lives in
-// Mu50Panel; this component only draws and forwards button presses.
+// The emulated MU50 front panel, drawn after the real unit: black half-rack
+// body, champagne centre plate, yellow-green backlit LCD with a dot-matrix
+// area (level meters + two text lines) and a row of segment icons (PART,
+// MIDI, BANK/PGM#, VOL, EXP, PAN, REV, CHO, VAR, KEY), round buttons.
+// No Yamaha artwork or logos are used.
+//
+// All behaviour lives in Mu50Panel; this component only draws and forwards
+// button presses.
 class FrontPanel : public juce::Component,
                    private juce::Timer
 {
@@ -17,41 +22,50 @@ public:
     void resized() override;
 
     static constexpr int preferredWidth = 1140;
-    static constexpr int preferredHeight = 250;
+    static constexpr int preferredHeight = 240;
+
+    class RoundButton;
 
 private:
     void timerCallback() override;
-    void paintLcd (juce::Graphics&, juce::Rectangle<float> area);
-    void paintPlayPage (juce::Graphics&, juce::Rectangle<float> area, const Mu50Panel::Screen&);
-    void paintMessagePage (juce::Graphics&, juce::Rectangle<float> area, const Mu50Panel::Screen&);
-    void paintMeters (juce::Graphics&, juce::Rectangle<float> area);
 
-    juce::TextButton& addButton (const juce::String& text, std::function<void()> action, bool repeats = false);
+    void paintBody (juce::Graphics&);
+    void paintPlate (juce::Graphics&);
+    void paintLcd (juce::Graphics&);
+    void renderDots (const Mu50Panel::Screen&);
+    void paintSegmentRow (juce::Graphics&, juce::Rectangle<float> area, const Mu50Panel::Screen&);
+
+    RoundButton& addButton (const juce::String& label, std::function<void()> action, bool repeats, bool light);
 
     Mu50Panel& panel;
     const Mu50Engine& engine;
+    std::atomic<float>& gain;
 
-    juce::OwnedArray<juce::TextButton> buttons;
-    juce::TextButton* playButton = nullptr;
-    juce::TextButton* utilButton = nullptr;
-    juce::TextButton* modeButton = nullptr;
-    juce::TextButton* editButton = nullptr;
-    juce::TextButton* effectButton = nullptr;
-    juce::TextButton* muteButton = nullptr;
-    juce::TextButton* enterButton = nullptr;
-    juce::TextButton* exitButton = nullptr;
-    juce::TextButton* partDown = nullptr;
-    juce::TextButton* partUp = nullptr;
-    juce::TextButton* selectLeft = nullptr;
-    juce::TextButton* selectRight = nullptr;
-    juce::TextButton* valueDown = nullptr;
-    juce::TextButton* valueUp = nullptr;
+    juce::OwnedArray<RoundButton> buttons;
+    RoundButton* playButton = nullptr;
+    RoundButton* editButton = nullptr;
+    RoundButton* utilButton = nullptr;
+    RoundButton* effectButton = nullptr;
+    RoundButton* modeButton = nullptr;
+    RoundButton* muteButton = nullptr;
+    RoundButton* enterButton = nullptr;
+    RoundButton* exitButton = nullptr;
+    RoundButton* partDown = nullptr;
+    RoundButton* partUp = nullptr;
+    RoundButton* selectDown = nullptr;
+    RoundButton* selectUp = nullptr;
+    RoundButton* valueDown = nullptr;
+    RoundButton* valueUp = nullptr;
 
     juce::TextButton copyButton { "Copier" };
     juce::Slider volumeKnob;
-    std::atomic<float>& gain;
 
-    juce::Rectangle<int> lcdBounds;
+    juce::Rectangle<int> plateBounds, lcdBounds, dotBounds;
+
+    // Dot-matrix area of the LCD: a low-resolution image, one pixel per dot.
+    static constexpr int dotsWide = 132, dotsHigh = 30;
+    juce::Image dots { juce::Image::ARGB, dotsWide, dotsHigh, true };
+
     std::array<float, Mu50Engine::numParts> meters {};
 
     std::unique_ptr<juce::LookAndFeel_V4> lookAndFeel;

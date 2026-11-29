@@ -55,6 +55,14 @@ public:
         bool paramIsCentred = false;     // pan / note shift: bar from the centre
         juce::String muteState;          // "", "MUTE", "SOLO"
         juce::String mode = "XG";
+
+        // Current part's values, for the segment icons under the dot matrix.
+        int volume = 100, expression = 127, pan = 64, reverb = 40, chorus = 0, variation = 0, noteShift = 0;
+        bool isDrum = false;
+
+        // Which segment icon the selected parameter belongs to:
+        // "MIDI", "BANK", "VOL", "EXP", "PAN", "REV", "CHO", "VAR", "KEY", or "" (All Part).
+        juce::String selectedIcon;
         juce::String message;            // SysEx page: "F0 43 10 4C ..."; notYet page: text
         juce::String messageTitle;
     };

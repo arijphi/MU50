@@ -944,7 +944,7 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
     v->region = copy;
 
     // Filter: cutoff down to about 400 Hz at 0 (90 cents a step), up by half
-    // a semitone a step; resonance in steps of 0.4 dB.
+    // a semitone a step; resonance in steps of 0.2 dB (up to +12 dB).
     if (cutoff != 0 || resonance != 0)
     {
         // A sound whose envelope opens the filter: lower its starting point so
@@ -955,7 +955,7 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
         if (cutoff < 0 || origin->initialFilterFc + envPeak < 13500)
             copy->initialFilterFc = juce::jlimit (1500 - envPeak, 13500, base + cutoff * (cutoff < 0 ? 90 : 50));
 
-        copy->initialFilterQ = juce::jlimit (0, 960, origin->initialFilterQ + resonance * 4);
+        copy->initialFilterQ = juce::jlimit (0, 240, origin->initialFilterQ + resonance * 2);
     }
 
     // Vibrato and modulation wheel (XG MW LFO Pitch Mod depth, default 10).
@@ -979,8 +979,10 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
         // Envelopes: times multiplied by 2^(offset/16).
         auto scale = [] (tsf_envelope& env, int atk, int dec, int rel, bool decayInTimecents)
         {
-            if (atk != 0) env.attack = juce::jmax (env.attack, 0.002f) * timeFactor (atk);
-            if (rel != 0) env.release = juce::jmax (env.release, 0.01f) * timeFactor (rel);
+            // Positive offsets also add time, so that sounds with an instant attack
+            // (piano, drums) get a slow fade-in too: up to about +0.75 s.
+            if (atk != 0) env.attack = juce::jmax (env.attack, 0.002f) * timeFactor (atk) + (atk > 0 ? (float) atk * 0.012f : 0.0f);
+            if (rel != 0) env.release = juce::jmax (env.release, 0.01f) * timeFactor (rel) + (rel > 0 ? (float) rel * 0.02f : 0.0f);
 
             if (dec != 0)
             {
@@ -989,8 +991,8 @@ void Mu50Engine::setupVoice (int i, bool newNote) noexcept
             }
         };
 
-        scale (copy->ampenv, attack, decay, release, copy->ampenv.keynumToDecay != 0);
-        scale (copy->modenv, attack, decay, release, copy->modenv.keynumToDecay != 0);
+        scale (copy->ampenv, attack, decay, release, std::abs (copy->ampenv.keynumToDecay) > 0.0f);
+        scale (copy->modenv, attack, decay, release, std::abs (copy->modenv.keynumToDecay) > 0.0f);
 
         const short velocity = v->ampenv.midiVelocity;
         tsf_voice_envelope_setup (&v->ampenv, &copy->ampenv, v->playingKey, velocity, TSF_TRUE, sr);

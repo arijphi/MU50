@@ -3,7 +3,8 @@
 #include "PluginEditor.h"
 
 MU50EmuProcessor::MU50EmuProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                       .withInput ("Input", juce::AudioChannelSet::stereo(), false))
 {
     loadSoundFont();
     openMidiPorts();
@@ -51,6 +52,8 @@ juce::String MU50EmuProcessor::getSoundFontStatus() const
 void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine.prepare (sampleRate, samplesPerBlock);
+    inputCopy.setSize (2, juce::jmax (samplesPerBlock, 4096));
+    inputCopy.clear();
 }
 
 MU50EmuProcessor::~MU50EmuProcessor()
@@ -100,12 +103,45 @@ juce::StringArray MU50EmuProcessor::getListeningPorts() const
 bool MU50EmuProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+    const auto in  = layouts.getMainInputChannelSet();
+
+    const bool outOk = out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+    const bool inOk  = in.isDisabled() || in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono();
+    return outOk && inOk;
 }
 
 void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+
+    // INPUT jack: keep the incoming audio before the buffer is cleared
+    // (input and output share the same buffer).
+    const int numSamples = buffer.getNumSamples();
+    int inputChannels = 0;
+
+    if (getBusCount (true) > 0 && getBus (true, 0)->isEnabled())
+    {
+        auto in = getBusBuffer (buffer, true, 0);
+        inputChannels = juce::jmin (in.getNumChannels(), inputCopy.getNumChannels());
+
+        if (numSamples > inputCopy.getNumSamples())
+            inputChannels = 0; // larger block than announced: skip rather than allocate
+
+        float peak = 0.0f;
+
+        for (int ch = 0; ch < inputChannels; ++ch)
+        {
+            inputCopy.copyFrom (ch, 0, in, ch, 0, numSamples);
+            peak = juce::jmax (peak, in.getMagnitude (ch, 0, numSamples));
+        }
+
+        inputLevel = juce::jmax (peak, inputLevel.load() * 0.9f);
+    }
+    else
+    {
+        inputLevel = 0.0f;
+    }
+
     buffer.clear();
 
     engine.applyMutes();
@@ -135,6 +171,16 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     engine.render (buffer, position, buffer.getNumSamples() - position);
+
+    // INPUT jack mixed in, before POWER/VOL like on the real unit.
+    if (inputChannels > 0)
+    {
+        const float ig = inputGain.load();
+        const float gainIn = ig * ig * 2.0f;
+
+        for (int ch = 0; ch < buffer.getNumChannels() && ch < getMainBusNumOutputChannels(); ++ch)
+            buffer.addFrom (ch, 0, inputCopy, juce::jmin (ch, inputChannels - 1), 0, numSamples, gainIn);
+    }
 
     // POWER/VOL knob (square law, like a volume pot).
     const float g = outputGain.load();
@@ -231,6 +277,7 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     juce::XmlElement xml ("MU50Emu");
     xml.setAttribute ("version", JucePlugin_VersionString);
     xml.setAttribute ("outputGain", (double) outputGain.load());
+    xml.setAttribute ("inputGain", (double) inputGain.load());
     xml.setAttribute ("monitorVisible", monitorVisible);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
@@ -253,6 +300,7 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
         return;
 
     outputGain = (float) xml->getDoubleAttribute ("outputGain", 0.8);
+    inputGain = (float) xml->getDoubleAttribute ("inputGain", 0.7);
     monitorVisible = xml->getBoolAttribute ("monitorVisible", false);
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);

@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Entrée INPUT, Alt-clic, badges GM/XG (0.6.0)
+
+- **Entrée INPUT** : comme sur le vrai MU50, un son extérieur peut entrer par la prise INPUT et se mélanger à la sortie. Dans Logic, en haut de la fenêtre du plugin, menu **Side Chain** : choisis une piste audio ou un bus. La molette INPUT règle son volume, POWER/VOL agit sur l'ensemble. Une fiche jack apparaît dans la prise quand du son arrive.
+- **Alt + clic** (Option + clic) remet la valeur par défaut : icônes de l'écran, molettes INPUT et POWER/VOL. Le double-clic marche aussi sur les icônes.
+- Badges « GM » et « XG » sur la façade (dessinés par nous, pas les logos officiels).
+
 ## Banque XG (0.5.3)
 
 - Si le dossier contient une banque dont le nom contient « XG » (par exemple XG_Sound_Set.sf2), le plugin la choisit en priorité. Sinon, il prend la première banque par ordre alphabétique.

@@ -439,8 +439,9 @@ private:
 };
 
 //==============================================================================
-FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& outputGain)
-    : panel (p), engine (e), gain (outputGain)
+FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& outputGain,
+                        std::atomic<float>& inputGain, const std::atomic<float>& inputLevel)
+    : panel (p), engine (e), gain (outputGain), inGain (inputGain), inLevel (inputLevel)
 {
     lookAndFeel = std::make_unique<PanelLook>();
     lookAndFeel->setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xff2a2a2d));
@@ -501,8 +502,19 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     volumeKnob.setRange (0.0, 1.0);
     volumeKnob.setValue (gain.load(), juce::dontSendNotification);
     volumeKnob.onValueChange = [this] { gain = (float) volumeKnob.getValue(); };
-    volumeKnob.setTooltip ("POWER/VOL : volume de sortie");
+    volumeKnob.setTooltip ("POWER/VOL : volume de sortie (Alt + clic : valeur par defaut)");
+    volumeKnob.setDoubleClickReturnValue (true, 0.8, juce::ModifierKeys::altModifier);
     addAndMakeVisible (volumeKnob);
+
+    inputKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    inputKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    inputKnob.setRange (0.0, 1.0);
+    inputKnob.setValue (inGain.load(), juce::dontSendNotification);
+    inputKnob.onValueChange = [this] { inGain = (float) inputKnob.getValue(); };
+    inputKnob.setDoubleClickReturnValue (true, 0.7, juce::ModifierKeys::altModifier);
+    inputKnob.setTooltip ("INPUT : volume de l'entree audio. Dans Logic, choisis la source dans le menu Side Chain "
+                          "en haut de la fenetre du plugin (Alt + clic : valeur par defaut)");
+    addAndMakeVisible (inputKnob);
 
     startTimerHz (30);
 }
@@ -533,6 +545,14 @@ void FrontPanel::timerCallback()
                                    : meters[(size_t) p] * 0.86f;
     }
 
+    const bool plugged = inLevel.load() > 0.0003f;
+
+    if (plugged != inputPlugged)
+    {
+        inputPlugged = plugged;
+        repaint (0, 70, 110, 70);
+    }
+
     const bool playLit = panel.getScreen().page == Mu50Panel::Page::play;
 
     if (playButton->lit != playLit)
@@ -560,6 +580,7 @@ void FrontPanel::resized()
                     (float) dotBounds.getWidth(), (float) lcdBounds.getBottom() - (float) dotBounds.getBottom() - 16.0f };
 
     volumeKnob.setBounds (128, 138, 50, 50);
+    inputKnob.setBounds  (127, 72, 50, 50);
 
     const int small = 26;
     playButton->setBounds   (724, 56,  small, small);
@@ -605,6 +626,16 @@ void FrontPanel::mouseMove (const juce::MouseEvent& e)
 void FrontPanel::mouseDown (const juce::MouseEvent& e)
 {
     dragIcon = iconAt (e.position);
+
+    // Alt (Option) + click: back to the default value, like in Logic.
+    if (dragIcon.isNotEmpty() && e.mods.isAltDown())
+    {
+        panel.resetIcon (dragIcon);
+        dragIcon.clear();
+        repaint();
+        return;
+    }
+
     dragAnchorY = e.position.y;
 
     if (dragIcon.isNotEmpty())
@@ -739,11 +770,39 @@ void FrontPanel::paintBody (juce::Graphics& g)
 
     // Jacks (drawn only: the INPUT section is not emulated)
     drawJack (g, { 60.0f, 92.0f }, 7.0f);
-    drawMetalKnob (g, { 152.0f, 92.0f }, 15.0f, -0.9f, false);
+
+    // A jack plug in the INPUT socket while audio arrives through it
+    if (inputPlugged)
+    {
+        const float cx = 60.0f, cy = 92.0f;
+        juce::Path cable;
+        cable.startNewSubPath (cx, cy);
+        cable.cubicTo (cx - 12.0f, cy + 6.0f, cx - 32.0f, cy + 22.0f, 0.0f, cy + 30.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.strokePath (cable, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                      juce::AffineTransform::translation (1.5f, 2.5f));
+        g.setColour (juce::Colour (0xff1a1a1c));
+        g.strokePath (cable, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // plug seen from the front: black rubber boot around a chrome barrel
+        const float r = 13.0f;
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillEllipse (cx - r + 1.5f, cy - r + 3.0f, 2 * r, 2 * r);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3e), cx - r * 0.4f, cy - r,
+                                                 juce::Colour (0xff050506), cx + r * 0.4f, cy + r, false));
+        g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawEllipse (cx - r + 1.0f, cy - r + 1.0f, 2 * r - 2.0f, 2 * r - 2.0f, 1.0f);
+
+        const float b = 6.5f;
+        fillTurnedMetal (g, { cx, cy }, b, -0.7f, juce::Colour (0xff4a4a50), juce::Colour (0xfff0f0f2));
+        g.setColour (juce::Colour (0xffb08a40));
+        g.fillEllipse (cx - 2.0f, cy - 2.0f, 4.0f, 4.0f); // gold-plated end of the plug
+    }
     drawJack (g, { 60.0f, 163.0f }, 5.0f);
 
     g.setFont (sans (10.5f));
-    engravedText (g, "INPUT", { 118.0f, 58.0f, 70.0f, 14.0f }, juce::Justification::centred, bodyText, true);
+    engravedText (g, "INPUT", { 118.0f, 55.0f, 70.0f, 14.0f }, juce::Justification::centred, bodyText, true);
 
     g.setColour (bodyText.withAlpha (0.35f));
     for (float x = 80; x < 128; x += 4)
@@ -839,8 +898,23 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     const auto screen = panel.getScreen();
     const float mx = (float) lcdBounds.getRight() + 8.0f;
 
-    g.setFont (sans (16.0f));
-    g.drawText ("XG", juce::Rectangle<float> (mx, 64.0f, 40.0f, 20.0f), juce::Justification::centredLeft);
+    // "GM" and "XG" badges (our own drawing, not the official logos)
+    auto badge = [&g] (juce::Rectangle<float> r, const juce::String& big, const juce::String& small)
+    {
+        g.setColour (plateText);
+        g.drawRoundedRectangle (r, 3.0f, 1.3f);
+        g.setFont (sans (15.0f));
+        g.drawText (big, r.withTrimmedBottom (small.isNotEmpty() ? 7.0f : 0.0f), juce::Justification::centred);
+
+        if (small.isNotEmpty())
+        {
+            g.setFont (sans (5.8f));
+            g.drawText (small, r.withTrimmedTop (r.getHeight() - 9.0f).withTrimmedBottom (1.5f), juce::Justification::centred);
+        }
+    };
+
+    badge ({ mx, 46.0f, 42.0f, 28.0f }, "GM", "GENERAL MIDI");
+    badge ({ mx, 80.0f, 42.0f, 28.0f }, "XG", "TONE GEN.");
 
     g.setFont (sans (8.5f));
     const char* modes[] = { "XG", "TG300B", "C/M", "DOC", "PERFORM" };

@@ -15,7 +15,8 @@ class FrontPanel : public juce::Component,
                    private juce::Timer
 {
 public:
-    FrontPanel (Mu50Panel&, const Mu50Engine&, std::atomic<float>& outputGain);
+    FrontPanel (Mu50Panel&, const Mu50Engine&, std::atomic<float>& outputGain,
+                std::atomic<float>& inputGain, const std::atomic<float>& inputLevel);
     ~FrontPanel() override;
 
     void paint (juce::Graphics&) override;
@@ -48,6 +49,9 @@ private:
     Mu50Panel& panel;
     const Mu50Engine& engine;
     std::atomic<float>& gain;
+    std::atomic<float>& inGain;
+    const std::atomic<float>& inLevel;
+    bool inputPlugged = false;
 
     juce::OwnedArray<RoundButton> buttons;
     RoundButton* playButton = nullptr;
@@ -66,7 +70,7 @@ private:
     RoundButton* valueUp = nullptr;
 
     juce::TextButton copyButton { "Copier" };
-    juce::Slider volumeKnob;
+    juce::Slider volumeKnob, inputKnob;
 
     juce::Image bodyTexture, plateTexture;   // brushed metal, made in resized()
 

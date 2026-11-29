@@ -71,6 +71,7 @@ public:
         juce::String selectedIcon;
         juce::String message;            // SysEx page: "F0 43 10 4C ..."; info page: text
         juce::String messageTitle;
+        juce::String messageNote;        // SysEx page: "= CC73", at the right of the message
 
         // menu / params / confirm / mode pages: left block and two text lines.
         juce::String leftTitle, leftSub;

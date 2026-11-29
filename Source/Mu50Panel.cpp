@@ -1739,7 +1739,14 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             // one; the SysEx is shown only for settings that have no CC.
             const auto cc = channelMessageHex();
             if (cc.isNotEmpty())
+            {
                 s.message = cc;
+
+                // and its number in decimal, set apart at the right: "= CC73"
+                const auto bytes = juce::StringArray::fromTokens (cc, " ", "");
+                if (bytes.size() >= 2)
+                    s.messageNote = (cc.startsWith ("C") ? "= PC" : "= CC") + juce::String (bytes[1].getHexValue32());
+            }
             break;
         }
 

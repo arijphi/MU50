@@ -1133,6 +1133,10 @@ void FrontPanel::paintBody (juce::Graphics& g)
     engravedText (g, "TECHNOLOGY COLLEGE EDITION", { 25.0f, 34.0f, 190.0f, 12.0f }, juce::Justification::centredLeft,
                   bodyText.withAlpha (0.8f), true);
 
+    // The version, small, at the right of the brand: to see it at a glance
+    engravedText (g, "v" JucePlugin_VersionString, { 24.0f, 22.0f, 188.0f, 14.0f }, juce::Justification::centredRight,
+                  bodyText.withAlpha (0.7f), true);
+
     // Jacks (drawn only: the INPUT section is not emulated)
     drawJack (g, { 60.0f, 92.0f }, 7.0f);
 
@@ -1426,6 +1430,9 @@ void FrontPanel::renderDots (const Mu50Panel::Screen& s)
 
         for (int i = 0; i < juce::jmin (2, lines.size()); ++i)
             text (lines[i], 1, 12 + i * 9, 21, black);
+
+        if (s.messageNote.isNotEmpty())   // right-aligned on the first message line
+            text (s.messageNote, 1 + (21 - s.messageNote.length()) * LcdFont::advance, 12, 21, black);
 
         return;
     }

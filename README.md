@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Numéro du contrôleur en décimal, version sur la façade (0.22.2)
+
+- Écran SysEx (ENTER deux fois) sur un réglage qui a un CC : le message reste à gauche (`B0 07 64`) et le numéro du contrôleur en décimal s'affiche à droite (`= CC7`). Pour un Program Change : `= PC` suivi du numéro.
+- Le numéro de version est écrit en petit sur la façade, à droite de VENUS AUDIO.
+
 ## Mixeur à deux faders verticaux et deux horizontaux, écran SysEx qui montre le CC (0.22.1)
 
 - Le volet MIXEUR a maintenant deux faders horizontaux l'un sous l'autre (HORIZONTAL 1 en CC10 Pan avec le cran au centre, HORIZONTAL 2 en CC1 Modulation) et deux faders verticaux côte à côte (VERTICAL 1 en CC7 Volume, VERTICAL 2 en CC11 Expression). Chacun garde son bouton CC pour choisir le contrôleur.

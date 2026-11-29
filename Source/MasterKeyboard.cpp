@@ -197,6 +197,13 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     setupSlider (aftertouch, 0, 0, "Aftertouch : pression sur les touches tenues (double-clic : 0)");
     aftertouch.onValueChange = [this] { sendAftertouch(); };
 
+    // A controller slider: CC 16 by default, which is the MU50's AC1, so the
+    // EDIT > AC1 settings can be heard (also the mod wheel, breath, CC 11...).
+    setupSlider (controller, 0, 0, "Envoie le CC choisi a gauche (double-clic : 0)");
+    controller.onValueChange = [this] { sendMessage ({ 0xB0 | channel, ccNumber, (int) controller.getValue() }); };
+    ccButton.setTooltip ("Numero du controleur envoye par le curseur (16 = AC1 par defaut)");
+    ccButton.onClick = [this] { showCcMenu(); };
+
     channelButton.setTooltip ("Canal MIDI du clavier");
     channelButton.onClick = [this] { showChannelMenu(); };
 
@@ -215,7 +222,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     holdButton.onClick = [this] { if (! holdButton.getToggleState()) releaseAll(); };
     polyButton.setTooltip ("Eteint : aftertouch de canal (Dn). Allume : aftertouch polyphonique (An), envoye pour chaque note tenue.");
 
-    for (auto* b : { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton })
+    for (auto* b : { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &ccButton })
     {
         b->setLookAndFeel (look.get());
         addAndMakeVisible (b);
@@ -227,13 +234,14 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 MasterKeyboard::~MasterKeyboard()
 {
     stopTimer();
-    for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &velocity, &aftertouch })
+    for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &ccButton, &velocity, &aftertouch, &controller })
         c->setLookAndFeel (nullptr);
 }
 
 void MasterKeyboard::updateLabels()
 {
     channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
+    ccButton.setButtonText ("CC " + juce::String (ccNumber));
     repaint();
 }
 
@@ -304,6 +312,10 @@ void MasterKeyboard::showIncoming (const SysExMonitor::Entry& e)
     {
         externalHeld.reset();
         keys->repaint();
+    }
+    else if (status == 0xB0 && d1 == ccNumber)
+    {
+        controller.setValue (d2, juce::dontSendNotification);   // the slider follows the controller
     }
     else if (status == 0xD0)
     {
@@ -413,6 +425,32 @@ void MasterKeyboard::showChannelMenu()
     });
 }
 
+void MasterKeyboard::showCcMenu()
+{
+    struct Cc { int number; const char* name; };
+    static const Cc list[] = { { 16, "AC1 (defaut MU50)" }, { 1, "Modulation" }, { 2, "Souffle (Breath)" }, { 4, "Pedale (Foot)" },
+                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 17, "CC 17" }, { 18, "CC 18" },
+                               { 19, "CC 19" }, { 71, "Resonance" }, { 74, "Cutoff" }, { 91, "Reverb" }, { 93, "Chorus" },
+                               { 94, "Variation" } };
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (look.get());
+
+    for (const auto& c : list)
+        menu.addItem (c.number + 1, "CC " + juce::String (c.number) + "  " + c.name, true, c.number == ccNumber);
+
+    juce::Component::SafePointer<MasterKeyboard> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ccButton), [safe] (int result)
+    {
+        if (safe == nullptr || result <= 0)
+            return;
+
+        safe->ccNumber = result - 1;
+        safe->controller.setValue (0, juce::dontSendNotification);
+        safe->updateLabels();
+    });
+}
+
 void MasterKeyboard::paint (juce::Graphics& g)
 {
     // The case is painted by the editor; here only the printing and the LCD.
@@ -436,6 +474,7 @@ void MasterKeyboard::paint (juce::Graphics& g)
     label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()));
     label ("VELOCITE", velocity.getBounds());
     label ("AFTERTOUCH", aftertouch.getBounds());
+    label ("CONTROLEUR", ccButton.getBounds());
 
     g.setFont (FrontPanel::panelFont (10.0f));
     FrontPanel::paintEngraved (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
@@ -483,6 +522,12 @@ void MasterKeyboard::resized()
     velocity.setBounds (c.removeFromTop (22));
     c.removeFromTop (14);
     aftertouch.setBounds (c.removeFromTop (22));
+
+    c.removeFromTop (14);
+    auto row5 = c.removeFromTop (22);
+    ccButton.setBounds (row5.removeFromLeft (64));
+    row5.removeFromLeft (6);
+    controller.setBounds (row5);
 
     c.removeFromTop (8);
     auto row4 = c.removeFromTop (24);

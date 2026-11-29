@@ -31,7 +31,7 @@ public:
     // little LCD lists it. Message thread.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 196;
+    static constexpr int preferredHeight = 232;
 
 private:
     class Keys;
@@ -59,7 +59,10 @@ private:
 
     juce::TextButton channelButton, octaveDown { "-" }, octaveUp { "+" };
     juce::TextButton holdButton { "HOLD" }, polyButton { "POLY" };
-    juce::Slider velocity, aftertouch;
+    juce::Slider velocity, aftertouch, controller;
+    juce::TextButton ccButton;     // which CC the controller slider sends
+    int ccNumber = 16;             // 16 = AC1 by default on the MU50
+    void showCcMenu();
 
     // The little monitor: what the keyboard sent, newest first.
     std::deque<juce::String> sent;

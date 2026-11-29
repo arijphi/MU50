@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## AC1 audible tout de suite, curseur de contrôleur (0.19.3)
+
+- Changer une profondeur d'aftertouch, d'AC1 ou de molette (EDIT > AftTouch, EDIT > AC1, MW FMod/AMod) s'entend maintenant tout de suite si le contrôleur est déjà levé. Avant, il fallait rebouger le contrôleur.
+- Le clavier maître a un curseur CONTROLEUR : il envoie le CC choisi (CC 16 par défaut, c'est-à-dire l'AC1 du MU50 ; aussi modulation, souffle, CC 11...). Il suit aussi ce CC quand il arrive de l'extérieur.
+
 ## Saisie au clavier réparée, barres de l'écran réglables (0.19.2)
 
 - Le champ de saisie s'ouvre maintenant dans une petite fenêtre au-dessus de l'écran, qui prend le clavier. Dans Logic, les touches tapées allaient avant à Logic (les chiffres changeaient de Screenset) au lieu d'aller dans le champ.

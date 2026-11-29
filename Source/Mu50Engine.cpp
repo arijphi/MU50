@@ -969,6 +969,18 @@ void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
         case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x20:
             refreshPart (p); // vibrato, filter, MW depth: notes already playing follow
             break;
+        case 0x59:
+            ac1Value[(size_t) p] = 0;   // AC1 now listens to another CC: start from 0
+            [[fallthrough]];
+        case 0x21: case 0x22:           // MW filter / amplitude LFO depths
+        case 0x4D: case 0x4E: case 0x4F: case 0x50: case 0x51: case 0x52:   // CAT depths
+        case 0x53: case 0x54: case 0x55: case 0x56: case 0x57: case 0x58:   // PAT depths
+        case 0x5A: case 0x5B: case 0x5C: case 0x5D: case 0x5E: case 0x5F:   // AC1 depths
+            // a depth turned while the controller is already up is heard at once
+            applyVolume (p);
+            refreshPart (p);
+            reapplyExtraPitch (p);
+            break;
         default: break; // filter, EG, vibrato...: stored for the panel, not heard yet
     }
 }

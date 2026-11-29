@@ -433,11 +433,43 @@ void FrontPanel::renderDots (const Mu50Panel::Screen& s)
 
     const auto black = juce::Colours::black;
 
-    if (s.page != Mu50Panel::Page::play)
+    using P = Mu50Panel::Page;
+
+    if (s.page == P::menu || s.page == P::params || s.page == P::confirm || s.page == P::mode)
+    {
+        if (s.hasPartBars)
+        {
+            // Value of the parameter for each part, the selected part underlined.
+            g.setColour (black);
+
+            for (int p = 0; p < Mu50Engine::numParts; ++p)
+            {
+                const int x = 1 + p * 4;
+                const int h = 1 + juce::roundToInt (s.partBars[(size_t) p] * 23.0f);
+                g.fillRect (x, 25 - h, 3, h);
+
+                if (p == s.part)
+                    g.fillRect (x, 27, 3, 2);
+                else
+                    g.fillRect (x + 1, 28, 1, 1);
+            }
+        }
+        else
+        {
+            text (s.leftTitle, 1, 0, 64, 14, 11.0f, black);
+            text (s.leftSub, 1, 15, 64, 14, 9.5f, black);
+        }
+
+        text (s.line1, 68, 0, 64, 14, 11.5f, black);
+        text (s.line2, 68, 15, 64, 14, 11.5f, black);
+        return;
+    }
+
+    if (s.page != P::play)
     {
         // Message pages use the whole dot matrix.
         text (s.messageTitle, 1, 0, dotsWide - 2, 13, 11.0f, black);
-        text (s.message, 1, 16, dotsWide - 2, 12, s.page == Mu50Panel::Page::sysex ? 8.5f : 9.0f, black);
+        text (s.message, 1, 16, dotsWide - 2, 12, s.page == P::sysex ? 8.5f : 9.0f, black);
         return;
     }
 

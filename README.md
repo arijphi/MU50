@@ -19,6 +19,15 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Étape 4 : les menus EDIT, EFFECT, UTIL et MODE
+
+- **EDIT** : menu de la partie choisie : Filter (Cutoff, Resonanc), EG (Attack, Decay, Release, EG de hauteur), Vibrato (VibRate, VibDepth, VibDelay), Others (Detune, PartMode, Mono/Pol, ElemRsv, VelDepth, VelOfst, NoteLmtL/H, PortaSw, PortaTm, VelLmtL/H, DryLevel, PB Pitch, MW PMod, MW FMod). À gauche de l'écran, une barre par partie montre la valeur du paramètre pour les 16 parties.
+- **EFFECT** : Reverb (type, retour, pan), Chorus (type, retour, pan, envoi vers la reverb), Variation (type, connexion Ins/Sys, partie, retour, pan, envois). PART – / + passe d'un effet à l'autre.
+- **UTIL** : System (M.Tune, DevNo.), Init (Init All, confirmé par ENTER), DumpOut et Demo (pas émulés).
+- **MODE** : XG, TG300B, C/M, DOC ; ENTER valide et réinitialise le module. PERFORM n'est pas émulé.
+- Dans un menu : SELECT ou VALUE choisit, ENTER ouvre, EXIT revient. Dans les paramètres : double-clic sur ENTER montre le SysEx, comme en PLAY.
+- Pour l'instant, filtre, enveloppe, vibrato, portamento et effets sont mémorisés et affichés, mais ne changent pas encore le son. Detune, M.Tune et PB Pitch agissent déjà.
+
 ## Étape 3 : la façade et le mode PLAY
 
 La fenêtre montre la façade du MU50 : écran LCD, boutons, bouton de volume POWER/VOL.
@@ -29,7 +38,7 @@ La fenêtre montre la façade du MU50 : écran LCD, boutons, bouton de volume PO
 - **MUTE/SOLO** : chaque appui fait muet → solo → normal pour la partie choisie.
 - **Double-clic sur ENTER** : affiche le message MIDI du paramètre (SysEx XG, ou control change pour l'expression). EXIT revient. Le bouton « Copier » met ce message dans le presse-papiers.
 - Chaque réglage fait sur la façade passe par le même message SysEx que celui affiché : la façade et les SysEx externes suivent exactement le même chemin.
-- EDIT, EFFECT, UTIL et MODE arrivent à l'étape 4.
+- Le moniteur MIDI, sous la façade, est replié au départ : clic sur « ▸ Moniteur MIDI » pour l'ouvrir.
 
 ## Étape 2 : le son
 

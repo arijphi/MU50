@@ -12,6 +12,35 @@ namespace
     {
         return pan == 0 ? 64 : juce::jlimit (0, 127, pan); // 0 = "random": centre for now
     }
+
+    // XG Multi Part defaults (08 pp ll), for the addresses the panel shows.
+    int partDefault (int p, int ll) noexcept
+    {
+        switch (ll)
+        {
+            case 0x00: return 2;                       // element reserve
+            case 0x04: return p;                       // receive channel
+            case 0x05: return 1;                       // poly
+            case 0x07: return p == drumChannelDefault ? 1 : 0;
+            case 0x01: return p == drumChannelDefault ? 127 : 0;
+            case 0x09: return 0x08;                    // detune MSB nibble (0x80 = 0 Hz)
+            case 0x0A: return 0x00;
+            case 0x0B: return 100;
+            case 0x0C: case 0x0D: case 0x0E: return 64;
+            case 0x10: return 127;                     // note limit high
+            case 0x11: return 127;                     // dry level
+            case 0x13: return 40;                      // reverb send
+            case 0x08: return 0x40;
+            case 0x20: return 0x0A;                    // MW LFO pitch mod depth
+            case 0x23: return 0x42;                    // pitch bend: +2 semitones
+            case 0x6D: return 1;                       // velocity limit low
+            case 0x6E: return 127;
+            default:
+                if ((ll >= 0x15 && ll <= 0x1F) || (ll >= 0x24 && ll <= 0x26) || (ll >= 0x69 && ll <= 0x6C))
+                    return 0x40;                       // offsets and +/- controls
+                return 0;
+        }
+    }
 }
 
 Mu50Engine::Mu50Engine()
@@ -20,7 +49,12 @@ Mu50Engine::Mu50Engine()
         keys.fill (-1);
 
     for (int p = 0; p < numParts; ++p)
+    {
         parts[(size_t) p].receiveChannel = p;
+        resetRawDefaults (p);
+    }
+
+    resetEffectAndSystemDefaults();
 }
 
 Mu50Engine::~Mu50Engine()
@@ -206,6 +240,14 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
         return;
     }
 
+    // GS Reset (TG300B mode): F0 41 dd 42 12 40 00 7F 00 41 F7
+    if (n >= 11 && d[1] == 0x41 && d[3] == 0x42 && d[4] == 0x12
+        && d[5] == 0x40 && d[6] == 0x00 && d[7] == 0x7F && d[8] == 0x00)
+    {
+        resetAll();
+        return;
+    }
+
     // XG parameter change: F0 43 1n 4C hh mm ll dd [dd...] F7
     if (n >= 9 && d[1] == 0x43 && (d[2] & 0xF0) == 0x10 && d[3] == 0x4C && d[n - 1] == 0xF7)
     {
@@ -217,14 +259,8 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
         const int hh = d[4], mm = d[5], ll = d[6];
         const int numData = n - 8;
 
-        // Effect types are 2-byte values (MSB, LSB) at a single address.
-        if (hh == 0x02 && mm == 0x01 && numData == 2)
-        {
-            setXgParameter (hh, mm, ll, (d[7] << 7) | d[8]);
-            return;
-        }
-
-        // Otherwise consecutive bytes go to consecutive addresses.
+        // Consecutive bytes go to consecutive addresses (effect type MSB/LSB,
+        // detune nibbles, master tune nibbles...).
         for (int i = 0; i < numData; ++i)
             setXgParameter (hh, mm, ll + i, d[7 + i]);
     }
@@ -234,13 +270,20 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
 {
     if (hh == 0x00 && mm == 0x00)          // System
     {
+        if (ll < 0x7E)
+            systemRaw[(size_t) ll] = value;
+
         switch (ll)
         {
             case 0x04: masterVolume = value; applyMasterVolume(); break;
             case 0x06: masterTranspose = juce::jlimit (0x28, 0x58, value); break;
             case 0x7E: resetAll(); break;  // XG System On
             case 0x7F: resetAll(); break;  // All Parameter Reset
-            default: break;                // master tune: later
+            case 0x00: case 0x01: case 0x02: case 0x03:      // master tune nibbles
+                for (int p = 0; p < numParts; ++p)
+                    applyTuning (p);
+                break;
+            default: break;
         }
         return;
     }
@@ -253,12 +296,14 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
 
     if (hh == 0x02 && mm == 0x01)          // Effect 1
     {
+        effectRaw[(size_t) (ll & 0x7F)] = value;
+
         switch (ll)
         {
             case 0x0C: reverbReturn = value; break;
             case 0x2C: chorusReturn = value; break;
             case 0x56: variationReturn = value; break;
-            default: break; // effect types and parameters: later steps
+            default: break; // effect sound: later step
         }
         return;
     }
@@ -269,9 +314,13 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
 void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
 {
     auto& part = parts[(size_t) p];
+    partRaw[(size_t) p][(size_t) (ll & 0x7F)] = value;
 
     switch (ll)
     {
+        case 0x09:
+        case 0x0A: applyTuning (p); break;
+        case 0x23: applyPitchBendRange (p); break;
         case 0x01: part.bankMsb = value; applyVoice (p); break;
         case 0x02: part.bankLsb = value; applyVoice (p); break;
         case 0x03: part.program = value; applyVoice (p); break;
@@ -285,13 +334,16 @@ void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
         case 0x12: part.chorusSend = value; break;
         case 0x13: part.reverbSend = value; break;
         case 0x14: part.variationSend = value; break;
-        default: break; // filter, EG, vibrato...: later steps
+        default: break; // filter, EG, vibrato...: stored for the panel, not heard yet
     }
 }
 
 //==============================================================================
 void Mu50Engine::applyMutes() noexcept
 {
+    if (resetRequested.exchange (false))
+        resetAll();
+
     const auto mask = muteMask.load();
 
     if (mask == appliedMuteMask)
@@ -315,6 +367,7 @@ void Mu50Engine::resetAll() noexcept
     reverbReturn = 0x40;
     chorusReturn = 0x40;
     variationReturn = 0x40;
+    resetEffectAndSystemDefaults();
 
     for (int p = 0; p < numParts; ++p)
         resetPart (p);
@@ -340,6 +393,7 @@ void Mu50Engine::resetPart (int p) noexcept
     part.chorusSend = 0;
     part.reverbSend = 40;
     part.variationSend = 0;
+    resetRawDefaults (p);
 
     playingKey[(size_t) p].fill (-1);
 
@@ -352,6 +406,56 @@ void Mu50Engine::resetPart (int p) noexcept
     applyVoice (p);
     applyVolume (p);
     applyPan (p);
+    applyTuning (p);
+    applyPitchBendRange (p);
+}
+
+void Mu50Engine::resetRawDefaults (int p) noexcept
+{
+    for (int ll = 0; ll < 128; ++ll)
+        partRaw[(size_t) p][(size_t) ll] = partDefault (p, ll);
+}
+
+void Mu50Engine::resetEffectAndSystemDefaults() noexcept
+{
+    for (auto& v : effectRaw) v = 0;
+    for (auto& v : systemRaw) v = 0;
+
+    // Master tune 00 04 00 00 = 0 cents, master volume 127, transpose 0
+    systemRaw[0x01] = 0x04;
+    systemRaw[0x04] = 127;
+    systemRaw[0x06] = 0x40;
+
+    // Reverb Hall1, Chorus Chorus1, Variation Delay L,C,R
+    effectRaw[0x00] = 0x01; effectRaw[0x0C] = 0x40; effectRaw[0x0D] = 0x40;
+    effectRaw[0x20] = 0x41; effectRaw[0x2C] = 0x40; effectRaw[0x2D] = 0x40;
+    effectRaw[0x40] = 0x05; effectRaw[0x56] = 0x40; effectRaw[0x57] = 0x40;
+    effectRaw[0x5A] = 0x00;  // insertion
+    effectRaw[0x5B] = 0x7F;  // variation part: off
+}
+
+void Mu50Engine::applyTuning (int p) noexcept
+{
+    if (synth == nullptr)
+        return;
+
+    // Master tune: 4 nibbles, 0x0400 = 0, 1 step = 0.1 cent.
+    const int mt = (systemRaw[0].load() << 12) | (systemRaw[1].load() << 8)
+                 | (systemRaw[2].load() << 4) | systemRaw[3].load();
+    const double masterCents = (mt - 1024) * 0.1;
+
+    // Detune: 2 nibbles, 0x80 = 0, 1 step = 0.1 Hz (taken at A = 440 Hz).
+    const int dt = (partRaw[(size_t) p][0x09].load() << 4) | partRaw[(size_t) p][0x0A].load();
+    const double hz = (dt - 128) * 0.1;
+    const double detuneCents = 1200.0 * std::log2 ((440.0 + hz) / 440.0);
+
+    tsf_channel_set_tuning (synth, p, (float) ((masterCents + detuneCents) / 100.0));
+}
+
+void Mu50Engine::applyPitchBendRange (int p) noexcept
+{
+    if (synth != nullptr)
+        tsf_channel_set_pitchrange (synth, p, (float) juce::jlimit (0, 24, partRaw[(size_t) p][0x23].load() - 0x40));
 }
 
 void Mu50Engine::applyVoice (int p) noexcept

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Mu50Engine.h"
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -36,7 +37,10 @@ public:
     void pressValue (int delta);     // -1 / +1 (x10 when fast)
 
     // What the LCD shows.
-    enum class Page { play, sysex, notYet };
+    // play: Multi Play page. menu: list of an EDIT / EFFECT / UTIL mode.
+    // params: the parameters of one menu item. confirm: "are you sure?".
+    // mode: Sound Module mode choice. sysex / info: full-screen messages.
+    enum class Page { play, sysex, info, menu, params, confirm, mode };
 
     struct Screen
     {
@@ -63,8 +67,14 @@ public:
         // Which segment icon the selected parameter belongs to:
         // "MIDI", "BANK", "VOL", "EXP", "PAN", "REV", "CHO", "VAR", "KEY", or "" (All Part).
         juce::String selectedIcon;
-        juce::String message;            // SysEx page: "F0 43 10 4C ..."; notYet page: text
+        juce::String message;            // SysEx page: "F0 43 10 4C ..."; info page: text
         juce::String messageTitle;
+
+        // menu / params / confirm / mode pages: left block and two text lines.
+        juce::String leftTitle, leftSub;
+        juce::String line1, line2;
+        bool hasPartBars = false;        // params page of a per-part parameter
+        std::array<float, 16> partBars {};
     };
 
     Screen getScreen() const;
@@ -74,6 +84,29 @@ public:
     juce::String getCurrentMessageHex() const;
 
     static juce::String toHex (const Bytes& bytes);
+
+    // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
+    enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
+                     revType, choType, varType, varConnect, varPart, pan, devNo };
+
+    struct EditParam
+    {
+        const char* name;   // LCD name, at most 8 characters
+        int hh, mm, ll;     // XG address; mm = -1: the selected part; hh = -1: not a MIDI parameter
+        int min, max;
+        Fmt fmt;
+    };
+
+    enum class ItemKind { params, initialize, notEmulated };
+
+    struct MenuItem
+    {
+        const char* name;
+        ItemKind kind;
+        std::vector<EditParam> params;
+    };
+
+    enum class Area { edit, effect, util };
 
 private:
     enum class Param { rcvCh, bank, program, volume, expression, pan, revSend, choSend, varSend, noteShift,
@@ -96,8 +129,30 @@ private:
     Mu50Engine& engine;
     std::function<void (const Bytes&)> send;
 
+    // EDIT / EFFECT / UTIL
+    static const std::vector<MenuItem>& menuFor (Area);
+    static juce::String areaName (Area);
+    const MenuItem& currentItem() const;
+    const EditParam& currentEditParam() const;
+    int getEditValue (const EditParam&, int partIndex) const;
+    int getEditValue (const EditParam& p) const { return getEditValue (p, part); }
+    void setEditValue (const EditParam&, int value);
+    Bytes editMessage (const EditParam&, int value) const;
+    juce::String formatEdit (const EditParam&, int value) const;
+    void openArea (Area);
+    void showInfo (const juce::String& title, const juce::String& text);
+
     Page page = Page::play;
-    juce::String notYetText;
+    Area area = Area::edit;
+    std::array<int, 3> menuIndex {};
+    std::array<std::array<int, 8>, 3> paramIndex {};
+    Page sysexReturnPage = Page::play;
+    Page infoReturnPage = Page::play;
+    juce::String infoTitle, infoText;
+
+    // Sound Module mode
+    int soundModuleMode = 0;       // 0 XG, 1 TG300B, 2 C/M, 3 DOC
+    int modeCursor = 0;
     bool allPart = false;
     int part = 0;
     int singleParamIndex = 3;   // Volume, like the real unit after power-on
@@ -114,4 +169,7 @@ private:
     // Remember what was just sent so fast repeated presses build on it.
     struct Pending { int part = -1; Param param = Param::volume; int value = 0; juce::uint32 time = 0; };
     Pending pending;
+
+    struct PendingEdit { int part = -1; const EditParam* param = nullptr; int value = 0; juce::uint32 time = 0; };
+    PendingEdit pendingEdit;
 };

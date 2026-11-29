@@ -57,7 +57,8 @@ public:
     void handleMidi (const juce::uint8* data, int size) noexcept;
     void render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept;
 
-    // Audio thread, once per block: silences parts that have just been muted.
+    // Audio thread, once per block: silences parts that have just been muted,
+    // and carries out a reset asked for by the front panel.
     void applyMutes() noexcept;
 
     // XG System On / GM System On: every part back to its default.
@@ -69,6 +70,16 @@ public:
     int getReverbReturn() const noexcept { return reverbReturn.load(); }
     int getChorusReturn() const noexcept { return chorusReturn.load(); }
     int getVariationReturn() const noexcept { return variationReturn.load(); }
+
+    // Raw XG parameter values as last received, for the EDIT / EFFECT / UTIL
+    // pages: Multi Part (08 pp ll), Effect 1 (02 01 ll) and System (00 00 ll).
+    int getPartRaw (int partIndex, int ll) const noexcept   { return partRaw[(size_t) partIndex][(size_t) (ll & 0x7F)].load(); }
+    int getEffectRaw (int ll) const noexcept                { return effectRaw[(size_t) (ll & 0x7F)].load(); }
+    int getSystemRaw (int ll) const noexcept                { return systemRaw[(size_t) (ll & 0x7F)].load(); }
+
+    // Front panel "Initialize" and MODE change: everything back to defaults,
+    // done by the audio thread at its next block.
+    std::atomic<bool> resetRequested { false };
 
     // Device number (front panel "DevNo."): 0-15, or 16 = "all".
     // XG SysEx whose device number does not match is ignored, like the real unit.
@@ -95,6 +106,10 @@ private:
     void applyVolume (int partIndex) noexcept;
     void applyPan (int partIndex) noexcept;
     void applyMasterVolume() noexcept;
+    void applyTuning (int partIndex) noexcept;  // master tune + part detune
+    void applyPitchBendRange (int partIndex) noexcept;
+    void resetRawDefaults (int partIndex) noexcept;
+    void resetEffectAndSystemDefaults() noexcept;
 
     tsf* synth = nullptr;
     juce::String soundFontName;
@@ -107,6 +122,11 @@ private:
     std::atomic<int> chorusReturn { 0x40 };
     std::atomic<int> variationReturn { 0x40 };
     juce::uint32 appliedMuteMask = 0; // audio thread only
+
+    using RawBlock = std::array<std::atomic<int>, 128>;
+    std::array<RawBlock, numParts> partRaw;
+    RawBlock effectRaw;
+    RawBlock systemRaw;
 
     // Which key each part actually started for each incoming key, so that
     // a note-off still finds its note after a note-shift change.

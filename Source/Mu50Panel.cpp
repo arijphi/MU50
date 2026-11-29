@@ -17,6 +17,148 @@ namespace
     {
         return v > 0 ? "+" + juce::String (v) : juce::String (v);
     }
+
+    struct EffectType { int msb, lsb; const char* name; };
+
+    const std::vector<EffectType> reverbTypes {
+        { 0x00, 0, "NoEffect" }, { 0x01, 0, "Hall1" }, { 0x01, 1, "Hall2" }, { 0x02, 0, "Room1" },
+        { 0x02, 1, "Room2" }, { 0x02, 2, "Room3" }, { 0x03, 0, "Stage1" }, { 0x03, 1, "Stage2" },
+        { 0x04, 0, "Plate" }, { 0x10, 0, "WhiteRm" }, { 0x11, 0, "Tunnel" }, { 0x13, 0, "Basement" } };
+
+    const std::vector<EffectType> chorusTypes {
+        { 0x00, 0, "NoEffect" }, { 0x41, 0, "Chorus1" }, { 0x41, 1, "Chorus2" }, { 0x41, 2, "Chorus3" },
+        { 0x42, 0, "Celeste1" }, { 0x42, 1, "Celeste2" }, { 0x42, 2, "Celeste3" },
+        { 0x43, 0, "Flanger1" }, { 0x43, 1, "Flanger2" } };
+
+    const std::vector<EffectType> variationTypes {
+        { 0x00, 0, "NoEffect" }, { 0x01, 0, "Hall1" }, { 0x01, 1, "Hall2" }, { 0x02, 0, "Room1" },
+        { 0x02, 1, "Room2" }, { 0x02, 2, "Room3" }, { 0x03, 0, "Stage1" }, { 0x03, 1, "Stage2" },
+        { 0x04, 0, "Plate" }, { 0x05, 0, "DelayLCR" }, { 0x06, 0, "DelayLR" }, { 0x07, 0, "Echo" },
+        { 0x08, 0, "CrossDly" }, { 0x09, 0, "ER1" }, { 0x09, 1, "ER2" }, { 0x0A, 0, "GateRev" },
+        { 0x0B, 0, "RevsGate" }, { 0x14, 0, "Karaoke1" }, { 0x14, 1, "Karaoke2" }, { 0x14, 2, "Karaoke3" },
+        { 0x41, 0, "Chorus1" }, { 0x41, 1, "Chorus2" }, { 0x41, 2, "Chorus3" }, { 0x42, 0, "Celeste1" },
+        { 0x42, 1, "Celeste2" }, { 0x42, 2, "Celeste3" }, { 0x43, 0, "Flanger1" }, { 0x43, 1, "Flanger2" },
+        { 0x44, 0, "Symphonc" }, { 0x45, 0, "Rotary" }, { 0x46, 0, "Tremolo" }, { 0x47, 0, "AutoPan" },
+        { 0x48, 0, "Phaser" }, { 0x49, 0, "Distortn" }, { 0x4A, 0, "OverDrv" }, { 0x4B, 0, "AmpSim" },
+        { 0x4C, 0, "3BandEQ" }, { 0x4D, 0, "2BandEQ" }, { 0x4E, 0, "AutoWah" }, { 0x40, 0, "Thru" } };
+
+    const std::vector<EffectType>* typeList (Mu50Panel::Fmt f)
+    {
+        switch (f)
+        {
+            case Mu50Panel::Fmt::revType: return &reverbTypes;
+            case Mu50Panel::Fmt::choType: return &chorusTypes;
+            case Mu50Panel::Fmt::varType: return &variationTypes;
+            default:                      return nullptr;
+        }
+    }
+
+    juce::String noteName (int n)
+    {
+        static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        return juce::String (names[n % 12]) + juce::String (n / 12 - 2);
+    }
+
+    juce::String tenths (int v)  // -12.8 / +0.0 / +12.7
+    {
+        const juce::String sign = v < 0 ? "-" : "+";
+        const int a = std::abs (v);
+        return sign + juce::String (a / 10) + "." + juce::String (a % 10);
+    }
+
+    const char* const modeNames[] = { "XG", "TG300B", "C/M", "DOC", "PERFORM" };
+    constexpr int numModes = 5;
+}
+
+//==============================================================================
+// Menus of the EDIT, EFFECT and UTIL modes, after the MU50 owner's manual.
+// Addresses and ranges follow the XG specification.
+const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuFor (Area a)
+{
+    using F = Fmt;
+    constexpr int sel = -1; // the selected part
+
+    static const std::vector<MenuItem> edit {
+        { "Filter", ItemKind::params, {
+            { "Cutoff",   0x08, sel, 0x18, 0, 127, F::signed64 },
+            { "Resonanc", 0x08, sel, 0x19, 0, 127, F::signed64 } } },
+        { "EG", ItemKind::params, {
+            { "Attack",   0x08, sel, 0x1A, 0, 127, F::signed64 },
+            { "Decay",    0x08, sel, 0x1B, 0, 127, F::signed64 },
+            { "Release",  0x08, sel, 0x1C, 0, 127, F::signed64 },
+            { "PEGInLvl", 0x08, sel, 0x69, 0, 127, F::signed64 },
+            { "PEGAtkTm", 0x08, sel, 0x6A, 0, 127, F::signed64 },
+            { "PEGRlLvl", 0x08, sel, 0x6B, 0, 127, F::signed64 },
+            { "PEGRlTm",  0x08, sel, 0x6C, 0, 127, F::signed64 } } },
+        { "Vibrato", ItemKind::params, {
+            { "VibRate",  0x08, sel, 0x15, 0, 127, F::signed64 },
+            { "VibDepth", 0x08, sel, 0x16, 0, 127, F::signed64 },
+            { "VibDelay", 0x08, sel, 0x17, 0, 127, F::signed64 } } },
+        { "Others", ItemKind::params, {
+            { "Detune",   0x08, sel, 0x09, 0, 255, F::detune },
+            { "PartMode", 0x08, sel, 0x07, 0, 3,   F::partMode },
+            { "Mono/Pol", 0x08, sel, 0x05, 0, 1,   F::monoPoly },
+            { "ElemRsv",  0x08, sel, 0x00, 0, 32,  F::plain },
+            { "VelDepth", 0x08, sel, 0x0C, 0, 127, F::plain },
+            { "VelOfst",  0x08, sel, 0x0D, 0, 127, F::plain },
+            { "NoteLmtL", 0x08, sel, 0x0F, 0, 127, F::note },
+            { "NoteLmtH", 0x08, sel, 0x10, 0, 127, F::note },
+            { "PortaSw",  0x08, sel, 0x67, 0, 1,   F::onOff },
+            { "PortaTm",  0x08, sel, 0x68, 0, 127, F::plain },
+            { "VelLmtL",  0x08, sel, 0x6D, 1, 127, F::plain },
+            { "VelLmtH",  0x08, sel, 0x6E, 1, 127, F::plain },
+            { "DryLevel", 0x08, sel, 0x11, 0, 127, F::plain },
+            { "PB Pitch", 0x08, sel, 0x23, 0x28, 0x58, F::semis },
+            { "MW PMod",  0x08, sel, 0x20, 0, 127, F::plain },
+            { "MW FMod",  0x08, sel, 0x21, 0, 127, F::plain } } } };
+
+    static const std::vector<MenuItem> effect {
+        { "Reverb", ItemKind::params, {
+            { "RevType",  0x02, 0x01, 0x00, 0, (int) reverbTypes.size() - 1, F::revType },
+            { "RevRtn",   0x02, 0x01, 0x0C, 0, 127, F::plain },
+            { "RevPan",   0x02, 0x01, 0x0D, 1, 127, F::pan } } },
+        { "Chorus", ItemKind::params, {
+            { "ChoType",  0x02, 0x01, 0x20, 0, (int) chorusTypes.size() - 1, F::choType },
+            { "ChoRtn",   0x02, 0x01, 0x2C, 0, 127, F::plain },
+            { "ChoPan",   0x02, 0x01, 0x2D, 1, 127, F::pan },
+            { "Cho>Rev",  0x02, 0x01, 0x2E, 0, 127, F::plain } } },
+        { "Variatn", ItemKind::params, {
+            { "VarType",  0x02, 0x01, 0x40, 0, (int) variationTypes.size() - 1, F::varType },
+            { "VarConn",  0x02, 0x01, 0x5A, 0, 1,   F::varConnect },
+            { "VarPart",  0x02, 0x01, 0x5B, 0, 16,  F::varPart },
+            { "VarRtn",   0x02, 0x01, 0x56, 0, 127, F::plain },
+            { "VarPan",   0x02, 0x01, 0x57, 1, 127, F::pan },
+            { "Var>Rev",  0x02, 0x01, 0x58, 0, 127, F::plain },
+            { "Var>Cho",  0x02, 0x01, 0x59, 0, 127, F::plain } } } };
+
+    static const std::vector<MenuItem> util {
+        { "System", ItemKind::params, {
+            { "M.Tune",   0x00, 0x00, 0x00, 0, 2047, F::masterTune },
+            { "DevNo.",   -1,   0,    0,    0, 16,   F::devNo } } },
+        { "DumpOut",  ItemKind::notEmulated, {} },
+        { "Init",     ItemKind::initialize, {} },
+        { "Demo",     ItemKind::notEmulated, {} } };
+
+    switch (a)
+    {
+        case Area::edit:   return edit;
+        case Area::effect: return effect;
+        case Area::util:   return util;
+    }
+
+    return edit;
+}
+
+juce::String Mu50Panel::areaName (Area a)
+{
+    switch (a)
+    {
+        case Area::edit:   return "EDIT";
+        case Area::effect: return "EFFECT";
+        case Area::util:   return "UTIL";
+    }
+
+    return {};
 }
 
 Mu50Panel::Mu50Panel (Mu50Engine& e, std::function<void (const Bytes&)> sendToEngine)
@@ -210,15 +352,191 @@ void Mu50Panel::setValue (Param p, int v)
 }
 
 //==============================================================================
+const Mu50Panel::MenuItem& Mu50Panel::currentItem() const
+{
+    const auto& menu = menuFor (area);
+    return menu[(size_t) juce::jlimit (0, (int) menu.size() - 1, menuIndex[(size_t) area])];
+}
+
+const Mu50Panel::EditParam& Mu50Panel::currentEditParam() const
+{
+    const auto& params = currentItem().params;
+    const int index = paramIndex[(size_t) area][(size_t) menuIndex[(size_t) area]];
+    return params[(size_t) juce::jlimit (0, (int) params.size() - 1, index)];
+}
+
+int Mu50Panel::getEditValue (const EditParam& p, int partIndex) const
+{
+    if (pendingEdit.param == &p && (p.mm != -1 || pendingEdit.part == partIndex)
+        && juce::Time::getMillisecondCounter() - pendingEdit.time < pendingMs)
+        return pendingEdit.value;
+
+    if (p.fmt == Fmt::devNo)
+        return engine.deviceNumber.load();
+
+    if (p.hh == 0x00)
+    {
+        if (p.fmt == Fmt::masterTune)
+            return (engine.getSystemRaw (0) << 12) | (engine.getSystemRaw (1) << 8)
+                 | (engine.getSystemRaw (2) << 4) | engine.getSystemRaw (3);
+
+        return engine.getSystemRaw (p.ll);
+    }
+
+    if (p.hh == 0x02)
+    {
+        if (auto* types = typeList (p.fmt))
+        {
+            const int msb = engine.getEffectRaw (p.ll), lsb = engine.getEffectRaw (p.ll + 1);
+
+            for (size_t i = 0; i < types->size(); ++i)
+                if ((*types)[i].msb == msb && (*types)[i].lsb == lsb)
+                    return (int) i;
+
+            return 0; // unknown type: shown as the first entry
+        }
+
+        const int v = engine.getEffectRaw (p.ll);
+        return p.fmt == Fmt::varPart ? (v > 15 ? 16 : v) : v;
+    }
+
+    // Multi Part. A few parameters also change through ordinary MIDI messages:
+    // read them from the engine's live values.
+    const auto& pt = engine.getPart (partIndex);
+
+    switch (p.ll)
+    {
+        case 0x05: return pt.monoPoly.load();
+        case 0x07: return pt.partMode.load();
+        case 0x11: return pt.dryLevel.load();
+        case 0x09: return (engine.getPartRaw (partIndex, 0x09) << 4) | engine.getPartRaw (partIndex, 0x0A);
+        default:   return engine.getPartRaw (partIndex, p.ll);
+    }
+}
+
+Mu50Panel::Bytes Mu50Panel::editMessage (const EditParam& p, int v) const
+{
+    if (p.hh < 0)
+        return {};
+
+    const int mm = p.mm < 0 ? part : p.mm;
+    auto bytes = xg (p.hh, mm, p.ll, v);
+    bytes.pop_back(); // F7
+    bytes.pop_back(); // the single data byte, replaced below if needed
+
+    switch (p.fmt)
+    {
+        case Fmt::detune:      // two nibbles at 09 and 0A
+            bytes.push_back ((juce::uint8) ((v >> 4) & 0x0F));
+            bytes.push_back ((juce::uint8) (v & 0x0F));
+            break;
+
+        case Fmt::masterTune:  // four nibbles at 00..03
+            for (int shift : { 12, 8, 4, 0 })
+                bytes.push_back ((juce::uint8) ((v >> shift) & 0x0F));
+            break;
+
+        case Fmt::revType:
+        case Fmt::choType:
+        case Fmt::varType:     // type MSB and LSB
+        {
+            const auto& t = (*typeList (p.fmt))[(size_t) v];
+            bytes.push_back ((juce::uint8) t.msb);
+            bytes.push_back ((juce::uint8) t.lsb);
+            break;
+        }
+
+        case Fmt::varPart:
+            bytes.push_back ((juce::uint8) (v >= 16 ? 0x7F : v));
+            break;
+
+        default:
+            bytes.push_back ((juce::uint8) (v & 0x7F));
+            break;
+    }
+
+    bytes.push_back (0xF7);
+    return bytes;
+}
+
+void Mu50Panel::setEditValue (const EditParam& p, int v)
+{
+    v = juce::jlimit (p.min, p.max, v);
+
+    if (p.fmt == Fmt::devNo)
+    {
+        engine.deviceNumber = v;
+        return;
+    }
+
+    pendingEdit = { part, &p, v, juce::Time::getMillisecondCounter() };
+    send (editMessage (p, v));
+}
+
+juce::String Mu50Panel::formatEdit (const EditParam& p, int v) const
+{
+    switch (p.fmt)
+    {
+        case Fmt::plain:      return juce::String (v);
+        case Fmt::signed64:   return signedValue (v - 64);
+        case Fmt::semis:      return signedValue (v - 0x40);
+        case Fmt::onOff:      return v != 0 ? "on" : "off";
+        case Fmt::monoPoly:   return v == 0 ? "mono" : "poly";
+        case Fmt::varConnect: return v == 0 ? "Ins" : "Sys";
+        case Fmt::varPart:    return v >= 16 ? "off" : juce::String (v + 1);
+        case Fmt::devNo:      return v >= deviceAll ? "all" : juce::String (v + 1);
+        case Fmt::note:       return noteName (v);
+        case Fmt::detune:     return tenths (v - 128) + "Hz";
+        case Fmt::masterTune: return tenths (v - 1024);
+        case Fmt::pan:        return v == 64 ? "C" : v < 64 ? "L" + juce::String (64 - v) : "R" + juce::String (v - 64);
+        case Fmt::partMode:
+        {
+            static const char* modes[] = { "Normal", "Drum", "DrumS1", "DrumS2" };
+            return modes[juce::jlimit (0, 3, v)];
+        }
+        case Fmt::revType:
+        case Fmt::choType:
+        case Fmt::varType:    return (*typeList (p.fmt))[(size_t) v].name;
+    }
+
+    return juce::String (v);
+}
+
+void Mu50Panel::openArea (Area a)
+{
+    area = a;
+    page = Page::menu;
+    lastEnterTime = 0;
+}
+
+void Mu50Panel::showInfo (const juce::String& title, const juce::String& text)
+{
+    infoReturnPage = page;
+    infoTitle = title;
+    infoText = text;
+    page = Page::info;
+}
+
+//==============================================================================
 void Mu50Panel::pressPlay()
 {
     page = Page::play;
 }
 
-void Mu50Panel::pressEdit()   { page = Page::notYet; notYetText = "EDIT"; }
-void Mu50Panel::pressEffect() { page = Page::notYet; notYetText = "EFFECT"; }
-void Mu50Panel::pressUtil()   { page = Page::notYet; notYetText = "UTIL"; }
-void Mu50Panel::pressMode()   { page = Page::notYet; notYetText = "MODE"; }
+void Mu50Panel::pressEdit()
+{
+    allPart = false;
+    openArea (Area::edit);
+}
+
+void Mu50Panel::pressEffect() { openArea (Area::effect); }
+void Mu50Panel::pressUtil()   { openArea (Area::util); }
+
+void Mu50Panel::pressMode()
+{
+    modeCursor = soundModuleMode;
+    page = Page::mode;
+}
 
 void Mu50Panel::pressMuteSolo()
 {
@@ -250,31 +568,93 @@ void Mu50Panel::pressEnter()
 {
     const auto now = juce::Time::getMillisecondCounter();
 
-    if (page == Page::play && lastEnterTime != 0 && now - lastEnterTime < doublePressMs)
+    switch (page)
     {
-        sysexPageHex = getCurrentMessageHex();
-        page = Page::sysex;
-        lastEnterTime = 0;
-        return;
-    }
+        case Page::play:
+        case Page::params:
+            if (lastEnterTime != 0 && now - lastEnterTime < doublePressMs)
+            {
+                sysexPageHex = getCurrentMessageHex();
+                sysexReturnPage = page;
+                page = Page::sysex;
+                lastEnterTime = 0;
+                return;
+            }
 
-    lastEnterTime = now;
+            lastEnterTime = now;
+            return;
+
+        case Page::menu:
+        {
+            const auto& item = currentItem();
+            lastEnterTime = 0;
+
+            if (item.kind == ItemKind::params)
+                page = Page::params;
+            else if (item.kind == ItemKind::initialize)
+                page = Page::confirm;
+            else
+                showInfo (item.name, "Pas emule ici");
+            return;
+        }
+
+        case Page::confirm:
+            engine.resetRequested = true;
+            page = Page::menu;
+            showInfo ("Init All", "Termine !");
+            return;
+
+        case Page::mode:
+            if (modeCursor == 4)
+            {
+                showInfo ("PERFORM", "Pas encore emule");
+                return;
+            }
+
+            soundModuleMode = modeCursor;
+            engine.resetRequested = true; // a mode change re-initialises the unit
+            page = Page::play;
+            return;
+
+        case Page::sysex:
+        case Page::info:
+            return;
+    }
 }
 
 void Mu50Panel::pressExit()
 {
-    if (page != Page::play)
+    switch (page)
     {
-        page = Page::play;
-        return;
+        case Page::play:    allPart = ! allPart; return;
+        case Page::sysex:   page = sysexReturnPage; return;
+        case Page::info:    page = infoReturnPage; return;
+        case Page::params:
+        case Page::confirm: page = Page::menu; return;
+        case Page::menu:
+        case Page::mode:    page = Page::play; return;
     }
-
-    allPart = ! allPart;
 }
 
 void Mu50Panel::pressPart (int delta)
 {
-    page = Page::play;
+    if (page == Page::menu || page == Page::params)
+    {
+        if (area == Area::effect)
+        {
+            // In Effect Edit, PART switches between Reverb, Chorus and Variation.
+            auto& i = menuIndex[(size_t) area];
+            i = juce::jlimit (0, (int) menuFor (area).size() - 1, i + delta);
+        }
+        else if (area == Area::edit)
+        {
+            part = juce::jlimit (0, Mu50Engine::numParts - 1, part + delta);
+        }
+        return;
+    }
+
+    if (page != Page::play)
+        page = Page::play;
 
     if (allPart)
     {
@@ -293,20 +673,64 @@ void Mu50Panel::pressBothParts()
 
 void Mu50Panel::pressSelect (int delta)
 {
-    if (page != Page::play)
-        return;
+    switch (page)
+    {
+        case Page::play:
+        {
+            auto& index = allPart ? allParamIndex : singleParamIndex;
+            index = juce::jlimit (0, (int) currentParams().size() - 1, index + delta);
+            return;
+        }
 
-    auto& index = allPart ? allParamIndex : singleParamIndex;
-    index = juce::jlimit (0, (int) currentParams().size() - 1, index + delta);
+        case Page::menu:
+        {
+            auto& i = menuIndex[(size_t) area];
+            i = juce::jlimit (0, (int) menuFor (area).size() - 1, i + delta);
+            return;
+        }
+
+        case Page::params:
+        {
+            auto& i = paramIndex[(size_t) area][(size_t) menuIndex[(size_t) area]];
+            i = juce::jlimit (0, (int) currentItem().params.size() - 1, i + delta);
+            return;
+        }
+
+        case Page::mode:
+            modeCursor = juce::jlimit (0, numModes - 1, modeCursor + delta);
+            return;
+
+        default:
+            return;
+    }
 }
 
 void Mu50Panel::pressValue (int delta)
 {
-    if (page != Page::play)
-        return;
+    switch (page)
+    {
+        case Page::play:
+        {
+            const auto p = currentParam();
+            setValue (p, getValue (p) + delta);
+            return;
+        }
 
-    const auto p = currentParam();
-    setValue (p, getValue (p) + delta);
+        case Page::params:
+        {
+            const auto& p = currentEditParam();
+            setEditValue (p, getEditValue (p) + delta);
+            return;
+        }
+
+        case Page::menu:
+        case Page::mode:
+            pressSelect (delta > 0 ? 1 : -1);
+            return;
+
+        default:
+            return;
+    }
 }
 
 //==============================================================================
@@ -322,6 +746,15 @@ juce::String Mu50Panel::toHex (const Bytes& bytes)
 
 juce::String Mu50Panel::getCurrentMessageHex() const
 {
+    if (page == Page::params || (page == Page::sysex && sysexReturnPage == Page::params))
+    {
+        const auto& ep = currentEditParam();
+        return toHex (editMessage (ep, getEditValue (ep)));
+    }
+
+    if (page == Page::confirm)
+        return "F0 43 10 4C 00 00 7E 00 F7"; // what Init All does: XG System On
+
     const auto p = currentParam();
     return toHex (messageFor (p, getValue (p)));
 }
@@ -378,15 +811,72 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     if (muteMode != MuteMode::normal && mutePart == part)
         s.muteState = muteMode == MuteMode::mute ? "MUTE" : "SOLO";
 
-    if (page == Page::sysex)
+    s.mode = modeNames[soundModuleMode];
+    const juce::String arrow = juce::String::fromUTF8 ("\xe2\x96\xb6");
+    const juce::String partLabel = "Part" + juce::String (part + 1).paddedLeft ('0', 2);
+
+    switch (page)
     {
-        s.messageTitle = nameOf (p);
-        s.message = sysexPageHex.isNotEmpty() ? sysexPageHex : juce::String ("(pas de message MIDI)");
-    }
-    else if (page == Page::notYet)
-    {
-        s.messageTitle = notYetText;
-        s.message = "Arrive a l'etape 4";
+        case Page::sysex:
+            s.messageTitle = sysexReturnPage == Page::params ? juce::String (currentEditParam().name) : nameOf (p);
+            s.message = sysexPageHex.isNotEmpty() ? sysexPageHex : juce::String ("(pas de message MIDI)");
+            break;
+
+        case Page::info:
+            s.messageTitle = infoTitle;
+            s.message = infoText;
+            break;
+
+        case Page::menu:
+        {
+            const auto& menu = menuFor (area);
+            const int i = menuIndex[(size_t) area];
+            s.leftTitle = areaName (area);
+            s.leftSub = area == Area::edit ? partLabel : juce::String();
+            s.line1 = arrow + menu[(size_t) i].name;
+            s.line2 = i + 1 < (int) menu.size() ? " " + juce::String (menu[(size_t) i + 1].name) : juce::String();
+            break;
+        }
+
+        case Page::params:
+        {
+            const auto& ep = currentEditParam();
+            const int v = getEditValue (ep);
+            s.leftTitle = currentItem().name;
+            s.line1 = arrow + ep.name;
+            s.line2 = "=" + formatEdit (ep, v);
+
+            if (ep.mm < 0)
+            {
+                // Per-part parameter: a bar for each of the 16 parts, like the real LCD.
+                s.hasPartBars = true;
+
+                for (int pi = 0; pi < Mu50Engine::numParts; ++pi)
+                    s.partBars[(size_t) pi] = (float) (getEditValue (ep, pi) - ep.min) / (float) juce::jmax (1, ep.max - ep.min);
+            }
+            else
+            {
+                s.leftSub = areaName (area);
+            }
+            break;
+        }
+
+        case Page::confirm:
+            s.leftTitle = "UTIL";
+            s.leftSub = "Init";
+            s.line1 = "Init All";
+            s.line2 = "Sure?ENT";
+            break;
+
+        case Page::mode:
+            s.leftTitle = "MODE";
+            s.leftSub = "now " + juce::String (modeNames[soundModuleMode]);
+            s.line1 = arrow + modeNames[modeCursor];
+            s.line2 = "ENTER=ok";
+            break;
+
+        case Page::play:
+            break;
     }
 
     return s;

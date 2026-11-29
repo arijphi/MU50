@@ -170,6 +170,19 @@ private:
     void applyDrumNote (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
     void clearVoiceSends (int partIndex, unsigned int firstPlayIndex) noexcept;
 
+    // XG sound controls (filter, EG, vibrato, modulation wheel) and Drum Setup
+    // filter/EG, applied to each voice through its own copy of the SoundFont
+    // region. setupVoice: a new note; refreshPart: a control moved while notes play.
+    void setupVoice (int voiceIndex, bool newNote) noexcept;
+    void refreshPart (int partIndex) noexcept;
+    void startNewVoices (int partIndex, unsigned int firstPlayIndex) noexcept;
+    void handleNrpnData (int partIndex, int value) noexcept;
+    std::vector<unsigned char> voiceRegionStore;   // one tsf_region per voice
+    std::vector<const void*> voiceOrigin;          // the SoundFont region each voice plays
+    std::array<int, 16> modWheel {};
+    std::array<int, 16> nrpnMsb {}, nrpnLsb {};    // -1: no NRPN selected
+    double outputSampleRate = 44100.0;
+
     // Per-voice send scaling for drum notes (Drum Setup reverb/chorus/variation sends).
     struct VoiceSends { float rev = 1.0f, cho = 1.0f, var = 1.0f; };
     std::vector<VoiceSends> voiceSends;

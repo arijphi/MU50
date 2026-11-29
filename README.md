@@ -19,6 +19,19 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Filtre, enveloppe, vibrato, molette (0.8.0)
+
+Les réglages EDIT qui étaient seulement affichés agissent maintenant sur le son :
+
+- **Filter** : Cutoff (0 = très sombre, 127 = ouvert) et Resonance. Aussi par CC 74 (brillance) et CC 71.
+- **EG** : Attack, Decay, Release (temps divisés ou multipliés, jusqu'à ×15). Aussi par CC 73 et CC 72.
+- **Vibrato** : Rate, Depth, Delay.
+- **Molette de modulation** (CC 1) : vibrato, avec la profondeur réglée par MW PMod (Others).
+- **NRPN XG** : vibrato, filtre et enveloppe de la partie (MSB 01), et réglages de batterie note par note (MSB 14 à 1F, LSB = note), envoyés avec Data Entry (CC 6).
+- **Drum Setup** : Cutoff, Resonance, Attack et Decay1 de chaque instrument s'entendent aussi.
+
+Les notes déjà jouées suivent le filtre, le vibrato et la molette ; l'enveloppe s'applique aux notes suivantes. Les échelles sont réglées à l'oreille, pas copiées de Yamaha.
+
 ## Plus près du vrai MU50 (0.7.2)
 
 Corrections faites d'après le mode d'emploi :
@@ -41,7 +54,8 @@ Sur une partie en mode batterie (la 10 par défaut), **EDIT** propose une rubriq
 - **PtchCrs / PtchFine** : accord en demi-tons et en centièmes (réaccorder une grosse caisse ou une caisse claire).
 - **Level**, **Pan** (Rnd = aléatoire à chaque coup ; C = placement d'origine du kit), **RevSend**, **ChoSend**, **VarSend** : niveau, place stéréo et envois d'effets propres à cette note.
 - **RcvNtOn / RcvNtOff** : la note répond ou non au note on / note off. Par défaut, comme en XG, les batteries ignorent le note off et sonnent jusqu'au bout.
-- **AltGroup, KeyAssgn, Cutoff, Resonanc, Attack, Decay1, Decay2** : affichés et envoyés en SysEx, pas encore entendus.
+- **Cutoff, Resonanc, Attack, Decay1** : filtre et enveloppe de l'instrument (depuis la 0.8.0).
+- **AltGroup, KeyAssgn, Decay2** : affichés et envoyés en SysEx, pas encore entendus.
 
 Les messages sont des SysEx `F0 43 10 4C 3n rr ll vv F7` : n = 0 (Drum Setup 1, modes Drum et DrumS1) ou 1 (DrumS2), rr = numéro de la note, ll = paramètre. Le double ENTER les montre comme partout ailleurs. Ces réglages sont sauvés avec le projet.
 

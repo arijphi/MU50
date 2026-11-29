@@ -107,6 +107,9 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
 
     voiceTemp.assign ((size_t) chunkSize * 2, 0.0f);
     voiceSends.assign ((size_t) (synth != nullptr ? synth->voiceNum + maxPolyphony * 4 : maxPolyphony * 4), {});
+    voiceRegionStore.assign (voiceSends.size() * sizeof (tsf_region), 0);
+    voiceOrigin.assign (voiceSends.size(), nullptr);
+    outputSampleRate = sampleRate;
 
     reverbFx.prepare (sampleRate);
     chorusFx.prepare (sampleRate);
@@ -415,6 +418,8 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     else
                         clearVoiceSends (p, firstPlayIndex);
 
+                    startNewVoices (p, firstPlayIndex);
+
                     meterVelocity[(size_t) p] = d2;
                     break;
                 }
@@ -445,6 +450,23 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     case 91:  part.reverbSend = d2; break;
                     case 93:  part.chorusSend = d2; break;
                     case 94:  part.variationSend = d2; break;
+                    case 1:   modWheel[(size_t) p] = d2; refreshPart (p); break;
+                    // XG sound controllers: the same as the part's EDIT settings
+                    case 71:  setMultiPartParameter (p, 0x19, d2); break; // resonance
+                    case 72:  setMultiPartParameter (p, 0x1C, d2); break; // release time
+                    case 73:  setMultiPartParameter (p, 0x1A, d2); break; // attack time
+                    case 74:  setMultiPartParameter (p, 0x18, d2); break; // brightness = cutoff
+                    case 99:  nrpnMsb[(size_t) p] = d2; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 98:  nrpnLsb[(size_t) p] = d2; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 101:
+                    case 100: nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1; tsf_channel_midi_control (synth, p, d1, d2); break;
+                    case 6:
+                        if (nrpnMsb[(size_t) p] >= 0 && nrpnLsb[(size_t) p] >= 0)
+                            handleNrpnData (p, d2);
+                        else
+                            tsf_channel_midi_control (synth, p, d1, d2); // RPN: pitch bend range, tuning
+                        break;
+                    case 121: modWheel[(size_t) p] = 0; refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); break;
                     case 126: part.monoPoly = 0; break;
                     case 127: part.monoPoly = 1; break;
                     default:  tsf_channel_midi_control (synth, p, d1, d2); break; // sustain, RPN, all notes off...
@@ -573,6 +595,9 @@ void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
         case 0x12: part.chorusSend = value; break;
         case 0x13: part.reverbSend = value; break;
         case 0x14: part.variationSend = value; break;
+        case 0x15: case 0x16: case 0x17: case 0x18: case 0x19: case 0x20:
+            refreshPart (p); // vibrato, filter, MW depth: notes already playing follow
+            break;
         default: break; // filter, EG, vibrato...: stored for the panel, not heard yet
     }
 }
@@ -618,6 +643,8 @@ void Mu50Engine::resetAll() noexcept
 void Mu50Engine::resetPart (int p) noexcept
 {
     auto& part = parts[(size_t) p];
+    modWheel[(size_t) p] = 0;
+    nrpnMsb[(size_t) p] = nrpnLsb[(size_t) p] = -1;
 
     part.receiveChannel = p;
     part.bankMsb = p == drumChannelDefault ? 127 : 0;
@@ -846,6 +873,195 @@ void Mu50Engine::resetDrumSetup() noexcept
         for (auto& note : setup)
             for (int ll = 0; ll < numDrumParams; ++ll)
                 note[(size_t) ll] = drumDefault (ll);
+}
+
+//==============================================================================
+// XG sound controls on the voices.
+//
+// Each voice plays a copy of its SoundFont region, changed by the part's
+// Filter / EG / Vibrato settings (offsets around 64), the modulation wheel,
+// and for drums the Drum Setup filter and EG of the note. Scales are chosen
+// by ear to give the range of the real unit, not taken from Yamaha data.
+namespace
+{
+    float timeFactor (int offset) { return std::pow (2.0f, (float) offset / 16.0f); } // -64..63 -> /16 .. x15
+}
+
+void Mu50Engine::startNewVoices (int p, unsigned int firstPlayIndex) noexcept
+{
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
+    {
+        const auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
+            setupVoice (i, true);
+    }
+}
+
+void Mu50Engine::refreshPart (int p) noexcept
+{
+    if (synth == nullptr)
+        return;
+
+    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
+    {
+        const auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel == p && voiceOrigin[(size_t) i] != nullptr)
+            setupVoice (i, false);
+    }
+}
+
+void Mu50Engine::setupVoice (int i, bool newNote) noexcept
+{
+    auto* v = synth->voices + i;
+    auto* copy = reinterpret_cast<tsf_region*> (voiceRegionStore.data()) + i;
+
+    if (newNote)
+        voiceOrigin[(size_t) i] = v->region;
+
+    const auto* origin = static_cast<const tsf_region*> (voiceOrigin[(size_t) i]);
+
+    if (origin == nullptr)
+        return;
+
+    const int p = v->playingChannel;
+    auto raw = [this, p] (int ll) { return partRaw[(size_t) p][(size_t) ll].load() - 64; };
+
+    int cutoff = raw (0x18), resonance = raw (0x19), attack = raw (0x1A), decay = raw (0x1B);
+    const int release = raw (0x1C);
+
+    if (parts[(size_t) p].isDrum())
+    {
+        const int setup = getDrumSetupOfPart (p), note = v->playingKey & 0x7F;
+        cutoff    += getDrumRaw (setup, note, 0x0B) - 64;
+        resonance += getDrumRaw (setup, note, 0x0C) - 64;
+        attack    += getDrumRaw (setup, note, 0x0D) - 64;
+        decay     += getDrumRaw (setup, note, 0x0E) - 64;
+    }
+
+    *copy = *origin;
+    v->region = copy;
+
+    // Filter: cutoff down to about 400 Hz at 0 (90 cents a step), up by half
+    // a semitone a step; resonance in steps of 0.4 dB.
+    if (cutoff != 0 || resonance != 0)
+    {
+        // A sound whose envelope opens the filter: lower its starting point so
+        // that the filter at its most open moves by the cutoff offset too.
+        const int envPeak = juce::jmax (0, origin->modEnvToFilterFc);
+        const int base = juce::jmin (origin->initialFilterFc + envPeak, 13500) - envPeak;
+
+        if (cutoff < 0 || origin->initialFilterFc + envPeak < 13500)
+            copy->initialFilterFc = juce::jlimit (1500 - envPeak, 13500, base + cutoff * (cutoff < 0 ? 90 : 50));
+
+        copy->initialFilterQ = juce::jlimit (0, 960, origin->initialFilterQ + resonance * 4);
+    }
+
+    // Vibrato and modulation wheel (XG MW LFO Pitch Mod depth, default 10).
+    const int mwDepth = partRaw[(size_t) p][0x20].load();
+    const int vibDepth = juce::jmax (0, origin->vibLfoToPitch + (raw (0x16) * 3) / 2 + (modWheel[(size_t) p] * mwDepth * 5) / 127);
+    copy->vibLfoToPitch = vibDepth;
+
+    if (vibDepth > 0)
+    {
+        // An instrument with no vibrato of its own gets a 5.5 Hz one.
+        const int baseFreq = origin->vibLfoToPitch != 0 ? origin->freqVibLFO : -686;
+        copy->freqVibLFO = juce::jlimit (-4000, 1200, baseFreq + raw (0x15) * 20);
+        copy->delayVibLFO = juce::jlimit (0.0f, 5.0f, origin->delayVibLFO * timeFactor (raw (0x17))
+                                                      + (raw (0x17) > 0 ? (float) raw (0x17) * 0.02f : 0.0f));
+    }
+
+    const float sr = (float) outputSampleRate;
+
+    if (newNote)
+    {
+        // Envelopes: times multiplied by 2^(offset/16).
+        auto scale = [] (tsf_envelope& env, int atk, int dec, int rel, bool decayInTimecents)
+        {
+            if (atk != 0) env.attack = juce::jmax (env.attack, 0.002f) * timeFactor (atk);
+            if (rel != 0) env.release = juce::jmax (env.release, 0.01f) * timeFactor (rel);
+
+            if (dec != 0)
+            {
+                if (decayInTimecents) env.decay += (float) dec * 75.0f;   // 1200 per doubling, /16
+                else                  env.decay = juce::jmax (env.decay, 0.01f) * timeFactor (dec);
+            }
+        };
+
+        scale (copy->ampenv, attack, decay, release, copy->ampenv.keynumToDecay != 0);
+        scale (copy->modenv, attack, decay, release, copy->modenv.keynumToDecay != 0);
+
+        const short velocity = v->ampenv.midiVelocity;
+        tsf_voice_envelope_setup (&v->ampenv, &copy->ampenv, v->playingKey, velocity, TSF_TRUE, sr);
+        tsf_voice_envelope_setup (&v->modenv, &copy->modenv, v->playingKey, velocity, TSF_FALSE, sr);
+        tsf_voice_lfo_setup (&v->viblfo, copy->delayVibLFO, copy->freqVibLFO, sr);
+    }
+    else
+    {
+        // A control moved while the note plays: keep the LFO where it is, change its speed.
+        const float delta = 4.0f * tsf_cents2Hertz ((float) copy->freqVibLFO) / sr;
+        v->viblfo.delta = v->viblfo.delta < 0 ? -delta : delta;
+    }
+
+    // Filter coefficients (as tsf_note_on does), keeping the filter's state.
+    const float fc = copy->initialFilterFc <= 13500 ? tsf_cents2Hertz ((float) copy->initialFilterFc) / sr : 1.0f;
+    v->lowpass.QInv = 1.0 / std::pow (10.0, (copy->initialFilterQ / 10.0) / 20.0);
+    const bool wasActive = v->lowpass.active;
+    v->lowpass.active = fc < 0.499f;
+
+    if (v->lowpass.active)
+    {
+        if (! wasActive)
+            v->lowpass.z1 = v->lowpass.z2 = 0;
+
+        tsf_voice_lowpass_setup (&v->lowpass, fc);
+    }
+}
+
+// XG NRPN (data entry MSB): the part's sound controls, and the Drum Setup.
+void Mu50Engine::handleNrpnData (int p, int value) noexcept
+{
+    const int msb = nrpnMsb[(size_t) p], lsb = nrpnLsb[(size_t) p];
+
+    if (msb == 0x01)
+    {
+        switch (lsb)
+        {
+            case 0x08: setMultiPartParameter (p, 0x15, value); break; // vibrato rate
+            case 0x09: setMultiPartParameter (p, 0x16, value); break; // vibrato depth
+            case 0x0A: setMultiPartParameter (p, 0x17, value); break; // vibrato delay
+            case 0x20: setMultiPartParameter (p, 0x18, value); break; // cutoff
+            case 0x21: setMultiPartParameter (p, 0x19, value); break; // resonance
+            case 0x63: setMultiPartParameter (p, 0x1A, value); break; // attack
+            case 0x64: setMultiPartParameter (p, 0x1B, value); break; // decay
+            case 0x66: setMultiPartParameter (p, 0x1C, value); break; // release
+            default: break;
+        }
+        return;
+    }
+
+    // Drum: MSB = parameter, LSB = note
+    int ll = -1;
+
+    switch (msb)
+    {
+        case 0x14: ll = 0x0B; break; // cutoff
+        case 0x15: ll = 0x0C; break; // resonance
+        case 0x16: ll = 0x0D; break; // attack
+        case 0x17: ll = 0x0E; break; // decay
+        case 0x18: ll = 0x00; break; // pitch coarse
+        case 0x19: ll = 0x01; break; // pitch fine
+        case 0x1A: ll = 0x02; break; // level
+        case 0x1C: ll = 0x04; break; // pan
+        case 0x1D: ll = 0x05; break; // reverb send
+        case 0x1E: ll = 0x06; break; // chorus send
+        case 0x1F: ll = 0x07; break; // variation send
+        default: break;
+    }
+
+    if (ll >= 0 && parts[(size_t) p].isDrum())
+        setXgParameter (0x30 + getDrumSetupOfPart (p), lsb, ll, value);
 }
 
 // A voice slot used before by a drum note with its own sends: back to full sends.

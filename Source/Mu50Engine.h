@@ -142,6 +142,7 @@ private:
     std::atomic<int> chorusReturn { 0x40 };
     std::atomic<int> variationReturn { 0x40 };
     juce::uint32 appliedMuteMask = 0; // audio thread only
+    juce::Random randomPan;            // audio thread only
 
     using RawBlock = std::array<std::atomic<int>, 128>;
     std::array<RawBlock, numParts> partRaw;

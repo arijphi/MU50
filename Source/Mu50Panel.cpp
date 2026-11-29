@@ -771,8 +771,8 @@ void Mu50Panel::nudgeIcon (const juce::String& icon, int delta)
 
     int v = getValue (p) + delta;
 
-    if (p == Param::pan && v == 0)
-        v = delta < 0 ? 1 : v;   // dragging stops at L63, "random" stays reachable with VALUE
+    if (p == Param::pan && v < 1)
+        v = 1;   // the mouse stops at L63 (hard left); "random" stays reachable with VALUE or the list
 
     setValue (p, v);
 }

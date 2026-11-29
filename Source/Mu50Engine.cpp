@@ -337,6 +337,11 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     if (part.monoPoly.load() == 0)
                         tsf_channel_note_off_all (synth, p);
 
+                    // XG pan "random": each note gets its own place in the stereo image.
+                    // (Only the channel's pan for new notes: notes already playing stay where they are.)
+                    if (part.pan.load() == 0 && synth->channels != nullptr && p < synth->channels->channelNum)
+                        synth->channels->channels[p].panOffset = randomPan.nextFloat() - 0.5f;
+
                     playingKey[(size_t) p][(size_t) d1] = (juce::int8) key;
                     tsf_channel_note_on (synth, p, key, (float) d2 / 127.0f);
                     meterVelocity[(size_t) p] = d2;

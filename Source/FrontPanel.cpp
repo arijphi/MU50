@@ -602,7 +602,7 @@ void FrontPanel::resized()
 
     if (bodyTexture.getWidth() != getWidth() || bodyTexture.getHeight() != getHeight())
     {
-        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff6c6e76), 0.05f, 1);
+        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff585a61), 0.055f, 1);
         plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), juce::Colour (0xffeee5ca), 0.035f, 2);
     }
     lcdBounds   = { 244, 42, 420, 150 };
@@ -923,8 +923,8 @@ void FrontPanel::paintBody (juce::Graphics& g)
     g.setFont (sans (17.0f));
     engravedText (g, "VENUS AUDIO", { 24.0f, 16.0f, 190.0f, 22.0f }, juce::Justification::centredLeft, bodyText, true);
     g.setFont (sans (8.5f, false));
-    engravedText (g, "XG TONE MODULE EMULATION", { 25.0f, 34.0f, 190.0f, 12.0f }, juce::Justification::centredLeft,
-                  bodyText.withAlpha (0.5f), true);
+    engravedText (g, "TECHNOLOGY COLLEGE EDITION", { 25.0f, 34.0f, 190.0f, 12.0f }, juce::Justification::centredLeft,
+                  bodyText.withAlpha (0.8f), true);
 
     // Jacks (drawn only: the INPUT section is not emulated)
     drawJack (g, { 60.0f, 92.0f }, 7.0f);

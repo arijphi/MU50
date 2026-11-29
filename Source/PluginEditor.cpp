@@ -108,13 +108,13 @@ void MU50EmuEditor::paint (juce::Graphics& g)
         return;
 
     auto area = monitorArea.reduced (16, 8);
-    const auto text = FrontPanel::caseText();
+    const auto caseText = FrontPanel::caseText();
 
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-    FrontPanel::paintEngraved (g, "MONITEUR MIDI", area.removeFromTop (28).toFloat(), juce::Justification::centredLeft, text);
+    FrontPanel::paintEngraved (g, "MONITEUR MIDI", area.removeFromTop (28).toFloat(), juce::Justification::centredLeft, caseText);
 
     g.setFont (juce::FontOptions (12.5f));
-    g.setColour (text.withAlpha (0.8f));
+    g.setColour (caseText.withAlpha (0.8f));
 
     const auto ports = processor.getListeningPorts();
     g.drawText ("Ecoute aussi : " + (ports.isEmpty() ? juce::String ("aucun port MIDI") : ports.joinIntoString (", ")),

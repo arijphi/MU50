@@ -44,8 +44,11 @@ public:
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
 
-    void getStateInformation (juce::MemoryBlock&) override {}
-    void setStateInformation (const void*, int) override {}
+    // Saved with the Logic project: the whole MU50 setup, stored as the XG
+    // SysEx messages that rebuild it (like a MIDI setup dump), plus the
+    // front panel settings.
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
 
     SysExMonitor& getMonitor() noexcept { return monitor; }
     const Mu50Engine& getEngine() const noexcept { return engine; }
@@ -72,6 +75,7 @@ private:
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     void openMidiPorts();
     void loadSoundFont();
+    std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
 
     SysExMonitor monitor;
     Mu50Engine engine;

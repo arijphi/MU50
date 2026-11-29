@@ -21,6 +21,13 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    // The icons at the bottom of the LCD can be dragged up/down or scrolled.
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
     static constexpr int preferredWidth = 1140;
     static constexpr int preferredHeight = 240;
 
@@ -63,6 +70,12 @@ private:
     juce::Image bodyTexture, plateTexture;   // brushed metal, made in resized()
 
     juce::Rectangle<int> plateBounds, lcdBounds, dotBounds;
+    juce::Rectangle<float> iconRow;
+
+    juce::String iconAt (juce::Point<float>) const;
+    juce::String dragIcon;
+    float dragAnchorY = 0.0f;
+    float wheelAccumulator = 0.0f;
 
     // Dot-matrix area of the LCD: a low-resolution image, one pixel per dot.
     static constexpr int dotsWide = 132, dotsHigh = 30;

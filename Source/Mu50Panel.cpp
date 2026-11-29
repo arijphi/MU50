@@ -733,6 +733,49 @@ void Mu50Panel::pressValue (int delta)
     }
 }
 
+void Mu50Panel::nudgeIcon (const juce::String& icon, int delta)
+{
+    if (icon == "PART")
+    {
+        page = Page::play;
+        allPart = false;
+        part = juce::jlimit (0, Mu50Engine::numParts - 1, part + delta);
+        return;
+    }
+
+    Param p;
+
+    if      (icon == "MIDI") p = Param::rcvCh;
+    else if (icon == "BANK") p = Param::program;
+    else if (icon == "VOL")  p = Param::volume;
+    else if (icon == "EXP")  p = Param::expression;
+    else if (icon == "PAN")  p = Param::pan;
+    else if (icon == "REV")  p = Param::revSend;
+    else if (icon == "CHO")  p = Param::choSend;
+    else if (icon == "VAR")  p = Param::varSend;
+    else if (icon == "KEY")  p = Param::noteShift;
+    else return;
+
+    // Show the parameter on the LCD while it changes, as if chosen with SELECT.
+    page = Page::play;
+    allPart = false;
+    const auto& params = currentParams();
+
+    for (size_t i = 0; i < params.size(); ++i)
+        if (params[i] == p)
+            singleParamIndex = (int) i;
+
+    if (delta == 0)
+        return; // a click only selects the parameter
+
+    int v = getValue (p) + delta;
+
+    if (p == Param::pan && v == 0)
+        v = delta < 0 ? 1 : v;   // dragging stops at L63, "random" stays reachable with VALUE
+
+    setValue (p, v);
+}
+
 //==============================================================================
 juce::String Mu50Panel::toHex (const Bytes& bytes)
 {

@@ -556,6 +556,8 @@ void FrontPanel::resized()
     }
     lcdBounds   = { 244, 42, 420, 150 };
     dotBounds   = { lcdBounds.getX() + 12, lcdBounds.getY() + 10, dotsWide * 3, dotsHigh * 3 };
+    iconRow     = { (float) dotBounds.getX(), (float) dotBounds.getBottom() + 8.0f,
+                    (float) dotBounds.getWidth(), (float) lcdBounds.getBottom() - (float) dotBounds.getBottom() - 16.0f };
 
     volumeKnob.setBounds (128, 138, 50, 50);
 
@@ -579,6 +581,77 @@ void FrontPanel::resized()
     valueUp->setBounds    (1000, 170, big, big);
 
     copyButton.setBounds (1046, 173, 78, 26);
+}
+
+//==============================================================================
+juce::String FrontPanel::iconAt (juce::Point<float> pos) const
+{
+    if (! iconRow.expanded (0.0f, 6.0f).contains (pos))
+        return {};
+
+    for (const auto& c : iconColumns)
+        if (pos.x >= iconRow.getX() + c.x - 2.0f && pos.x < iconRow.getX() + c.x + c.w + 2.0f)
+            return c.key;
+
+    return {};
+}
+
+void FrontPanel::mouseMove (const juce::MouseEvent& e)
+{
+    const bool overIcon = iconAt (e.position).isNotEmpty();
+    setMouseCursor (overIcon ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+}
+
+void FrontPanel::mouseDown (const juce::MouseEvent& e)
+{
+    dragIcon = iconAt (e.position);
+    dragAnchorY = e.position.y;
+
+    if (dragIcon.isNotEmpty())
+    {
+        panel.nudgeIcon (dragIcon, 0);
+        repaint();
+    }
+}
+
+void FrontPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragIcon.isEmpty())
+        return;
+
+    // Up = more: one step every 3 pixels, every 8 pixels with Shift (fine).
+    const float pixelsPerStep = e.mods.isShiftDown() ? 8.0f : 3.0f;
+    const int steps = (int) ((dragAnchorY - e.position.y) / pixelsPerStep);
+
+    if (steps != 0)
+    {
+        panel.nudgeIcon (dragIcon, steps);
+        dragAnchorY -= (float) steps * pixelsPerStep;
+        repaint();
+    }
+}
+
+void FrontPanel::mouseUp (const juce::MouseEvent&)
+{
+    dragIcon.clear();
+}
+
+void FrontPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const auto icon = iconAt (e.position);
+
+    if (icon.isEmpty())
+        return;
+
+    wheelAccumulator += (w.isReversed ? -w.deltaY : w.deltaY) * 20.0f;
+    const int steps = (int) wheelAccumulator;
+
+    if (steps != 0)
+    {
+        wheelAccumulator -= (float) steps;
+        panel.nudgeIcon (icon, steps);
+        repaint();
+    }
 }
 
 void FrontPanel::paint (juce::Graphics& g)
@@ -977,9 +1050,7 @@ void FrontPanel::paintLcd (juce::Graphics& g)
     }
 
     // Segment icon row
-    auto row = juce::Rectangle<float> ((float) dotBounds.getX(), (float) dotBounds.getBottom() + 8.0f,
-                                       (float) dotBounds.getWidth(), (float) lcdBounds.getBottom() - (float) dotBounds.getBottom() - 16.0f);
-    paintSegmentRow (g, row, screen);
+    paintSegmentRow (g, iconRow, screen);
 
     // Glass: inner shadow along the top and a soft diagonal reflection
     g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.35f), 0, bezel.getY(),

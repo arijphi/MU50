@@ -85,6 +85,15 @@ public:
 
     static juce::String toHex (const Bytes& bytes);
 
+    // Sound Module mode (0 XG, 1 TG300B, 2 C/M, 3 DOC), saved with the project.
+    int getSoundModuleMode() const noexcept { return soundModuleMode; }
+    void setSoundModuleMode (int m) noexcept { soundModuleMode = juce::jlimit (0, 3, m); }
+
+    // Mouse on the LCD icons (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI,
+    // BANK): change that value of the current part, like the VALUE buttons.
+    // delta 0 only selects the parameter, so the LCD shows it.
+    void nudgeIcon (const juce::String& icon, int delta);
+
     // Description of one EDIT / EFFECT / UTIL parameter (public for the tables).
     enum class Fmt { plain, signed64, semis, onOff, monoPoly, partMode, note, detune, masterTune,
                      revType, choType, varType, varConnect, varPart, pan, devNo };

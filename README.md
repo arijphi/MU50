@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Sauvegarde et réglages à la souris (0.5.1)
+
+- **Sauvegarde** : Logic garde tout l'état du MU50 avec le projet (parties, voix, volumes, effets, mode, numéro d'appareil, volume de sortie). À la réouverture, le module est remis exactement comme avant. L'état est rangé sous forme de SysEx XG, comme un « setup » qu'on enverrait au vrai MU50.
+- **Icônes de l'écran** : clic sur une icône du bas de l'écran (VOL, EXP, PAN, REV, CHO, VAR, KEY, PART, MIDI, BANK/PGM#) puis glisser vers le haut ou le bas pour changer la valeur, ou utiliser la molette de la souris. Maj + glisser = réglage fin. L'écran affiche le paramètre pendant le réglage, et le SysEx correspondant passe comme avec les boutons.
+
 ## Étape 5 : les effets s'entendent
 
 - **Reverb** : Hall1/2, Room1/2/3, Stage1/2, Plate, White Room, Tunnel, Basement. Envoi par partie (RevSend, CC91), retour (RevRtn) et pan.

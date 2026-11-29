@@ -154,3 +154,114 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new MU50EmuProcessor();
 }
+
+//==============================================================================
+std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() const
+{
+    using Bytes = std::vector<juce::uint8>;
+    std::vector<Bytes> out;
+
+    const int dev = engine.deviceNumber.load();
+    const auto devByte = (juce::uint8) (0x10 | (dev >= 16 ? 0 : dev));
+
+    auto xg = [&] (int hh, int mm, int ll, std::initializer_list<int> data)
+    {
+        Bytes b { 0xF0, 0x43, devByte, 0x4C, (juce::uint8) hh, (juce::uint8) mm, (juce::uint8) ll };
+        for (auto d : data) b.push_back ((juce::uint8) (d & 0x7F));
+        b.push_back (0xF7);
+        out.push_back (std::move (b));
+    };
+
+    xg (0x00, 0x00, 0x7E, { 0x00 }); // XG System On: start from the defaults
+
+    // System
+    xg (0x00, 0x00, 0x00, { engine.getSystemRaw (0), engine.getSystemRaw (1), engine.getSystemRaw (2), engine.getSystemRaw (3) });
+    xg (0x00, 0x00, 0x04, { engine.getMasterVolume() });
+    xg (0x00, 0x00, 0x06, { engine.getMasterTranspose() });
+
+    // Effects
+    for (int ll : { 0x00, 0x20, 0x40 })
+        xg (0x02, 0x01, ll, { engine.getEffectRaw (ll), engine.getEffectRaw (ll + 1) });
+
+    for (int ll : { 0x0C, 0x0D, 0x2C, 0x2D, 0x2E, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B })
+        xg (0x02, 0x01, ll, { engine.getEffectRaw (ll) });
+
+    // Parts
+    for (int p = 0; p < Mu50Engine::numParts; ++p)
+    {
+        const auto& pt = engine.getPart (p);
+
+        xg (0x08, p, 0x07, { pt.partMode.load() });
+        xg (0x08, p, 0x01, { pt.bankMsb.load() });
+        xg (0x08, p, 0x02, { pt.bankLsb.load() });
+        xg (0x08, p, 0x03, { pt.program.load() });
+        xg (0x08, p, 0x04, { pt.receiveChannel.load() });
+        xg (0x08, p, 0x05, { pt.monoPoly.load() });
+        xg (0x08, p, 0x08, { pt.noteShift.load() });
+        xg (0x08, p, 0x0B, { pt.volume.load() });
+        xg (0x08, p, 0x0E, { pt.pan.load() });
+        xg (0x08, p, 0x11, { pt.dryLevel.load() });
+        xg (0x08, p, 0x12, { pt.chorusSend.load() });
+        xg (0x08, p, 0x13, { pt.reverbSend.load() });
+        xg (0x08, p, 0x14, { pt.variationSend.load() });
+        xg (0x08, p, 0x09, { engine.getPartRaw (p, 0x09), engine.getPartRaw (p, 0x0A) });
+
+        for (int ll : { 0x00, 0x0C, 0x0D, 0x0F, 0x10, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C,
+                        0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E })
+            xg (0x08, p, ll, { engine.getPartRaw (p, ll) });
+
+        // Expression is a controller of the part's MIDI channel
+        const int ch = pt.receiveChannel.load();
+
+        if (ch < 16)
+            out.push_back ({ (juce::uint8) (0xB0 | ch), 0x0B, (juce::uint8) pt.expression.load() });
+    }
+
+    return out;
+}
+
+void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    juce::XmlElement xml ("MU50Emu");
+    xml.setAttribute ("version", JucePlugin_VersionString);
+    xml.setAttribute ("outputGain", (double) outputGain.load());
+    xml.setAttribute ("monitorVisible", monitorVisible);
+    xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
+    xml.setAttribute ("muteMask", (int) engine.muteMask.load());
+    xml.setAttribute ("soundModuleMode", panel.getSoundModuleMode());
+
+    juce::StringArray lines;
+
+    for (const auto& m : buildSetupMessages())
+        lines.add (Mu50Panel::toHex (m));
+
+    xml.createNewChildElement ("Setup")->addTextElement (lines.joinIntoString ("\n"));
+    copyXmlToBinary (xml, dest);
+}
+
+void MU50EmuProcessor::setStateInformation (const void* data, int size)
+{
+    const auto xml = getXmlFromBinary (data, size);
+
+    if (xml == nullptr || ! xml->hasTagName ("MU50Emu"))
+        return;
+
+    outputGain = (float) xml->getDoubleAttribute ("outputGain", 0.8);
+    monitorVisible = xml->getBoolAttribute ("monitorVisible", false);
+    engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
+    engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
+    panel.setSoundModuleMode (xml->getIntAttribute ("soundModuleMode", 0));
+
+    // Replay the setup through the engine, in order, on the audio thread.
+    if (auto* setup = xml->getChildByName ("Setup"))
+    {
+        for (const auto& line : juce::StringArray::fromLines (setup->getAllSubText()))
+        {
+            juce::MemoryBlock bytes;
+            bytes.loadFromHexString (line);
+
+            if (bytes.getSize() > 0)
+                panelMidi.push (static_cast<const juce::uint8*> (bytes.getData()), (int) bytes.getSize());
+        }
+    }
+}

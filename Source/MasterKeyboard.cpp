@@ -164,6 +164,99 @@ private:
 };
 
 //==============================================================================
+// A slider that goes back to its default with Alt (Option) + click, like in
+// Logic, and can have a notch in the middle (pan).
+class MasterKeyboard::AssignSlider : public juce::Slider
+{
+public:
+    AssignSlider (int defaultValue, bool notch) : def (defaultValue), centreNotch (notch) {}
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isAltDown())
+        {
+            setValue (def, juce::sendNotificationSync);
+            return;
+        }
+
+        juce::Slider::mouseDown (e);
+    }
+
+    double snapValue (double attempted, DragMode) override
+    {
+        // a notch at the centre: values close to 64 stick to it
+        if (centreNotch && std::abs (attempted - 64.0) <= 3.0)
+            return 64.0;
+
+        return attempted;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        juce::Slider::paint (g);
+
+        if (centreNotch && isHorizontal())
+        {
+            // a mark at the centre
+            const float x = (float) getPositionOfValue (64.0);
+            g.setColour (juce::Colours::white.withAlpha (0.5f));
+            g.drawLine (x, 1.0f, x, 5.0f, 1.0f);
+            g.drawLine (x, (float) getHeight() - 5.0f, x, (float) getHeight() - 1.0f, 1.0f);
+        }
+    }
+
+private:
+    int def;
+    bool centreNotch;
+};
+
+void MasterKeyboard::addAssignable (const juce::String& title, int cc, int defaultValue, int style)
+{
+    auto a = std::make_unique<Assignable>();
+    a->title = title;
+    a->cc = cc;
+    a->defaultValue = defaultValue;
+    auto* raw = a.get();
+
+    if (style == 3)
+    {
+        a->toggle = std::make_unique<juce::TextButton> ("ON");
+        a->toggle->setClickingTogglesState (true);
+        a->toggle->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        a->toggle->setTooltip ("Interrupteur : envoie 127 (allume) ou 0 (eteint)");
+        a->toggle->onClick = [this, raw] { sendMessage ({ 0xB0 | channel, raw->cc, raw->toggle->getToggleState() ? 127 : 0 }); };
+        a->toggle->setLookAndFeel (look.get());
+        addAndMakeVisible (*a->toggle);
+    }
+    else
+    {
+        auto slider = std::make_unique<AssignSlider> (defaultValue, style == 0);
+        slider->setSliderStyle (style == 0 ? juce::Slider::LinearHorizontal
+                              : style == 1 ? juce::Slider::LinearVertical
+                                           : juce::Slider::RotaryHorizontalVerticalDrag);
+        slider->setTextBoxStyle (style == 1 ? juce::Slider::TextBoxRight : juce::Slider::TextBoxBelow, false, 36, 16);
+        slider->setRange (0, 127, 1);
+        slider->setValue (defaultValue, juce::dontSendNotification);
+        slider->setDoubleClickReturnValue (true, defaultValue);
+        slider->setTooltip ("Alt-clic ou double-clic : valeur par defaut (" + juce::String (defaultValue) + ")");
+        slider->setLookAndFeel (look.get());
+        slider->onValueChange = [this, raw] { sendMessage ({ 0xB0 | channel, raw->cc, (int) raw->slider->getValue() }); };
+        addAndMakeVisible (*slider);
+        a->slider = std::move (slider);
+    }
+
+    a->ccButton.setTooltip ("Numero de controleur (CC) envoye par " + title);
+    a->ccButton.setLookAndFeel (look.get());
+    a->ccButton.onClick = [this, raw]
+    {
+        showCcMenu (raw->ccButton, raw->cc, [raw] (int newCc) { raw->cc = newCc; });
+    };
+    addAndMakeVisible (a->ccButton);
+
+    assignables.push_back (std::move (a));
+}
+
+//==============================================================================
 MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     : send (std::move (s))
 {
@@ -202,7 +295,22 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     setupSlider (controller, 0, 0, "Envoie le CC choisi a gauche (double-clic : 0)");
     controller.onValueChange = [this] { sendMessage ({ 0xB0 | channel, ccNumber, (int) controller.getValue() }); };
     ccButton.setTooltip ("Numero du controleur envoye par le curseur (16 = AC1 par defaut)");
-    ccButton.onClick = [this] { showCcMenu(); };
+    ccButton.onClick = [this]
+    {
+        showCcMenu (ccButton, ccNumber, [this] (int cc)
+        {
+            ccNumber = cc;
+            controller.setValue (0, juce::dontSendNotification);
+        });
+    };
+
+    // The row of assignable controls (style: 0 horizontal, 1 vertical, 2 knob, 3 switch)
+    addAssignable ("HORIZONTAL", 10, 64, 0);   // pan, with a notch in the middle
+    addAssignable ("VERTICAL",    7, 100, 1);  // volume
+    addAssignable ("ROTATIF 1",  91, 40, 2);   // reverb send
+    addAssignable ("ROTATIF 2",  93, 0, 2);    // chorus send
+    addAssignable ("SWITCH 1",   64, 0, 3);    // sustain
+    addAssignable ("SWITCH 2",   65, 0, 3);    // portamento
 
     channelButton.setTooltip ("Canal MIDI du clavier");
     channelButton.onClick = [this] { showChannelMenu(); };
@@ -234,6 +342,14 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 MasterKeyboard::~MasterKeyboard()
 {
     stopTimer();
+
+    for (auto& a : assignables)
+    {
+        a->ccButton.setLookAndFeel (nullptr);
+        if (a->slider != nullptr) a->slider->setLookAndFeel (nullptr);
+        if (a->toggle != nullptr) a->toggle->setLookAndFeel (nullptr);
+    }
+
     for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &ccButton, &velocity, &aftertouch, &controller })
         c->setLookAndFeel (nullptr);
 }
@@ -242,6 +358,9 @@ void MasterKeyboard::updateLabels()
 {
     channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
     ccButton.setButtonText ("CC " + juce::String (ccNumber));
+
+    for (auto& a : assignables)
+        a->ccButton.setButtonText ("CC " + juce::String (a->cc));
     repaint();
 }
 
@@ -313,9 +432,18 @@ void MasterKeyboard::showIncoming (const SysExMonitor::Entry& e)
         externalHeld.reset();
         keys->repaint();
     }
-    else if (status == 0xB0 && d1 == ccNumber)
+    else if (status == 0xB0)
     {
-        controller.setValue (d2, juce::dontSendNotification);   // the slider follows the controller
+        // the controls follow their CC when it comes from outside
+        if (d1 == ccNumber)
+            controller.setValue (d2, juce::dontSendNotification);
+
+        for (auto& a : assignables)
+            if (a->cc == d1)
+            {
+                if (a->slider != nullptr) a->slider->setValue (d2, juce::dontSendNotification);
+                if (a->toggle != nullptr) a->toggle->setToggleState (d2 >= 64, juce::dontSendNotification);
+            }
     }
     else if (status == 0xD0)
     {
@@ -425,28 +553,36 @@ void MasterKeyboard::showChannelMenu()
     });
 }
 
-void MasterKeyboard::showCcMenu()
+void MasterKeyboard::showCcMenu (juce::TextButton& target, int current, std::function<void (int)> done)
 {
     struct Cc { int number; const char* name; };
-    static const Cc list[] = { { 16, "AC1 (defaut MU50)" }, { 1, "Modulation" }, { 2, "Souffle (Breath)" }, { 4, "Pedale (Foot)" },
-                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 17, "CC 17" }, { 18, "CC 18" },
-                               { 19, "CC 19" }, { 71, "Resonance" }, { 74, "Cutoff" }, { 91, "Reverb" }, { 93, "Chorus" },
-                               { 94, "Variation" } };
+    static const Cc list[] = { { 1, "Modulation" }, { 2, "Souffle (Breath)" }, { 4, "Pedale (Foot)" }, { 5, "Porta Time" },
+                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 16, "AC1 (defaut MU50)" },
+                               { 64, "Sustain" }, { 65, "Portamento" }, { 66, "Sostenuto" }, { 67, "Soft" },
+                               { 71, "Resonance" }, { 72, "Release" }, { 73, "Attack" }, { 74, "Cutoff" },
+                               { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Variation" } };
 
     juce::PopupMenu menu;
     menu.setLookAndFeel (look.get());
 
     for (const auto& c : list)
-        menu.addItem (c.number + 1, "CC " + juce::String (c.number) + "  " + c.name, true, c.number == ccNumber);
+        menu.addItem (c.number + 1, "CC " + juce::String (c.number) + "  " + c.name, true, c.number == current);
+
+    juce::PopupMenu all;
+    for (int n = 0; n < 120; ++n)
+        all.addItem (n + 1, "CC " + juce::String (n), true, n == current);
+
+    menu.addSeparator();
+    menu.addSubMenu ("Tous les CC (0-119)", all);
 
     juce::Component::SafePointer<MasterKeyboard> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&ccButton), [safe] (int result)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMinimumNumColumns (1),
+                        [safe, done] (int result)
     {
         if (safe == nullptr || result <= 0)
             return;
 
-        safe->ccNumber = result - 1;
-        safe->controller.setValue (0, juce::dontSendNotification);
+        done (result - 1);
         safe->updateLabels();
     });
 }
@@ -476,6 +612,9 @@ void MasterKeyboard::paint (juce::Graphics& g)
     label ("AFTERTOUCH", aftertouch.getBounds());
     label ("CONTROLEUR", ccButton.getBounds());
 
+    for (auto& a : assignables)
+        label (a->title, a->ccButton.getBounds().withWidth (juce::jmax (90, a->ccButton.getWidth())));
+
     g.setFont (FrontPanel::panelFont (10.0f));
     FrontPanel::paintEngraved (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
                                octaveUp.getBounds().translated (octaveUp.getWidth() + 8, 0).withWidth (80).toFloat(),
@@ -502,6 +641,10 @@ void MasterKeyboard::resized()
 {
     auto area = getLocalBounds().reduced (24, 8);
     area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
+
+    // Bottom row: the assignable controls
+    assignArea = area.removeFromBottom (112);
+    area.removeFromBottom (8);
 
     controlsArea = area.removeFromLeft (236);
     area.removeFromLeft (14);
@@ -534,4 +677,23 @@ void MasterKeyboard::resized()
     holdButton.setBounds (row4.removeFromLeft (80));
     row4.removeFromLeft (8);
     polyButton.setBounds (row4.removeFromLeft (80));
+
+    // Assignable controls: a CC button on top of each, the control under it
+    auto row = assignArea.withTrimmedTop (14);
+    for (auto& a : assignables)
+    {
+        const bool horizontal = a->slider != nullptr && a->slider->isHorizontal();
+        auto cell = row.removeFromLeft (horizontal ? 236 : 84);
+        row.removeFromLeft (horizontal ? 30 : 18);
+
+        a->ccButton.setBounds (cell.removeFromTop (22).withWidth (64));
+        cell.removeFromTop (6);
+
+        if (a->toggle != nullptr)
+            a->toggle->setBounds (cell.removeFromTop (34).withWidth (64));
+        else if (horizontal)
+            a->slider->setBounds (cell.removeFromTop (28));
+        else
+            a->slider->setBounds (cell);
+    }
 }

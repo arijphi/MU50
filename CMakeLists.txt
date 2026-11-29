@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MU50Emu VERSION 0.19.3)
+project(MU50Emu VERSION 0.20.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

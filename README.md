@@ -19,6 +19,16 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Contrôleurs assignables sur le clavier maître (0.20.0)
+
+- Sous le clavier, une rangée de contrôles, chacun avec son bouton de numéro de CC :
+  - HORIZONTAL (CC 10 Pan par défaut), avec un cran au centre (64) ;
+  - VERTICAL (CC 7 Volume) ;
+  - ROTATIF 1 et 2 (CC 91 Reverb et CC 93 Chorus) ;
+  - SWITCH 1 et 2 (CC 64 Sustain et CC 65 Portamento), qui envoient 127 ou 0.
+- Alt-clic ou double-clic sur un curseur ou un bouton rotatif : retour à sa valeur par défaut.
+- Le bouton CC propose les contrôleurs courants, et tous les CC de 0 à 119 dans un sous-menu. Les contrôles suivent aussi leur CC quand il arrive de l'extérieur.
+
 ## AC1 audible tout de suite, curseur de contrôleur (0.19.3)
 
 - Changer une profondeur d'aftertouch, d'AC1 ou de molette (EDIT > AftTouch, EDIT > AC1, MW FMod/AMod) s'entend maintenant tout de suite si le contrôleur est déjà levé. Avant, il fallait rebouger le contrôleur.

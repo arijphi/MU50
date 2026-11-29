@@ -575,7 +575,6 @@ void Mu50Panel::pressEnter()
         case Page::params:
             if (lastEnterTime != 0 && now - lastEnterTime < doublePressMs)
             {
-                sysexPageHex = getCurrentMessageHex();
                 sysexReturnPage = page;
                 page = Page::sysex;
                 lastEnterTime = 0;
@@ -708,6 +707,16 @@ void Mu50Panel::pressSelect (int delta)
 
 void Mu50Panel::pressValue (int delta)
 {
+    // On the SysEx page VALUE still changes the parameter, and the message
+    // shown follows it live, like on the real unit.
+    if (page == Page::sysex)
+    {
+        page = sysexReturnPage;
+        pressValue (delta);
+        page = Page::sysex;
+        return;
+    }
+
     switch (page)
     {
         case Page::play:
@@ -736,6 +745,16 @@ void Mu50Panel::pressValue (int delta)
 
 void Mu50Panel::nudgeIcon (const juce::String& icon, int delta)
 {
+    if (page == Page::sysex && icon != "PART")
+    {
+        // Stay on the SysEx page: it now shows this parameter's message.
+        sysexReturnPage = Page::play;
+        page = Page::play;
+        nudgeIcon (icon, delta);
+        page = Page::sysex;
+        return;
+    }
+
     if (icon == "PART")
     {
         page = Page::play;
@@ -799,7 +818,9 @@ void Mu50Panel::resetIcon (const juce::String& icon)
 //==============================================================================
 Mu50Panel::ClickKind Mu50Panel::getClickKind() const
 {
-    switch (page)
+    const Page pg = page == Page::sysex ? sysexReturnPage : page;
+
+    switch (pg)
     {
         case Page::play:
         {
@@ -832,7 +853,9 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
         list.current = current;
     };
 
-    switch (page)
+    const Page pg = page == Page::sysex ? sysexReturnPage : page;
+
+    switch (pg)
     {
         case Page::play:
         {
@@ -880,6 +903,14 @@ Mu50Panel::ChoiceList Mu50Panel::getValueChoices() const
 
 void Mu50Panel::chooseValue (int value)
 {
+    if (page == Page::sysex)
+    {
+        page = sysexReturnPage;
+        chooseValue (value);
+        page = Page::sysex;
+        return;
+    }
+
     switch (page)
     {
         case Page::play:    setValue (currentParam(), value); break;
@@ -1043,7 +1074,9 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
     {
         case Page::sysex:
             s.messageTitle = sysexReturnPage == Page::params ? juce::String (currentEditParam().name) : nameOf (p);
-            s.message = sysexPageHex.isNotEmpty() ? sysexPageHex : juce::String ("(pas de message MIDI)");
+            s.message = getCurrentMessageHex(); // live: follows VALUE
+            if (s.message.isEmpty())
+                s.message = "(pas de message MIDI)";
             break;
 
         case Page::info:

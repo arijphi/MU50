@@ -197,7 +197,6 @@ private:
     int mutePart = 0;
 
     juce::uint32 lastEnterTime = 0;
-    juce::String sysexPageHex;
 
     // The engine applies a change on its next audio block, a few ms later.
     // Remember what was just sent so fast repeated presses build on it.

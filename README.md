@@ -71,7 +71,7 @@ La fenêtre montre la façade du MU50 : écran LCD, boutons, bouton de volume PO
 - **SELECT ◀ / ▶** : choisir le paramètre : Rcv CH, BANK, PGM#, Volume, Expresn, Pan, RevSend, ChoSend, VarSend, NoteSft. En All Part : DevNo., M.Volum, RevRtn, ChoRtn, VarRtn, Trans.
 - **VALUE – / +** : changer la valeur (maintenir appuyé pour défiler, de plus en plus vite).
 - **MUTE/SOLO** : chaque appui fait muet → solo → normal pour la partie choisie.
-- **Double-clic sur ENTER** : affiche le message MIDI du paramètre (SysEx XG, ou control change pour l'expression). EXIT revient. Le bouton « Copier » met ce message dans le presse-papiers.
+- **Double-clic sur ENTER** : affiche le message MIDI du paramètre (SysEx XG, ou control change pour l'expression). VALUE, les icônes et la liste au clic changent encore la valeur, et le message suit en direct. EXIT revient. Le bouton « Copier » met ce message dans le presse-papiers.
 - Chaque réglage fait sur la façade passe par le même message SysEx que celui affiché : la façade et les SysEx externes suivent exactement le même chemin.
 - Le moniteur MIDI, sous la façade, est replié au départ : clic sur « ▸ Moniteur MIDI » pour l'ouvrir.
 

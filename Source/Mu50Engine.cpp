@@ -166,7 +166,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     case 32:  part.bankLsb = d2; break;
                     case 7:   part.volume = d2; applyVolume (p); break;
                     case 11:  part.expression = d2; applyVolume (p); break;
-                    case 10:  part.pan = d2; applyPan (p); break;
+                    case 10:  part.pan = juce::jmax (1, d2); applyPan (p); break; // CC10 0 = hard left, not XG "random"
                     case 91:  part.reverbSend = d2; break;
                     case 93:  part.chorusSend = d2; break;
                     case 94:  part.variationSend = d2; break;

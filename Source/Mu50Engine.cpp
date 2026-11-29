@@ -631,8 +631,25 @@ void Mu50Engine::applyVoice (int p) noexcept
 
     if (part.isDrum())
     {
-        if (! tsf_channel_set_presetnumber (synth, p, program, 1))
-            tsf_channel_set_presetnumber (synth, p, 0, 1);
+        // XG kits: SoundFont bank 127 (126 = SFX kits) when the bank has them,
+        // otherwise the standard percussion bank 128 (GS-style SoundFonts).
+        const int xgBank = msb == 126 ? 126 : 127;
+
+        if (tsf_get_presetindex (synth, xgBank, program) >= 0)
+            tsf_channel_set_bank_preset (synth, p, xgBank, program);
+        else if (tsf_get_presetindex (synth, 128, program) >= 0)
+            tsf_channel_set_bank_preset (synth, p, 128, program);
+        else if (tsf_get_presetindex (synth, xgBank, 0) >= 0)
+            tsf_channel_set_bank_preset (synth, p, xgBank, 0);   // unknown kit: Standard Kit
+        else
+            tsf_channel_set_bank_preset (synth, p, 128, 0);
+        return;
+    }
+
+    // XG SFX voices: bank MSB 64.
+    if (msb == 64 && tsf_get_presetindex (synth, 64, program) >= 0)
+    {
+        tsf_channel_set_bank_preset (synth, p, 64, program);
         return;
     }
 

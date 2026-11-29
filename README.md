@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Banque XG (0.5.3)
+
+- Si le dossier contient une banque dont le nom contient « XG » (par exemple XG_Sound_Set.sf2), le plugin la choisit en priorité. Sinon, il prend la première banque par ordre alphabétique.
+- Avec une banque XG : variations XG par la banque LSB, voix SFX en banque MSB 64, kits XG en MSB 127 et kits SFX en MSB 126. Si un kit manque, le plugin essaie les kits GS (banque 128), puis le Standard Kit.
+- Les banques de sons ne sont jamais mises dans le dépôt GitHub.
+
 ## Nom « MU50 » et clavier (0.5.2)
 
 - Le plugin s'appelle maintenant « MU50 » dans Logic (sous « Venus Audio »). L'entrée MIDI virtuelle garde son nom « MU50 Emu ».

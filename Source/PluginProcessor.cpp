@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
@@ -16,8 +17,9 @@ juce::File MU50EmuProcessor::getSoundFontFolder()
 
 void MU50EmuProcessor::loadSoundFont()
 {
-    // First .sf2 found (alphabetical order) in the MU50Emu folder, then in the
-    // standard macOS sound bank folder.
+    // .sf2 files in the MU50Emu folder, then in the standard macOS sound bank
+    // folder. A bank with "XG" in its name comes first (real XG voices and
+    // kits), then the others in alphabetical order.
     const juce::File folders[] = {
         getSoundFontFolder(),
         juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Audio/Sounds/Banks")
@@ -27,6 +29,10 @@ void MU50EmuProcessor::loadSoundFont()
     {
         auto files = folder.findChildFiles (juce::File::findFiles, false, "*.sf2");
         files.sort();
+        std::stable_partition (files.begin(), files.end(), [] (const juce::File& f)
+        {
+            return f.getFileName().containsIgnoreCase ("XG");
+        });
 
         for (const auto& f : files)
             if (engine.load (f))

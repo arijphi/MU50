@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "SysExMonitor.h"
+#include <array>
 #include <bitset>
 #include <deque>
 #include <functional>
@@ -11,7 +12,8 @@
 // horizontal aftertouch slider (channel or polyphonic), with a little LCD on
 // the right listing the messages it sends. For teaching: you see the MIDI
 // that each gesture produces, and you hear what the MU50 does with it.
-class MasterKeyboard : public juce::Component
+class MasterKeyboard : public juce::Component,
+                       private juce::Timer
 {
 public:
     // send: one complete MIDI message, called on the message thread.
@@ -23,6 +25,11 @@ public:
 
     // Every note off, e.g. when the keyboard is folded away.
     void releaseAll();
+
+    // MIDI received from Logic or a MIDI port (an external master keyboard,
+    // a track...): its keys light up, the aftertouch slider follows, and the
+    // little LCD lists it. Message thread.
+    void showIncoming (const SysExMonitor::Entry&);
 
     static constexpr int preferredHeight = 196;
 
@@ -44,6 +51,11 @@ private:
     int lowestNote = 48;         // C2 (Yamaha: C3 = 60)
     static constexpr int numWhiteKeys = 22;   // three octaves and the top C
     std::bitset<128> held;       // notes we sent a Note On for
+    std::bitset<128> externalHeld;                 // notes received from outside
+    std::array<double, 128> externalOnAt {};       // when they started (ms)
+    std::array<double, 128> externalOffAt {};      // a short note stays lit a moment
+    void timerCallback() override;
+    void addLine (const juce::String& source, const SysExMonitor::Entry&);
 
     juce::TextButton channelButton, octaveDown { "-" }, octaveUp { "+" };
     juce::TextButton holdButton { "HOLD" }, polyButton { "POLY" };

@@ -41,7 +41,7 @@ public:
                 continue;
 
             auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.5f, 0.0f);
-            const bool on = owner.held[(size_t) note];
+            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note];
 
             g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff4f0e4), 0, r.getY(),
                                                      on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd8d2c2), 0, r.getBottom(), false));
@@ -70,7 +70,7 @@ public:
 
             const float bw = w * 0.62f;
             auto r = juce::Rectangle<float> (area.getX() + (float) white * w - bw * 0.5f, area.getY(), bw, area.getHeight() * 0.6f);
-            const bool on = owner.held[(size_t) note];
+            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note];
 
             g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.3f) : juce::Colour (0xff3a3a3e), 0, r.getY(),
                                                      on ? lcdGreen.darker (0.6f) : juce::Colour (0xff0a0a0b), 0, r.getBottom(), false));
@@ -226,6 +226,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 
 MasterKeyboard::~MasterKeyboard()
 {
+    stopTimer();
     for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &velocity, &aftertouch })
         c->setLookAndFeel (nullptr);
 }
@@ -252,16 +253,94 @@ void MasterKeyboard::sendMessage (std::initializer_list<int> bytes)
     SysExMonitor::Entry e;
     std::copy (data, data + n, e.data.begin());
     e.size = e.originalSize = n;
+    addLine ("CLAV", e);
+}
 
+void MasterKeyboard::addLine (const juce::String& source, const SysExMonitor::Entry& e)
+{
     juce::String line;
-    line << SysExMonitor::typeName (e).paddedRight (' ', 10) << ' '
-         << SysExMonitor::details (e).paddedRight (' ', 16) << SysExMonitor::toHex (e);
+    line << source.paddedRight (' ', 5) << SysExMonitor::typeName (e).paddedRight (' ', 10) << ' '
+         << SysExMonitor::details (e).paddedRight (' ', 14) << SysExMonitor::toHex (e);
 
     sent.push_front (line);
     while ((int) sent.size() > maxSent)
         sent.pop_back();
 
     repaint (lcdArea);
+}
+
+void MasterKeyboard::showIncoming (const SysExMonitor::Entry& e)
+{
+    if (e.size < 1 || e.data[0] == 0xF8 || e.data[0] == 0xFE)   // clock, active sensing: too many
+        return;
+
+    const auto source = e.source == SysExMonitor::Source::host ? "LOG" : "PORT";
+    const int status = e.data[0] & 0xF0;
+    const int d1 = e.size > 1 ? e.data[1] & 0x7F : 0, d2 = e.size > 2 ? e.data[2] & 0x7F : 0;
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    constexpr double minLitMs = 120.0;   // a very short note still shows
+
+    if (status == 0x90 && d2 > 0)
+    {
+        externalHeld.set ((size_t) d1);
+        externalOnAt[(size_t) d1] = now;
+        externalOffAt[(size_t) d1] = 0.0;
+        keys->repaint();
+    }
+    else if (status == 0x80 || (status == 0x90 && d2 == 0))
+    {
+        if (now - externalOnAt[(size_t) d1] < minLitMs)
+        {
+            externalOffAt[(size_t) d1] = externalOnAt[(size_t) d1] + minLitMs;
+            startTimer (30);
+        }
+        else
+        {
+            externalHeld.reset ((size_t) d1);
+            keys->repaint();
+        }
+    }
+    else if (status == 0xB0 && (d1 == 120 || d1 == 123))   // all sound / notes off
+    {
+        externalHeld.reset();
+        keys->repaint();
+    }
+    else if (status == 0xD0)
+    {
+        aftertouch.setValue (d1, juce::dontSendNotification);   // the slider follows the pressure
+    }
+    else if (status == 0xA0)
+    {
+        aftertouch.setValue (d2, juce::dontSendNotification);
+    }
+
+    addLine (source, e);
+}
+
+void MasterKeyboard::timerCallback()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    bool pending = false;
+
+    for (size_t n = 0; n < 128; ++n)
+    {
+        if (externalOffAt[n] <= 0.0)
+            continue;
+
+        if (now >= externalOffAt[n])
+        {
+            externalOffAt[n] = 0.0;
+            externalHeld.reset (n);
+            keys->repaint();
+        }
+        else
+        {
+            pending = true;
+        }
+    }
+
+    if (! pending)
+        stopTimer();
 }
 
 void MasterKeyboard::noteOn (int note)

@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Le clavier maître suit le MIDI reçu (0.19.1)
+
+- Quand on joue sur un clavier externe (par Logic ou par un port MIDI), les touches du clavier maître s'allument, le curseur d'aftertouch suit la pression reçue, et le petit écran liste les messages avec leur source (LOG, PORT ou CLAV).
+- Toutes les notes reçues s'allument, quel que soit leur canal, si elles sont dans les trois octaves affichées.
+
 ## Clavier maître (0.19.0)
 
 - Nouveau bouton « CLAVIER MAITRE » à côté de « MONITEUR MIDI » : il ouvre sous la façade un clavier de trois octaves, dans le même boîtier.

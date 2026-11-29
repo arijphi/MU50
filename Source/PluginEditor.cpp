@@ -292,6 +292,11 @@ void EditorContent::timerCallback()
 
     for (const auto& e : fresh)
     {
+        // What comes from outside (Logic, a MIDI port) also plays the master keyboard's keys.
+        if (processor.keyboardVisible
+            && (e.source == SysExMonitor::Source::host || e.source == SysExMonitor::Source::midiPort))
+            keyboard.showIncoming (e);
+
         Line line;
         line.timeMs = e.timeMs;
         line.source = e.source;

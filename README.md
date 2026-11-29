@@ -19,6 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Moniteur MIDI réparé et habillé, messages de mode (0.15.1)
+
+- Le texte du moniteur MIDI s'affiche de nouveau (il était devenu transparent en 0.14.0).
+- Le moniteur est habillé comme un second module sous le MU50 : même alu brossé, même chanfrein, vis aux coins, textes gravés et boutons du MU50.
+- D'après les données MIDI du MU50 : **GM System On** repasse en mode XG (sauf en mode C/M, où il est ignoré), et **Disk Orchestra On** (`F0 43 73 01 14 F7`) passe en mode DOC.
+- La table des sons propre au mode DOC n'est publiée nulle part en ligne : en DOC, les programmes jouent toujours les sons GM.
+
 ## DumpOut et morceau de démo (0.15.0)
 
 - **UTIL > DumpOut** (ENTER) : tous les réglages (System, effets, les 16 parties, et les notes de Drum Setup modifiées) partent en **Bulk Dump XG** :

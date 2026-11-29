@@ -693,8 +693,23 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
 {
     // GM System On: F0 7E <dev> 09 01 F7
+    // GM System On: back to XG mode (MU50 MIDI data, 2.1.3.1), ignored in C/M mode.
     if (n >= 6 && d[1] == 0x7E && d[3] == 0x09 && d[4] == 0x01)
     {
+        if (soundMode.load() == cmMode && ! currentFromPanel)
+            return;
+
+        if (! currentFromPanel)
+            soundMode = xgMode;
+
+        systemOnReceived();
+        return;
+    }
+
+    // Disk Orchestra On: F0 43 73 01 14 F7 puts the unit in DOC mode (2.1.6.2).
+    if (n >= 6 && d[1] == 0x43 && d[2] == 0x73 && d[3] == 0x01 && d[4] == 0x14)
+    {
+        soundMode = docMode;
         systemOnReceived();
         return;
     }

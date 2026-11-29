@@ -38,6 +38,9 @@ public:
     // the brushed metal of the case, an LCD window (black frame + backlight),
     // the LCD ink, and the light grey of the printing on the case.
     static juce::Image makeCaseTexture (int width, int height);
+    static void paintCase (juce::Graphics&, juce::Rectangle<int> bounds, const juce::Image& texture);
+    static std::unique_ptr<juce::LookAndFeel_V4> makeLook();
+    static juce::Font panelFont (float height, bool bold = true);
     static void paintCaseShading (juce::Graphics&, juce::Rectangle<float> area);
     static void paintLcdWindow (juce::Graphics&, juce::Rectangle<float> glass);
     static juce::Colour lcdInk();

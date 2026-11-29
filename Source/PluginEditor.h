@@ -10,7 +10,7 @@ class MU50EmuEditor : public juce::AudioProcessorEditor,
 {
 public:
     explicit MU50EmuEditor (MU50EmuProcessor&);
-    ~MU50EmuEditor() override = default;
+    ~MU50EmuEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -29,6 +29,7 @@ private:
     juce::TooltipWindow tooltips { this };
     juce::Rectangle<int> monitorArea;
     juce::Image caseTexture;
+    std::unique_ptr<juce::LookAndFeel_V4> look;
     juce::TextButton monitorToggle;
 
     static constexpr int toggleHeight = 28;

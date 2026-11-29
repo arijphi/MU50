@@ -871,65 +871,7 @@ void FrontPanel::paint (juce::Graphics& g)
 void FrontPanel::paintBody (juce::Graphics& g)
 {
     auto body = getLocalBounds().toFloat().reduced (1.0f);
-
-    // Dark anodised, brushed metal
-    {
-        juce::Graphics::ScopedSaveState state (g);
-        juce::Path shape;
-        shape.addRoundedRectangle (body, 6.0f);
-        g.reduceClipRegion (shape);
-
-        g.setOpacity (1.0f); // drawImage uses the current colour's opacity
-
-        if (bodyTexture.isValid())
-            g.drawImageAt (bodyTexture, 0, 0);
-
-        // light from above on a slightly rounded front: a soft sheen in the
-        // upper third, darker towards the bottom edge
-        {
-            juce::ColourGradient shade (juce::Colours::white.withAlpha (0.16f), 0, body.getY(),
-                                        juce::Colours::black.withAlpha (0.34f), 0, body.getBottom(), false);
-            shade.addColour (0.10, juce::Colours::white.withAlpha (0.10f));
-            shade.addColour (0.30, juce::Colours::white.withAlpha (0.03f));
-            shade.addColour (0.65, juce::Colours::black.withAlpha (0.08f));
-            shade.addColour (0.90, juce::Colours::black.withAlpha (0.22f));
-            g.setGradientFill (shade);
-            g.fillRect (body);
-        }
-
-        // vignette at the ends
-        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), body.getCentreX(), body.getCentreY(),
-                                                 juce::Colours::black.withAlpha (0.22f), body.getX(), body.getCentreY(), true));
-        g.fillRect (body);
-    }
-
-    // Bevelled edge: a chamfer lit on top and on the left, in shadow at the
-    // bottom and on the right, so the box stands out like a metal case.
-    {
-        auto rim = body.reduced (3.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.30f), 0, rim.getY(),
-                                                 juce::Colours::black.withAlpha (0.55f), 0, rim.getBottom(), false));
-        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
-
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.10f), rim.getX(), 0,
-                                                 juce::Colours::black.withAlpha (0.25f), rim.getRight(), 0, false));
-        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
-
-        // inner edge of the chamfer
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
-        g.drawRoundedRectangle (body.reduced (5.5f), 4.0f, 0.8f);
-        g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.drawLine (body.getX() + 8, body.getY() + 1.5f, body.getRight() - 8, body.getY() + 1.5f, 1.0f);
-    }
-
-    g.setColour (juce::Colours::black);
-    g.drawRoundedRectangle (body, 6.0f, 1.5f);
-
-    // Corner screws
-    screw (g, 12.0f, 12.0f, 4.5f, 0.3f);
-    screw (g, body.getRight() - 11.0f, 12.0f, 4.5f, 1.1f);
-    screw (g, 12.0f, body.getBottom() - 11.0f, 4.5f, 0.7f);
-    screw (g, body.getRight() - 11.0f, body.getBottom() - 11.0f, 4.5f, 0.1f);
+    paintCase (g, getLocalBounds(), bodyTexture);
 
     // Engraved grooves around the control groups
     auto groove = [&g] (juce::Rectangle<float> r)
@@ -1531,9 +1473,87 @@ void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row,
 }
 
 //==============================================================================
+// The case: dark brushed metal, lit from above, bevelled edge, corner screws.
+void FrontPanel::paintCase (juce::Graphics& g, juce::Rectangle<int> bounds, const juce::Image& texture)
+{
+    auto body = bounds.toFloat().reduced (1.0f);
+
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path shape;
+        shape.addRoundedRectangle (body, 6.0f);
+        g.reduceClipRegion (shape);
+
+        g.setOpacity (1.0f); // drawImage uses the current colour's opacity
+
+        if (texture.isValid())
+            g.drawImageAt (texture, bounds.getX(), bounds.getY());
+
+        // light from above on a slightly rounded front: a soft sheen in the
+        // upper third, darker towards the bottom edge
+        {
+            juce::ColourGradient shade (juce::Colours::white.withAlpha (0.16f), 0, body.getY(),
+                                        juce::Colours::black.withAlpha (0.34f), 0, body.getBottom(), false);
+            shade.addColour (0.10, juce::Colours::white.withAlpha (0.10f));
+            shade.addColour (0.30, juce::Colours::white.withAlpha (0.03f));
+            shade.addColour (0.65, juce::Colours::black.withAlpha (0.08f));
+            shade.addColour (0.90, juce::Colours::black.withAlpha (0.22f));
+            g.setGradientFill (shade);
+            g.fillRect (body);
+        }
+
+        // vignette at the ends
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), body.getCentreX(), body.getCentreY(),
+                                                 juce::Colours::black.withAlpha (0.22f), body.getX(), body.getCentreY(), true));
+        g.fillRect (body);
+    }
+
+    // Bevelled edge: a chamfer lit on top and on the left, in shadow at the
+    // bottom and on the right, so the box stands out like a metal case.
+    {
+        auto rim = body.reduced (3.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.30f), 0, rim.getY(),
+                                                 juce::Colours::black.withAlpha (0.55f), 0, rim.getBottom(), false));
+        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
+
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.10f), rim.getX(), 0,
+                                                 juce::Colours::black.withAlpha (0.25f), rim.getRight(), 0, false));
+        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
+
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawRoundedRectangle (body.reduced (5.5f), 4.0f, 0.8f);
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.drawLine (body.getX() + 8, body.getY() + 1.5f, body.getRight() - 8, body.getY() + 1.5f, 1.0f);
+    }
+
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (body, 6.0f, 1.5f);
+
+    // Corner screws (not on a thin strip)
+    if (body.getHeight() > 60.0f)
+    {
+        screw (g, body.getX() + 11.0f, body.getY() + 11.0f, 4.5f, 0.3f);
+        screw (g, body.getRight() - 11.0f, body.getY() + 11.0f, 4.5f, 1.1f);
+        screw (g, body.getX() + 11.0f, body.getBottom() - 11.0f, 4.5f, 0.7f);
+        screw (g, body.getRight() - 11.0f, body.getBottom() - 11.0f, 4.5f, 0.1f);
+    }
+}
+
+std::unique_ptr<juce::LookAndFeel_V4> FrontPanel::makeLook()
+{
+    auto look = std::make_unique<PanelLook>();
+    look->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2b2b2f));
+    look->setColour (juce::TextButton::textColourOffId, bodyText);
+    look->setColour (juce::TextButton::textColourOnId, bodyText);
+    return look;
+}
+
+juce::Font FrontPanel::panelFont (float height, bool bold) { return sans (height, bold); }
+
+//==============================================================================
 juce::Image FrontPanel::makeCaseTexture (int width, int height)
 {
-    return makeBrushed (width, height, juce::Colour (0xff585a61), 0.055f, 3);
+    return makeBrushed (width, height, juce::Colour (0xff585a61), 0.055f, 1);
 }
 
 void FrontPanel::paintCaseShading (juce::Graphics& g, juce::Rectangle<float> area)

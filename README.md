@@ -19,6 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Local Control (CC122) et quatre faders NRPN batterie (0.24.0)
+
+- **Local Control** : le clavier maître et les volets MIXEUR et RPN / NRPN jouent le MU50 par une « liaison locale », comme le clavier d'un synthé joue son propre générateur de sons. Un CC122 à 0 (Local Off) coupe cette liaison : ce qu'on joue à l'écran ne s'affiche plus que dans le moniteur, et « LOCAL OFF (CC122) » s'allume à côté du titre du clavier. Un CC122 à 127 la rétablit. Les note off passent toujours, pour ne pas laisser de note bloquée.
+- Le CC122 peut venir d'un switch du mixeur, ou de Logic. Le vrai MU50, module sans clavier, ignore ce message ; c'est une extension pédagogique.
+- Le menu CC des contrôles du mixeur va maintenant jusqu'à 127 : les messages de mode 120 à 127 sont nommés, et « CC 122 Local On/Off » est dans la liste courte. Avec un switch : ON envoie 127 (local on), OFF envoie 0 (local off).
+- **RPN / NRPN** : la partie batterie a maintenant quatre bandes côte à côte, chacune avec son paramètre, sa note (et le nom de l'instrument GM) et son fader. Par défaut : hauteur et reverb de la caisse claire, niveau de la grosse caisse, pan du charleston fermé. Le canal de la batterie est passé dans la colonne de gauche.
+
 ## Molettes de pitch bend et de modulation (0.23.1)
 
 - Dans le volet MIXEUR, à droite : deux molettes crantées côte à côte, comme sur un clavier. On les fait tourner en glissant vers le haut ou le bas.

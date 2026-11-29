@@ -317,6 +317,7 @@ void EditorContent::mouseDown (const juce::MouseEvent& e)
 void EditorContent::timerCallback()
 {
     bool changed = false;
+    keyboard.setLocalOff (! processor.localOn.load());
     SysExMonitor::Entry incoming;
     const bool frozen = pauseButton.getToggleState() || scrollOffset > 0;
 

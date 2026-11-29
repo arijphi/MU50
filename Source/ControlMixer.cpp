@@ -336,7 +336,8 @@ void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::funct
                                { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 16, "AC1 (defaut MU50)" },
                                { 64, "Sustain" }, { 65, "Portamento" }, { 66, "Sostenuto" }, { 67, "Soft" },
                                { 71, "Resonance" }, { 72, "Release" }, { 73, "Attack" }, { 74, "Cutoff" },
-                               { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Variation" } };
+                               { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Variation" },
+                               { 122, "Local On/Off (clavier)" } };
 
     juce::PopupMenu menu;
     menu.setLookAndFeel (look.get());
@@ -345,11 +346,15 @@ void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::funct
         menu.addItem (c.number + 1, "CC " + juce::String (c.number) + "  " + c.name, true, c.number == current);
 
     juce::PopupMenu all;
-    for (int n = 0; n < 120; ++n)
-        all.addItem (n + 1, "CC " + juce::String (n), true, n == current);
+    // 120-127 are the channel mode messages
+    static const char* modes[] = { "All Sound Off", "Reset All Ctrl", "Local On/Off", "All Notes Off",
+                                   "Omni Off", "Omni On", "Mono", "Poly" };
+    for (int n = 0; n < 128; ++n)
+        all.addItem (n + 1, "CC " + juce::String (n) + (n >= 120 ? juce::String ("  ") + modes[n - 120] : juce::String()),
+                     true, n == current);
 
     menu.addSeparator();
-    menu.addSubMenu ("Tous les CC (0-119)", all);
+    menu.addSubMenu ("Tous les CC (0-127)", all);
 
     juce::Component::SafePointer<ControlMixer> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMinimumNumColumns (1),

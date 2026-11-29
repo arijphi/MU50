@@ -223,6 +223,10 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         if (size > 0)
             monitor.push (SysExMonitor::Source::host, data, size);
 
+        // Local Control from Logic: for our on-screen keyboard (the MU50 itself ignores it)
+        if (size >= 3 && (data[0] & 0xF0) == 0xB0 && data[1] == 122)
+            localOn = data[2] >= 64;
+
         engine.handleMidi (data, size);
     }
 

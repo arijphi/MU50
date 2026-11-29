@@ -54,11 +54,28 @@ public:
     SysExMonitor& getMonitor() noexcept { return monitor; }
 
     // The master keyboard plays the MU50 like the front panel does (message thread).
+    // CC122 (Local Control) cuts or restores that link, like on a synth with a
+    // keyboard: with Local Off, the on-screen controls only show in the monitor.
+    // Note offs still go through, so no note is left hanging.
     void sendFromKeyboard (const juce::uint8* bytes, int size)
     {
         monitor.push (SysExMonitor::Source::keyboard, bytes, size);
-        panelMidi.push (bytes, size);
+
+        if (size >= 3 && (bytes[0] & 0xF0) == 0xB0 && bytes[1] == 122)
+        {
+            localOn = bytes[2] >= 64;
+            return;
+        }
+
+        const int type = size > 0 ? (bytes[0] & 0xF0) : 0;
+        const bool noteOff = size >= 3 && (type == 0x80 || (type == 0x90 && bytes[2] == 0));
+
+        if (localOn || noteOff)
+            panelMidi.push (bytes, size);
     }
+
+    // Local Control (CC122): the on-screen keyboard and controls play the MU50.
+    std::atomic<bool> localOn { true };
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }
 

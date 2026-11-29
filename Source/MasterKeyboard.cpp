@@ -424,6 +424,16 @@ void MasterKeyboard::paint (juce::Graphics& g)
 
     g.setFont (FrontPanel::panelFont (17.0f));
     FrontPanel::paintEngraved (g, "CLAVIER MAITRE", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, text);
+
+    if (localOff)
+    {
+        // Like a warning LED: the keys no longer play the MU50
+        auto badge = juce::Rectangle<float> (190.0f, 10.0f, 210.0f, 18.0f);
+        g.setColour (juce::Colour (0xffe0503c));
+        g.fillEllipse (badge.getX(), badge.getCentreY() - 4.0f, 8.0f, 8.0f);
+        g.setFont (FrontPanel::panelFont (11.0f));
+        g.drawText ("LOCAL OFF (CC122)", badge.withTrimmedLeft (14.0f), juce::Justification::centredLeft);
+    }
     g.setFont (FrontPanel::panelFont (8.5f, false));
     FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
                                juce::Justification::centredLeft, text.withAlpha (0.8f));

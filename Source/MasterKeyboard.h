@@ -34,8 +34,12 @@ public:
 
     static constexpr int preferredHeight = 204;
 
+    // Local Control off (CC122 = 0): shown next to the title.
+    void setLocalOff (bool off) { if (off != localOff) { localOff = off; repaint(); } }
+
 private:
     class Keys;
+    bool localOff = false;
 
     void sendMessage (std::initializer_list<int> bytes);
     void noteOn (int note);

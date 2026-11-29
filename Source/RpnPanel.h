@@ -7,7 +7,8 @@
 #include <vector>
 
 // The RPN / NRPN fold-out: one fader for each RPN and each XG part NRPN, and a
-// drum NRPN section (parameter + instrument note + fader). Each move sends the
+// drum NRPN section: four strips, each with its parameter, its instrument (note)
+// and a fader. Each move sends the
 // whole sequence: CC101/100 (RPN) or CC99/98 (NRPN), then CC6 Data Entry, and,
 // when NUL is on, the null RPN (CC101 = 127, CC100 = 127).
 class RpnPanel : public juce::Component
@@ -41,19 +42,27 @@ private:
     void addControl (const juce::String& label, bool nrpn, int msb, int lsb, int lo, int hi, int def);
     void sendSequence (int ch, bool nrpn, int msb, int lsb, int value);
     void showChannelMenu (juce::TextButton& target, std::function<void (int)> done);
-    void showDrumParamMenu();
-    void showDrumNoteMenu();
     void updateLabels();
     juce::Rectangle<int> faderSlot (int index) const;
 
     std::function<void (const juce::uint8*, int)> send;
     std::unique_ptr<juce::LookAndFeel_V4> look;
 
+    // One drum strip: its own parameter, its own instrument (note), a fader.
+    struct DrumStrip
+    {
+        int param = 0, note = 38;
+        juce::TextButton paramButton, noteButton, noteDown, noteUp;
+        std::unique_ptr<Fader> fader;
+    };
+
+    void addDrumStrip (int param, int note);
+    void showDrumParamMenu (DrumStrip&);
+    void showDrumNoteMenu (DrumStrip&);
+
     int channel = 0, drumChannel = 9;
-    int drumParam = 4, drumNote = 38;     // pitch coarse, snare
     juce::TextButton channelButton, drumChannelButton, nullButton;
-    juce::TextButton drumParamButton, drumNoteButton, noteDown, noteUp;
-    std::unique_ptr<Fader> drumFader;
+    std::vector<std::unique_ptr<DrumStrip>> drums;
     std::vector<std::unique_ptr<Control>> controls;   // 3 RPN, then 8 part NRPN
     juce::String lastSent;
 

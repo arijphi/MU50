@@ -60,6 +60,8 @@ private:
     juce::TextButton copyButton { "Copier" };
     juce::Slider volumeKnob;
 
+    juce::Image bodyTexture, plateTexture;   // brushed metal, made in resized()
+
     juce::Rectangle<int> plateBounds, lcdBounds, dotBounds;
 
     // Dot-matrix area of the LCD: a low-resolution image, one pixel per dot.

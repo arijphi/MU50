@@ -1,13 +1,10 @@
 #include "FrontPanel.h"
+#include "LcdFont.h"
 
 namespace
 {
     // Colours taken from photos of the real unit.
-    const juce::Colour bodyTop      { 0xff1d1d20 };
-    const juce::Colour bodyBottom   { 0xff0b0b0c };
     const juce::Colour bodyText     { 0xffe8e8e8 };
-    const juce::Colour plateLight   { 0xffd8d0b8 };
-    const juce::Colour plateDark    { 0xffb3a98f };
     const juce::Colour plateText    { 0xff2a2620 };
     const juce::Colour lcdGlow      { 0xffc4ec5a };
     const juce::Colour lcdEdge      { 0xff86b32c };
@@ -16,11 +13,6 @@ namespace
     juce::Font sans (float h, bool bold = true)
     {
         return juce::Font (juce::FontOptions (h, bold ? juce::Font::bold : juce::Font::plain));
-    }
-
-    juce::Font mono (float h)
-    {
-        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, juce::Font::bold));
     }
 
     // Segment icon columns along the bottom of the LCD (x offset, width), in LCD pixels.
@@ -74,12 +66,178 @@ namespace
 
     void drawSevenSegmentText (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text)
     {
-        const float w = r.getWidth() / 2.0f;
+        const int n = juce::jmax (1, text.length());
+        const float w = r.getWidth() / (float) n;
 
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < n; ++i)
             drawSevenSegment (g, juce::Rectangle<float> (r.getX() + w * (float) i, r.getY(), w, r.getHeight()).reduced (2.5f, 0.0f),
                               i < text.length() ? text[i] : ' ');
     }
+
+    //==========================================================================
+    // Brushed metal: fine horizontal streaks, made once and cached.
+    juce::Image makeBrushed (int w, int h, juce::Colour base, float streakAmount, juce::int64 seed)
+    {
+        juce::Image img (juce::Image::ARGB, juce::jmax (1, w), juce::jmax (1, h), false);
+        juce::Random rnd (seed);
+        juce::Image::BitmapData data (img, juce::Image::BitmapData::writeOnly);
+
+        std::vector<float> rowShade ((size_t) h);
+        float walk = 0.0f;
+
+        for (auto& r : rowShade)
+        {
+            walk = walk * 0.85f + (rnd.nextFloat() - 0.5f) * 0.6f;
+            r = walk;
+        }
+
+        for (int y = 0; y < h; ++y)
+        {
+            float streak = 0.0f;
+
+            for (int x = 0; x < w; ++x)
+            {
+                streak = streak * 0.97f + (rnd.nextFloat() - 0.5f) * 0.25f;
+                const float n = (rowShade[(size_t) y] + streak + (rnd.nextFloat() - 0.5f) * 0.5f) * streakAmount;
+                data.setPixelColour (x, y, n >= 0 ? base.brighter (n) : base.darker (-n));
+            }
+        }
+
+        return img;
+    }
+
+    void engravedText (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r,
+                       juce::Justification j, juce::Colour colour, bool onDark)
+    {
+        // A one-pixel highlight or shadow under the letters, as if printed on metal.
+        g.setColour (onDark ? juce::Colours::black.withAlpha (0.8f) : juce::Colours::white.withAlpha (0.45f));
+        g.drawText (text, r.translated (0.0f, 1.0f), j, false);
+        g.setColour (colour);
+        g.drawText (text, r, j, false);
+    }
+
+    void softShadow (juce::Graphics& g, juce::Rectangle<float> r, float radius, float spread, float alpha, float dy)
+    {
+        for (int i = 6; i >= 1; --i)
+        {
+            const float k = (float) i / 6.0f;
+            g.setColour (juce::Colours::black.withAlpha (alpha * (1.0f - k) * 0.35f));
+            g.fillRoundedRectangle (r.translated (0.0f, dy).expanded (spread * k), radius + spread * k);
+        }
+    }
+
+    void screw (juce::Graphics& g, float cx, float cy, float r, float angle)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillEllipse (cx - r - 1.0f, cy - r, 2 * r + 2.0f, 2 * r + 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb8b8bc), cx - r * 0.5f, cy - r,
+                                                 juce::Colour (0xff3c3c40), cx + r * 0.5f, cy + r, false));
+        g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
+        g.setColour (juce::Colour (0xff1a1a1c));
+        const auto t = juce::AffineTransform::rotation (angle, cx, cy);
+        juce::Path slot;
+        slot.addRectangle (cx - r * 0.7f, cy - 0.8f, r * 1.4f, 1.6f);
+        slot.addRectangle (cx - 0.8f, cy - r * 0.7f, 1.6f, r * 1.4f);
+        g.fillPath (slot, t);
+    }
+
+    // A machined aluminium knob with a black knurled skirt.
+    void drawMetalKnob (juce::Graphics& g, juce::Point<float> c, float r, float angle, bool withTicks)
+    {
+        if (withTicks)
+        {
+            g.setColour (juce::Colour (0xffb0b0b4).withAlpha (0.7f));
+
+            for (int i = 0; i <= 10; ++i)
+            {
+                const float a = juce::jmap ((float) i, 0.0f, 10.0f, -2.36f, 2.36f);
+                const float r0 = r + 4.0f, r1 = r + (i % 5 == 0 ? 9.0f : 7.0f);
+                g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0,
+                            c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, i % 5 == 0 ? 1.4f : 1.0f);
+            }
+        }
+
+        // shadow
+        for (int i = 5; i >= 1; --i)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.12f));
+            g.fillEllipse (c.x - r - (float) i * 0.8f, c.y - r + 2.0f - (float) i * 0.5f + (float) i,
+                           2 * r + (float) i * 1.6f, 2 * r + (float) i * 1.6f);
+        }
+
+        // knurled skirt
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c2c30), c.x, c.y - r, juce::Colour (0xff050506), c.x, c.y + r, false));
+        g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+
+        for (int i = 0; i < 48; ++i)
+        {
+            const float a = (float) i / 48.0f * juce::MathConstants<float>::twoPi + angle;
+            g.drawLine (c.x + std::sin (a) * r * 0.82f, c.y - std::cos (a) * r * 0.82f,
+                        c.x + std::sin (a) * r * 0.98f, c.y - std::cos (a) * r * 0.98f, 1.0f);
+        }
+
+        // brushed cap with turning reflections
+        const float cr = r * 0.74f;
+        juce::ColourGradient cap (juce::Colour (0xffe6e6e8), c.x - cr, c.y - cr, juce::Colour (0xff7c7c82), c.x + cr, c.y + cr, false);
+        cap.addColour (0.45, juce::Colour (0xffb4b4ba));
+        g.setGradientFill (cap);
+        g.fillEllipse (c.x - cr, c.y - cr, 2 * cr, 2 * cr);
+
+        for (int i = 0; i < 4; ++i)
+        {
+            const float a = (float) i * juce::MathConstants<float>::halfPi + 0.5f;
+            juce::Path wedge;
+            wedge.addPieSegment (c.x - cr, c.y - cr, 2 * cr, 2 * cr, a - 0.22f, a + 0.22f, 0.0f);
+            g.setColour (juce::Colours::white.withAlpha (i % 2 == 0 ? 0.22f : 0.0f));
+            g.fillPath (wedge);
+        }
+
+        for (float rr = cr * 0.2f; rr < cr; rr += 1.6f)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.035f));
+            g.drawEllipse (c.x - rr, c.y - rr, 2 * rr, 2 * rr, 0.6f);
+        }
+
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.drawEllipse (c.x - cr, c.y - cr, 2 * cr, 2 * cr, 0.8f);
+
+        // pointer
+        g.setColour (juce::Colour (0xff101012));
+        const float s = std::sin (angle), co = std::cos (angle);
+        g.drawLine (c.x + s * cr * 0.25f, c.y - co * cr * 0.25f, c.x + s * cr * 0.92f, c.y - co * cr * 0.92f, 2.2f);
+    }
+
+    class PanelLook : public juce::LookAndFeel_V4
+    {
+    public:
+        void drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, float pos,
+                               float startAngle, float endAngle, juce::Slider&) override
+        {
+            const auto c = juce::Rectangle<int> (x, y, w, h).toFloat().getCentre();
+            const float r = (float) juce::jmin (w, h) * 0.5f - 10.0f;
+            drawMetalKnob (g, c, r, startAngle + pos * (endAngle - startAngle), true);
+        }
+
+        void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) override
+        {
+            auto r = b.getLocalBounds().toFloat().reduced (1.5f);
+            softShadow (g, r, 4.0f, 2.0f, 0.8f, 1.0f);
+            g.setGradientFill (juce::ColourGradient (down ? juce::Colour (0xff141416) : juce::Colour (over ? 0xff3a3a40 : 0xff303035),
+                                                     0, r.getY(), down ? juce::Colour (0xff26262a) : juce::Colour (0xff121214),
+                                                     0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.12f));
+            g.drawLine (r.getX() + 4, r.getY() + 0.8f, r.getRight() - 4, r.getY() + 0.8f, 1.0f);
+            g.setColour (juce::Colours::black);
+            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+        }
+
+        juce::Font getTextButtonFont (juce::TextButton&, int) override
+        {
+            return juce::Font (juce::FontOptions (12.0f, juce::Font::bold));
+        }
+    };
 }
 
 //==============================================================================
@@ -93,39 +251,83 @@ public:
 
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
-        auto r = getLocalBounds().toFloat().reduced (3.0f);
+        auto r = getLocalBounds().toFloat().reduced (4.0f);
         const auto d = juce::jmin (r.getWidth(), r.getHeight());
         r = r.withSizeKeepingCentre (d, d);
 
-        if (canLight && lit)
+        // Recess in the panel around the button
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.85f), r.getCentreX(), r.getY() - 2.0f,
+                                                 juce::Colours::white.withAlpha (grey ? 0.35f : 0.10f), r.getCentreX(), r.getBottom() + 3.0f, false));
+        g.fillEllipse (r.expanded (2.5f));
+
+        // Soft drop shadow (smaller when pressed)
+        const float lift = down ? 0.5f : 2.0f;
+        for (int i = 4; i >= 1; --i)
         {
-            g.setColour (juce::Colour (0x5592ff4a));
-            g.fillEllipse (r.expanded (2.5f));
+            g.setColour (juce::Colours::black.withAlpha (0.10f));
+            g.fillEllipse (r.translated (0.0f, lift + (float) i * 0.5f).expanded ((float) i * 0.6f));
         }
 
-        // Shadow and ring
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillEllipse (r.translated (0.0f, 1.5f));
-        g.setColour (grey ? juce::Colour (0xff7d7a72) : juce::Colour (0xff3a3a3e));
-        g.fillEllipse (r);
+        auto cap = r.translated (0.0f, down ? 1.0f : 0.0f);
 
-        auto cap = r.reduced (d * 0.12f);
-        juce::Colour top    = grey ? juce::Colour (0xffb9b6ae) : juce::Colour (0xff3d3d42);
-        juce::Colour bottom = grey ? juce::Colour (0xff8f8c84) : juce::Colour (0xff111113);
+        // Side of the cap
+        g.setColour (grey ? juce::Colour (0xff6c6a64) : juce::Colour (0xff050506));
+        g.fillEllipse (cap.translated (0.0f, 1.2f));
 
-        if (canLight && lit)
-        {
-            top = juce::Colour (0xffb8ff6a);
-            bottom = juce::Colour (0xff4fb52a);
-        }
+        // Top of the cap: soft rubber with a dome-shaped light
+        juce::Colour hi  = grey ? juce::Colour (0xffd6d3cb) : juce::Colour (0xff4a4a50);
+        juce::Colour mid = grey ? juce::Colour (0xffa9a69e) : juce::Colour (0xff26262a);
+        juce::Colour lo  = grey ? juce::Colour (0xff85827a) : juce::Colour (0xff101012);
 
         if (down)
-            std::swap (top, bottom);
+        {
+            hi = hi.darker (0.25f); mid = mid.darker (0.25f); lo = lo.darker (0.2f);
+        }
         else if (over)
-            top = top.brighter (0.15f);
+        {
+            hi = hi.brighter (0.12f); mid = mid.brighter (0.08f);
+        }
 
-        g.setGradientFill (juce::ColourGradient (top, cap.getCentreX(), cap.getY(), bottom, cap.getCentreX(), cap.getBottom(), false));
+        juce::ColourGradient dome (hi, cap.getCentreX() - d * 0.15f, cap.getY() + d * 0.2f,
+                                   lo, cap.getCentreX() + d * 0.35f, cap.getBottom(), true);
+        dome.addColour (0.5, mid);
+        g.setGradientFill (dome);
         g.fillEllipse (cap);
+
+        // Fine texture ring and edge
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawEllipse (cap, 0.9f);
+        g.setColour (juce::Colours::white.withAlpha (grey ? 0.35f : 0.12f));
+        g.drawEllipse (cap.reduced (1.2f).withTrimmedBottom (d * 0.4f), 0.7f);
+
+        // Specular highlight
+        auto spec = cap.reduced (d * 0.26f, d * 0.30f).translated (-d * 0.05f, -d * 0.16f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (down ? 0.10f : 0.28f), spec.getCentreX(), spec.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f), spec.getCentreX(), spec.getBottom(), false));
+        g.fillEllipse (spec);
+
+        // Status LED (PLAY)
+        if (canLight)
+        {
+            const auto led = juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ 3.5f, 3.5f });
+
+            if (lit)
+            {
+                g.setColour (juce::Colour (0x5566ff44));
+                g.fillEllipse (led.expanded (3.0f));
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffeaffd0), led.getCentreX(), led.getY(),
+                                                         juce::Colour (0xff3fcf2a), led.getCentreX(), led.getBottom(), false));
+            }
+            else
+            {
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3d5236), led.getCentreX(), led.getY(),
+                                                         juce::Colour (0xff1a2416), led.getCentreX(), led.getBottom(), false));
+            }
+
+            g.fillEllipse (led);
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.drawEllipse (led, 0.6f);
+        }
     }
 
 private:
@@ -136,7 +338,7 @@ private:
 FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& outputGain)
     : panel (p), engine (e), gain (outputGain)
 {
-    lookAndFeel = std::make_unique<juce::LookAndFeel_V4>();
+    lookAndFeel = std::make_unique<PanelLook>();
     lookAndFeel->setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xff2a2a2d));
     lookAndFeel->setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff050505));
     lookAndFeel->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd0d0d0));
@@ -242,6 +444,12 @@ void FrontPanel::timerCallback()
 void FrontPanel::resized()
 {
     plateBounds = { 228, 14, 560, 212 };
+
+    if (bodyTexture.getWidth() != getWidth() || bodyTexture.getHeight() != getHeight())
+    {
+        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff1c1c1f), 0.075f, 1);
+        plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), juce::Colour (0xffeee5ca), 0.035f, 2);
+    }
     lcdBounds   = { 244, 42, 420, 150 };
     dotBounds   = { lcdBounds.getX() + 12, lcdBounds.getY() + 10, dotsWide * 3, dotsHigh * 3 };
 
@@ -278,67 +486,112 @@ void FrontPanel::paint (juce::Graphics& g)
 
 void FrontPanel::paintBody (juce::Graphics& g)
 {
-    auto body = getLocalBounds().toFloat().reduced (2.0f);
-    g.setGradientFill (juce::ColourGradient (bodyTop, 0, body.getY(), bodyBottom, 0, body.getBottom(), false));
-    g.fillRoundedRectangle (body, 5.0f);
-    g.setColour (juce::Colour (0xff2e2e33));
-    g.drawRoundedRectangle (body, 5.0f, 1.5f);
+    auto body = getLocalBounds().toFloat().reduced (1.0f);
+
+    // Dark anodised, brushed metal
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path shape;
+        shape.addRoundedRectangle (body, 6.0f);
+        g.reduceClipRegion (shape);
+
+        if (bodyTexture.isValid())
+            g.setOpacity (1.0f);
+            g.drawImageAt (bodyTexture, 0, 0);
+
+        // light from above, darker towards the bottom
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.07f), 0, body.getY(),
+                                                 juce::Colours::black.withAlpha (0.35f), 0, body.getBottom(), false));
+        g.fillRect (body);
+
+        // vignette at the ends
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), body.getCentreX(), body.getCentreY(),
+                                                 juce::Colours::black.withAlpha (0.35f), body.getX(), body.getCentreY(), true));
+        g.fillRect (body);
+    }
+
+    // Bevelled edge
+    g.setColour (juce::Colours::white.withAlpha (0.16f));
+    g.drawLine (body.getX() + 6, body.getY() + 1.0f, body.getRight() - 6, body.getY() + 1.0f, 1.0f);
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (body, 6.0f, 1.5f);
+
+    // Corner screws
+    screw (g, 12.0f, 12.0f, 4.5f, 0.3f);
+    screw (g, body.getRight() - 11.0f, 12.0f, 4.5f, 1.1f);
+    screw (g, 12.0f, body.getBottom() - 11.0f, 4.5f, 0.7f);
+    screw (g, body.getRight() - 11.0f, body.getBottom() - 11.0f, 4.5f, 0.1f);
+
+    // Engraved grooves around the control groups
+    auto groove = [&g] (juce::Rectangle<float> r)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.7f));
+        g.drawRoundedRectangle (r, 6.0f, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.drawRoundedRectangle (r.translated (0.0f, 1.0f), 6.0f, 1.0f);
+    };
+
+    groove ({ 22.0f, 50.0f, 190.0f, 168.0f });
+    groove ({ 806.0f, 20.0f, 322.0f, 200.0f });
 
     // Brand
-    g.setColour (bodyText);
     g.setFont (sans (17.0f));
-    g.drawText ("VENUS AUDIO", 22, 16, 190, 22, juce::Justification::centredLeft);
+    engravedText (g, "VENUS AUDIO", { 24.0f, 16.0f, 190.0f, 22.0f }, juce::Justification::centredLeft, bodyText, true);
+    g.setFont (sans (8.5f, false));
+    engravedText (g, "XG TONE MODULE EMULATION", { 25.0f, 34.0f, 190.0f, 12.0f }, juce::Justification::centredLeft,
+                  bodyText.withAlpha (0.5f), true);
 
-    // Jacks and the INPUT knob (drawn only: the INPUT section is not emulated)
+    // Jacks (drawn only: the INPUT section is not emulated)
     auto jack = [&g] (float cx, float cy, float r)
     {
-        g.setColour (juce::Colour (0xff4a4a50));
-        g.fillEllipse (cx - r - 3, cy - r - 3, 2 * r + 6, 2 * r + 6);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff9a9aa0), cx, cy - r, juce::Colour (0xff3a3a40), cx, cy + r, false));
-        g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
-        g.setColour (juce::Colours::black);
-        g.fillEllipse (cx - r * 0.45f, cy - r * 0.45f, r * 0.9f, r * 0.9f);
-    };
-
-    auto knob = [&g] (float cx, float cy, float r)
-    {
+        // hexagonal chrome nut
+        juce::Path nut;
+        nut.addPolygon ({ cx, cy }, 6, r + 4.0f, 0.0f);
         g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillEllipse (cx - r, cy - r + 2, 2 * r, 2 * r);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3c3c41), cx, cy - r, juce::Colour (0xff0e0e10), cx, cy + r, false));
+        g.fillPath (nut, juce::AffineTransform::translation (0.0f, 2.0f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffdcdce0), cx - r, cy - r, juce::Colour (0xff505056), cx + r, cy + r, false));
+        g.fillPath (nut);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.strokePath (nut, juce::PathStrokeType (0.8f));
+
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff6a6a70), cx, cy + r, juce::Colour (0xffc8c8cc), cx, cy - r, false));
         g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
-        g.setColour (juce::Colour (0xffcfcfcf));
-        g.drawLine (cx, cy, cx - r * 0.55f, cy - r * 0.55f, 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff000000), cx, cy - r * 0.5f, juce::Colour (0xff2a2a2e), cx, cy + r * 0.5f, false));
+        g.fillEllipse (cx - r * 0.55f, cy - r * 0.55f, r * 1.1f, r * 1.1f);
     };
 
-    jack (60, 92, 13);
-    knob (152, 92, 17);
-    jack (60, 163, 9);
+    jack (60, 92, 11);
+    drawMetalKnob (g, { 152.0f, 92.0f }, 16.0f, -0.9f, false);
+    jack (60, 163, 8);
 
-    g.setColour (bodyText);
-    g.setFont (sans (11.0f));
-    g.drawText ("INPUT", 118, 56, 70, 14, juce::Justification::centred);
+    g.setFont (sans (10.5f));
+    engravedText (g, "INPUT", { 118.0f, 58.0f, 70.0f, 14.0f }, juce::Justification::centred, bodyText, true);
 
-    g.setColour (bodyText.withAlpha (0.6f));
-    for (float x = 82; x < 132; x += 4)
+    g.setColour (bodyText.withAlpha (0.35f));
+    for (float x = 80; x < 128; x += 4)
         g.fillRect (x, 92.0f, 2.0f, 1.0f);
 
-    g.setColour (bodyText);
-    g.drawText ("PHONES", 26, 128, 70, 14, juce::Justification::centred);
-    g.drawText ("POWER/VOL", 113, 124, 80, 14, juce::Justification::centred);
-    g.setFont (sans (9.0f));
-    g.drawText ("PUSH ON/OFF", 113, 190, 80, 12, juce::Justification::centred);
+    engravedText (g, "PHONES", { 26.0f, 128.0f, 70.0f, 14.0f }, juce::Justification::centred, bodyText, true);
+    engravedText (g, "POWER/VOL", { 113.0f, 122.0f, 80.0f, 14.0f }, juce::Justification::centred, bodyText, true);
+    g.setFont (sans (8.5f));
+    engravedText (g, "PUSH ON/OFF", { 113.0f, 196.0f, 80.0f, 12.0f }, juce::Justification::centred, bodyText.withAlpha (0.7f), true);
 
     // Right section labels
-    g.setFont (sans (11.0f));
-    g.drawText ("MUTE/", 806, 46, 60, 14, juce::Justification::centredRight);
-    g.drawText ("SOLO", 806, 59, 60, 14, juce::Justification::centredRight);
-    g.drawText ("ENTER", 806, 117, 60, 14, juce::Justification::centredRight);
-    g.drawText ("EXIT", 806, 179, 60, 14, juce::Justification::centredRight);
-
-    auto pairLabel = [&g] (const juce::String& text, int y)
+    g.setFont (sans (10.5f));
+    auto label = [&g] (const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
     {
-        g.drawText (juce::String::fromUTF8 ("\xe2\x8a\x96 ") + text + juce::String::fromUTF8 (" \xe2\x8a\x95"),
-                    939, y, 100, 14, juce::Justification::centred);
+        engravedText (g, t, r, j, bodyText, true);
+    };
+
+    label ("MUTE/", { 806.0f, 46.0f, 60.0f, 14.0f }, juce::Justification::centredRight);
+    label ("SOLO",  { 806.0f, 59.0f, 60.0f, 14.0f }, juce::Justification::centredRight);
+    label ("ENTER", { 806.0f, 117.0f, 60.0f, 14.0f }, juce::Justification::centredRight);
+    label ("EXIT",  { 806.0f, 179.0f, 60.0f, 14.0f }, juce::Justification::centredRight);
+
+    auto pairLabel = [&label] (const juce::String& text, float y)
+    {
+        label (juce::String::fromUTF8 ("\xe2\x8a\x96 ") + text + juce::String::fromUTF8 (" \xe2\x8a\x95"),
+               { 939.0f, y, 100.0f, 14.0f }, juce::Justification::centred);
     };
 
     pairLabel ("PART", 26);
@@ -346,22 +599,41 @@ void FrontPanel::paintBody (juce::Graphics& g)
     pairLabel ("VALUE", 154);
 
     // "ALL" bracket under PART: both PART buttons together
-    g.setFont (sans (9.0f));
-    g.drawText ("ALL", 974, 77, 30, 10, juce::Justification::centred);
-    g.drawLine (962, 82, 972, 82, 1.0f);
-    g.drawLine (1006, 82, 1016, 82, 1.0f);
+    g.setFont (sans (8.5f));
+    label ("ALL", { 974.0f, 78.0f, 30.0f, 10.0f }, juce::Justification::centred);
+    g.setColour (bodyText.withAlpha (0.8f));
+    g.drawLine (962, 83, 972, 83, 1.0f);
+    g.drawLine (1006, 83, 1016, 83, 1.0f);
 
-    g.setColour (bodyText.withAlpha (0.55f));
-    g.drawText ("Maj+clic PART = ALL", 1042, 54, 96, 12, juce::Justification::centredLeft);
-    g.drawText ("2 x ENTER = SysEx", 1042, 118, 96, 12, juce::Justification::centredLeft);
+    g.setFont (sans (8.5f, false));
+    engravedText (g, "Maj+clic PART = ALL", { 1042.0f, 54.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, bodyText.withAlpha (0.5f), true);
+    engravedText (g, "2 x ENTER = SysEx", { 1042.0f, 118.0f, 84.0f, 12.0f }, juce::Justification::centredLeft, bodyText.withAlpha (0.5f), true);
 }
 
 void FrontPanel::paintPlate (juce::Graphics& g)
 {
     auto plate = plateBounds.toFloat();
-    g.setGradientFill (juce::ColourGradient (plateLight, 0, plate.getY(), plateDark, 0, plate.getBottom(), false));
-    g.fillRoundedRectangle (plate, 3.0f);
-    g.setColour (juce::Colour (0xff6e6655));
+    softShadow (g, plate, 3.0f, 5.0f, 0.9f, 2.0f);
+
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path shape;
+        shape.addRoundedRectangle (plate, 3.0f);
+        g.reduceClipRegion (shape);
+
+        if (plateTexture.isValid())
+            g.setOpacity (1.0f); // drawImage uses the current colour's opacity
+            g.drawImageAt (plateTexture, plateBounds.getX(), plateBounds.getY());
+
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), 0, plate.getY(),
+                                                 juce::Colour (0xff6a5a38).withAlpha (0.10f), 0, plate.getBottom(), false));
+        g.fillRect (plate);
+    }
+
+    // bevel
+    g.setColour (juce::Colours::white.withAlpha (0.7f));
+    g.drawLine (plate.getX() + 3, plate.getY() + 0.8f, plate.getRight() - 3, plate.getY() + 0.8f, 1.0f);
+    g.setColour (juce::Colour (0xff4e4636));
     g.drawRoundedRectangle (plate, 3.0f, 1.0f);
 
     // "TONE GENERATOR  MU50" header, MU50 in slanted outline letters
@@ -420,79 +692,124 @@ void FrontPanel::paintPlate (juce::Graphics& g)
 //==============================================================================
 void FrontPanel::renderDots (const Mu50Panel::Screen& s)
 {
-    // Drawn in black on a transparent image; white marks "inverse" dots (off).
+    // One pixel per LCD dot: opaque black = dot on, opaque white = dot forced off
+    // (inverse text), transparent = dot off.
     dots.clear (dots.getBounds());
-    juce::Graphics g (dots);
-
-    auto text = [&g] (const juce::String& t, int x, int y, int w, int h, float size, juce::Colour c)
-    {
-        g.setColour (c);
-        g.setFont (mono (size));
-        g.drawText (t, x, y, w, h, juce::Justification::centredLeft, false);
-    };
 
     const auto black = juce::Colours::black;
+    const auto white = juce::Colours::white;
+
+    auto dot = [this] (int x, int y, juce::Colour c)
+    {
+        if (x >= 0 && y >= 0 && x < dotsWide && y < dotsHigh)
+            dots.setPixelAt (x, y, c);
+    };
+
+    auto box = [&dot] (int x, int y, int w, int h, juce::Colour c)
+    {
+        for (int yy = y; yy < y + h; ++yy)
+            for (int xx = x; xx < x + w; ++xx)
+                dot (xx, yy, c);
+    };
+
+    // Characters drawn dot by dot from the 5 x 7 character set.
+    auto text = [&dot] (const juce::String& t, int x, int y, int maxChars, juce::Colour c)
+    {
+        int n = 0;
+
+        for (auto ch : t)
+        {
+            if (n++ >= maxChars)
+                break;
+
+            const char code = ch == 0x25B6 ? (char) 0x7F : (ch >= 0x20 && ch < 0x7F ? (char) ch : '?');
+            const auto* columns = LcdFont::glyph (code);
+
+            for (int cx = 0; cx < LcdFont::width; ++cx)
+                for (int cy = 0; cy < LcdFont::height; ++cy)
+                    if ((columns[cx] >> cy) & 1)
+                        dot (x + cx, y + cy, c);
+
+            x += LcdFont::advance;
+        }
+    };
+
 
     using P = Mu50Panel::Page;
+
+    auto partBars = [&] (auto valueOf, bool fromBase)
+    {
+        for (int p = 0; p < Mu50Engine::numParts; ++p)
+        {
+            const int x = 1 + p * 4;
+            const int h = juce::jlimit (0, 24, juce::roundToInt (valueOf (p) * 24.0f) + (fromBase ? 1 : 0));
+
+            if (h > 0)
+                box (x, 25 - h, 3, h, black);
+
+            if (p == s.part && ! s.allPart)
+                box (x, 27, 3, 2, black);
+            else
+                dot (x + 1, 28, black);
+        }
+    };
+
+    // Right-hand block: two lines of 10 characters.
+    constexpr int rx = 70, line1y = 4, line2y = 17, rchars = 10;
 
     if (s.page == P::menu || s.page == P::params || s.page == P::confirm || s.page == P::mode)
     {
         if (s.hasPartBars)
         {
-            // Value of the parameter for each part, the selected part underlined.
-            g.setColour (black);
-
-            for (int p = 0; p < Mu50Engine::numParts; ++p)
-            {
-                const int x = 1 + p * 4;
-                const int h = 1 + juce::roundToInt (s.partBars[(size_t) p] * 23.0f);
-                g.fillRect (x, 25 - h, 3, h);
-
-                if (p == s.part)
-                    g.fillRect (x, 27, 3, 2);
-                else
-                    g.fillRect (x + 1, 28, 1, 1);
-            }
+            partBars ([&s] (int p) { return s.partBars[(size_t) p]; }, true);
         }
         else
         {
-            text (s.leftTitle, 1, 0, 64, 14, 11.0f, black);
-            text (s.leftSub, 1, 15, 64, 14, 9.5f, black);
+            text (s.leftTitle, 1, line1y, 10, black);
+            text (s.leftSub, 1, line2y, 10, black);
         }
 
-        text (s.line1, 68, 0, 64, 14, 11.5f, black);
-        text (s.line2, 68, 15, 64, 14, 11.5f, black);
+        text (s.line1, rx, line1y, rchars, black);
+        text (s.line2, rx, line2y, rchars, black);
         return;
     }
 
     if (s.page != P::play)
     {
-        // Message pages use the whole dot matrix.
-        text (s.messageTitle, 1, 0, dotsWide - 2, 13, 11.0f, black);
-        text (s.message, 1, 16, dotsWide - 2, 12, s.page == P::sysex ? 8.5f : 9.0f, black);
+        // Message pages use the whole width: a title, then the message
+        // on up to two lines of 21 characters, broken between bytes.
+        text (s.messageTitle, 1, 1, 21, black);
+
+        juce::StringArray lines;
+        juce::String current;
+
+        for (auto word : juce::StringArray::fromTokens (s.message, " ", ""))
+        {
+            const auto candidate = current.isEmpty() ? word : current + " " + word;
+
+            if (candidate.length() > 21 && current.isNotEmpty())
+            {
+                lines.add (current);
+                current = word;
+            }
+            else
+            {
+                current = candidate;
+            }
+        }
+
+        lines.add (current);
+
+        for (int i = 0; i < juce::jmin (2, lines.size()); ++i)
+            text (lines[i], 1, 12 + i * 9, 21, black);
+
         return;
     }
 
-    // 16 level meters on the left
-    g.setColour (black);
+    // Play page: 16 level meters on the left
+    partBars ([this] (int p) { return meters[(size_t) p]; }, false);
 
-    for (int p = 0; p < Mu50Engine::numParts; ++p)
-    {
-        const int x = 1 + p * 4;
-        const int h = juce::roundToInt (meters[(size_t) p] * 24.0f);
-
-        if (h > 0)
-            g.fillRect (x, 25 - h, 3, h);
-
-        // dotted base line, solid under the selected part
-        if (p == s.part && ! s.allPart)
-            g.fillRect (x, 27, 3, 2);
-        else
-            g.fillRect (x + 1, 28, 1, 1);
-    }
-
-    // Two text lines on the right
-    const juce::String arrow = juce::String::fromUTF8 ("\xe2\x96\xb6");
+    const juce::String arrow = juce::String::charToString ((juce::juce_wchar) 0x25B6);
     juce::String line1, line2;
 
     if (s.cursorOnBank || s.cursorOnProgram)
@@ -506,22 +823,27 @@ void FrontPanel::renderDots (const Mu50Panel::Screen& s)
         line2 = "=" + s.paramValue;
     }
 
-    text (line1, 68, 0, 64, 14, 11.5f, black);
-    text (line2, 68, 15, 64, 14, 11.5f, black);
+    text (line1, rx, line1y, rchars, black);
+    text (line2, rx, line2y, rchars, black);
 
     if (s.muteState.isNotEmpty())
     {
-        g.setColour (black);
-        g.fillRect (106, 16, 26, 11);
-        text (s.muteState, 107, 16, 25, 11, 8.0f, juce::Colours::white);
+        // Inverse tag, bottom right
+        box (rx + 34, line2y - 2, 28, 11, black);
+        text (s.muteState, rx + 36, line2y, 4, white);
     }
 }
 
 void FrontPanel::paintLcd (juce::Graphics& g)
 {
     auto bezel = lcdBounds.toFloat();
-    g.setColour (juce::Colour (0xff141410));
-    g.fillRoundedRectangle (bezel.expanded (4.0f), 4.0f);
+
+    // Recessed black window frame
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff050504), 0, bezel.getY() - 6.0f,
+                                             juce::Colour (0xff2a2a26), 0, bezel.getBottom() + 6.0f, false));
+    g.fillRoundedRectangle (bezel.expanded (6.0f), 5.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.5f));
+    g.drawLine (bezel.getX() - 4.0f, bezel.getBottom() + 6.6f, bezel.getRight() + 4.0f, bezel.getBottom() + 6.6f, 0.8f);
 
     // Backlight: brighter in the middle
     g.setGradientFill (juce::ColourGradient (lcdGlow, bezel.getCentreX(), bezel.getCentreY(),
@@ -531,9 +853,24 @@ void FrontPanel::paintLcd (juce::Graphics& g)
     const auto screen = panel.getScreen();
     renderDots (screen);
 
-    // Dot matrix: every dot drawn, "off" dots faintly visible
+    // Dot matrix: every dot drawn, "off" dots faintly visible. "On" dots
+    // cast a faint shadow on the backlight behind them, like a real LCD.
     const juce::Image::BitmapData data (dots, juce::Image::BitmapData::readOnly);
-    const float pitch = 3.0f;
+    const float pitch = 3.0f, size = 2.5f;
+    const float ox = (float) dotBounds.getX(), oy = (float) dotBounds.getY();
+
+    auto isOn = [&data] (int x, int y)
+    {
+        const auto px = data.getPixelColour (x, y);
+        return px.getAlpha() > 110 && px.getBrightness() < 0.5f;
+    };
+
+    g.setColour (ink.withAlpha (0.13f));
+
+    for (int y = 0; y < dotsHigh; ++y)
+        for (int x = 0; x < dotsWide; ++x)
+            if (isOn (x, y))
+                g.fillRect (ox + (float) x * pitch + 0.9f, oy + (float) y * pitch + 0.9f, size, size);
 
     for (int y = 0; y < dotsHigh; ++y)
     {
@@ -543,9 +880,11 @@ void FrontPanel::paintLcd (juce::Graphics& g)
             const bool drawn = px.getAlpha() > 110;
             const bool on = drawn && px.getBrightness() < 0.5f;
 
-            g.setColour (ink.withAlpha (on ? 0.88f : (drawn ? 0.0f : 0.06f)));
-            g.fillRect ((float) dotBounds.getX() + (float) x * pitch, (float) dotBounds.getY() + (float) y * pitch,
-                        pitch - 0.6f, pitch - 0.6f);
+            if (drawn && ! on)
+                continue;
+
+            g.setColour (ink.withAlpha (on ? 0.86f : 0.055f));
+            g.fillRoundedRectangle (ox + (float) x * pitch, oy + (float) y * pitch, size, size, 0.5f);
         }
     }
 
@@ -553,6 +892,21 @@ void FrontPanel::paintLcd (juce::Graphics& g)
     auto row = juce::Rectangle<float> ((float) dotBounds.getX(), (float) dotBounds.getBottom() + 8.0f,
                                        (float) dotBounds.getWidth(), (float) lcdBounds.getBottom() - (float) dotBounds.getBottom() - 16.0f);
     paintSegmentRow (g, row, screen);
+
+    // Glass: inner shadow along the top and a soft diagonal reflection
+    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.35f), 0, bezel.getY(),
+                                             juce::Colours::black.withAlpha (0.0f), 0, bezel.getY() + 12.0f, false));
+    g.fillRect (bezel.withHeight (12.0f));
+
+    juce::Path reflection;
+    reflection.startNewSubPath (bezel.getX(), bezel.getY());
+    reflection.lineTo (bezel.getX() + bezel.getWidth() * 0.62f, bezel.getY());
+    reflection.lineTo (bezel.getX() + bezel.getWidth() * 0.38f, bezel.getBottom());
+    reflection.lineTo (bezel.getX(), bezel.getBottom());
+    reflection.closeSubPath();
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.10f), bezel.getX(), bezel.getY(),
+                                             juce::Colours::white.withAlpha (0.0f), bezel.getCentreX(), bezel.getBottom(), false));
+    g.fillPath (reflection);
 }
 
 void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row, const Mu50Panel::Screen& s)
@@ -634,7 +988,7 @@ void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row,
         }
         else
         {
-            g.setFont (mono (9.0f));
+            g.setFont (sans (10.0f));
             g.drawText ("?", circle, juce::Justification::centred);
         }
     }
@@ -661,10 +1015,8 @@ void FrontPanel::paintSegmentRow (juce::Graphics& g, juce::Rectangle<float> row,
 
     // KEY: note shift
     {
-        g.setColour (on);
-        g.setFont (mono (17.0f));
-        g.drawText (s.noteShift > 0 ? "+" + juce::String (s.noteShift) : juce::String (s.noteShift),
-                    column ("KEY"), juce::Justification::centred);
+        const juce::String digits = juce::String (std::abs (s.noteShift)).paddedLeft (' ', 2);
+        drawSevenSegmentText (g, column ("KEY").reduced (4.0f, 3.0f), (s.noteShift < 0 ? "-" : " ") + digits);
     }
 
     // Marker under the icon of the selected parameter

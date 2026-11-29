@@ -5,6 +5,7 @@
 #include "SysExMonitor.h"
 #include "Mu50Engine.h"
 #include "RawMidiFifo.h"
+#include <limits>
 
 // The MU50 emulator plugin.
 //

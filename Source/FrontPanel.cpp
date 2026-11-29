@@ -870,7 +870,6 @@ void FrontPanel::paint (juce::Graphics& g)
 
 void FrontPanel::paintBody (juce::Graphics& g)
 {
-    auto body = getLocalBounds().toFloat().reduced (1.0f);
     paintCase (g, getLocalBounds(), bodyTexture);
 
     // Engraved grooves around the control groups

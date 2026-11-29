@@ -53,6 +53,120 @@ private:
     bool centreNotch;
 };
 
+//==============================================================================
+// A wheel like on a keyboard: a ridged cylinder seen from the front, dragged
+// up and down. The pitch wheel goes back to the centre when released.
+class ControlMixer::Wheel : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Wheel (bool pitchBend, std::function<void (int)> changed)
+        : pitch (pitchBend), onChange (std::move (changed))
+    {
+        value = pitch ? 8192 : 0;
+        setTooltip (pitch ? "Pitch bend : revient au centre quand on lache" : "Modulation (CC1)");
+    }
+
+    // 0..16383 for the pitch wheel, 0..127 for the modulation wheel
+    void setValue (int v, bool notify)
+    {
+        v = juce::jlimit (0, maximum(), v);
+        if (v == value) return;
+        value = v;
+        repaint();
+        if (notify && onChange) onChange (value);
+    }
+
+    int getValue() const noexcept { return value; }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isAltDown() || e.getNumberOfClicks() > 1)
+        {
+            setValue (pitch ? 8192 : 0, true);
+            return;
+        }
+
+        dragStart = value;
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        // the whole travel over the wheel's height
+        const double perPixel = (double) maximum() / (double) juce::jmax (40, slot().getHeight() - 10);
+        setValue (dragStart - juce::roundToInt (e.getDistanceFromDragStartY() * perPixel), true);
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        if (pitch)
+            setValue (8192, true);   // the spring
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = slot().toFloat();
+
+        // the slot in the case
+        g.setColour (juce::Colour (0xff0b0b0d));
+        g.fillRoundedRectangle (r.expanded (3.0f), 5.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.drawRoundedRectangle (r.expanded (3.5f), 5.0f, 1.0f);
+
+        // the cylinder: dark at the top and bottom, lit in the middle
+        auto wheel = r.reduced (2.0f, 1.0f);
+        juce::ColourGradient body (juce::Colour (0xff101012), wheel.getX(), wheel.getY(),
+                                   juce::Colour (0xff101012), wheel.getX(), wheel.getBottom(), false);
+        body.addColour (0.5, juce::Colour (0xff4a4a50));
+        body.addColour (0.3, juce::Colour (0xff2e2e33));
+        body.addColour (0.7, juce::Colour (0xff2e2e33));
+        g.setGradientFill (body);
+        g.fillRoundedRectangle (wheel, 3.0f);
+
+        // the ridges, turning with the value: spaced by the cosine of their angle
+        const double travel = (double) value / (double) maximum();     // 0..1
+        const double turn = (travel - 0.5) * juce::MathConstants<double>::pi * 0.9;
+        const double radius = wheel.getHeight() * 0.5, centreY = wheel.getCentreY();
+        const int ridges = 28;
+
+        for (int i = 0; i < ridges; ++i)
+        {
+            const double a = (double) i / ridges * juce::MathConstants<double>::twoPi + turn;
+            if (std::cos (a) <= 0.05)
+                continue;   // behind the cylinder
+
+            const float y = (float) (centreY - radius * std::sin (a));
+            const float light = (float) std::cos (a);
+            g.setColour (juce::Colours::black.withAlpha (0.75f * light));
+            g.drawLine (wheel.getX() + 1.0f, y, wheel.getRight() - 1.0f, y, 1.6f);
+            g.setColour (juce::Colours::white.withAlpha (0.16f * light));
+            g.drawLine (wheel.getX() + 1.0f, y + 1.2f, wheel.getRight() - 1.0f, y + 1.2f, 0.8f);
+        }
+
+        // a mark on the wheel (the centre, for the pitch wheel)
+        const double markA = turn;
+        if (std::cos (markA) > 0.1)
+        {
+            const float y = (float) (centreY + radius * std::sin (markA));
+            g.setColour (juce::Colour (0xffc4ec5a).withAlpha (0.9f * (float) std::cos (markA)));
+            g.fillRect (wheel.getX() + 3.0f, y - 1.5f, wheel.getWidth() - 6.0f, 3.0f);
+        }
+
+        // value under the wheel
+        g.setColour (FrontPanel::caseText());
+        g.setFont (FrontPanel::panelFont (10.0f, false));
+        const auto text = pitch ? juce::String (value - 8192) : juce::String (value);
+        g.drawText (text, getLocalBounds().removeFromBottom (16), juce::Justification::centred);
+    }
+
+private:
+    int maximum() const noexcept { return pitch ? 16383 : 127; }
+    juce::Rectangle<int> slot() const { return getLocalBounds().withTrimmedBottom (20).reduced (4, 4); }
+
+    bool pitch;
+    std::function<void (int)> onChange;
+    int value = 0, dragStart = 0;
+};
+
 void ControlMixer::addAssignable (const juce::String& title, int cc, int defaultValue, int style)
 {
     auto a = std::make_unique<Assignable>();
@@ -130,6 +244,15 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     addAssignable ("SWITCH 1",   64, 0, 3);    // sustain
     addAssignable ("SWITCH 2",   65, 0, 3);    // portamento
 
+    pitchWheel = std::make_unique<Wheel> (true, [this] (int v)
+    {
+        const juce::uint8 data[] = { (juce::uint8) (0xE0 | channel), (juce::uint8) (v & 0x7F), (juce::uint8) ((v >> 7) & 0x7F) };
+        if (send) send (data, 3);
+    });
+    modWheel = std::make_unique<Wheel> (false, [this] (int v) { sendCc (1, v); });
+    addAndMakeVisible (*pitchWheel);
+    addAndMakeVisible (*modWheel);
+
     updateLabels();
 }
 
@@ -165,6 +288,15 @@ void ControlMixer::updateLabels()
 
 void ControlMixer::showIncoming (const SysExMonitor::Entry& e)
 {
+    if (e.size >= 3 && (e.data[0] & 0xF0) == 0xE0 && (e.data[0] & 0x0F) == channel)
+    {
+        pitchWheel->setValue ((e.data[1] & 0x7F) | ((e.data[2] & 0x7F) << 7), false);
+        return;
+    }
+
+    if (e.size >= 3 && (e.data[0] & 0xF0) == 0xB0 && (e.data[0] & 0x0F) == channel && e.data[1] == 1)
+        modWheel->setValue (e.data[2] & 0x7F, false);
+
     if (e.size < 3 || (e.data[0] & 0xF0) != 0xB0 || (e.data[0] & 0x0F) != channel)
         return;
 
@@ -249,6 +381,8 @@ void ControlMixer::paint (juce::Graphics& g)
     };
 
     label ("CANAL", channelButton.getBounds());
+    label ("PITCH", pitchWheel->getBounds().withY (channelButton.getY()));
+    label ("MOD (CC1)", modWheel->getBounds().withY (channelButton.getY()).withWidth (70));
 
     for (auto& a : assignables)
         label (a->title, a->ccButton.getBounds().withWidth (80));
@@ -306,4 +440,10 @@ void ControlMixer::resized()
 
     // the two switches, one under the other
     stacked (*a[6], *a[7], 80, 60);
+    area.removeFromLeft (24);
+
+    // the two wheels, side by side
+    pitchWheel->setBounds (area.removeFromLeft (44));
+    area.removeFromLeft (12);
+    modWheel->setBounds (area.removeFromLeft (44));
 }

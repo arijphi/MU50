@@ -8,7 +8,8 @@
 
 // The MIXEUR fold-out: assignable controls, each sending the CC chosen on its
 // button: two horizontal sliders (the first is pan, with a notch at the centre),
-// two vertical faders, two knobs and two switches. To show what each controller does.
+// two vertical faders, two knobs and two switches; then a pitch bend wheel and a
+// modulation wheel. To show what each controller does.
 class ControlMixer : public juce::Component
 {
 public:
@@ -26,6 +27,7 @@ public:
 
 private:
     class AssignSlider;
+    class Wheel;
     struct Assignable
     {
         juce::String title;
@@ -47,6 +49,7 @@ private:
     int channel = 0;
     juce::TextButton channelButton;
     std::vector<std::unique_ptr<Assignable>> assignables;
+    std::unique_ptr<Wheel> pitchWheel, modWheel;   // pitch bend (back to the centre) and modulation (CC1)
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ControlMixer)
 };

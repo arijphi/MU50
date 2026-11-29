@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Molettes de pitch bend et de modulation (0.23.1)
+
+- Dans le volet MIXEUR, à droite : deux molettes crantées côte à côte, comme sur un clavier. On les fait tourner en glissant vers le haut ou le bas.
+- **PITCH** envoie le pitch bend (En ll mm, de -8192 à +8191) et revient au centre quand on lâche. **MOD** envoie le CC1 et reste où on la laisse. Alt-clic ou double-clic : retour au centre (pitch) ou à 0 (mod).
+- Elles utilisent le canal du mixeur et suivent le pitch bend et le CC1 reçus de Logic.
+
 ## Volet RPN / NRPN (0.23.0)
 
 Un quatrième bouton, **RPN / NRPN**, ouvre un volet de faders, un par paramètre. Chaque mouvement envoie la séquence complète sur le canal choisi, et le moniteur MIDI la montre ; les derniers messages envoyés sont aussi rappelés à gauche du volet.

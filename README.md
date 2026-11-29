@@ -19,6 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Étape 5 : les effets s'entendent
+
+- **Reverb** : Hall1/2, Room1/2/3, Stage1/2, Plate, White Room, Tunnel, Basement. Envoi par partie (RevSend, CC91), retour (RevRtn) et pan.
+- **Chorus** : Chorus1/2/3, Celeste1/2/3, Flanger1/2. Envoi par partie (ChoSend, CC93), retour, pan, envoi vers la reverb.
+- **Variation** : en effet système (VarConn = Sys, envoi VarSend/CC94) ou en insertion sur une partie (VarConn = Ins, VarPart). Reverbs, delays, echo, cross delay, karaoké, chorus, celeste, flanger, symphonic, rotary, tremolo, auto pan, phaser, distortion, overdrive, amp simulator, auto wah. Les EQ laissent passer le son tel quel.
+- Ce sont des imitations : chaque type sonne comme ce qu'il annonce, sans copier les algorithmes Yamaha.
+
 ## Étape 4 : les menus EDIT, EFFECT, UTIL et MODE
 
 - **EDIT** : menu de la partie choisie : Filter (Cutoff, Resonanc), EG (Attack, Decay, Release, EG de hauteur), Vibrato (VibRate, VibDepth, VibDelay), Others (Detune, PartMode, Mono/Pol, ElemRsv, VelDepth, VelOfst, NoteLmtL/H, PortaSw, PortaTm, VelLmtL/H, DryLevel, PB Pitch, MW PMod, MW FMod). À gauche de l'écran, une barre par partie montre la valeur du paramètre pour les 16 parties.
@@ -26,7 +33,7 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 - **UTIL** : System (M.Tune, DevNo.), Init (Init All, confirmé par ENTER), DumpOut et Demo (pas émulés).
 - **MODE** : XG, TG300B, C/M, DOC ; ENTER valide et réinitialise le module. PERFORM n'est pas émulé.
 - Dans un menu : SELECT ou VALUE choisit, ENTER ouvre, EXIT revient. Dans les paramètres : double-clic sur ENTER montre le SysEx, comme en PLAY.
-- Pour l'instant, filtre, enveloppe, vibrato, portamento et effets sont mémorisés et affichés, mais ne changent pas encore le son. Detune, M.Tune et PB Pitch agissent déjà.
+- Filtre, enveloppe, vibrato et portamento sont mémorisés et affichés, mais ne changent pas encore le son. Detune, M.Tune et PB Pitch agissent.
 
 ## Étape 3 : la façade et le mode PLAY
 

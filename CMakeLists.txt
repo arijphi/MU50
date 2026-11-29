@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MU50Emu VERSION 0.4.2)
+project(MU50Emu VERSION 0.5.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ target_sources(MU50Emu PRIVATE
     Source/PluginEditor.cpp
     Source/SysExMonitor.cpp
     Source/Mu50Engine.cpp
+    Source/Mu50Effects.cpp
     Source/Mu50Panel.cpp
     Source/FrontPanel.cpp)
 

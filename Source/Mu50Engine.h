@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
+#include "Mu50Effects.h"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -111,9 +112,22 @@ private:
     void resetRawDefaults (int partIndex) noexcept;
     void resetEffectAndSystemDefaults() noexcept;
 
+    void updateEffectTypes() noexcept;
+    void renderChunk (float* left, float* right, int n) noexcept;
+
     tsf* synth = nullptr;
     juce::String soundFontName;
-    std::vector<float> interleaved;
+    int chunkSize = 512;
+
+    // Audio thread: one interleaved buffer per part, and the effect buses.
+    std::array<std::vector<float>, numParts> partBuffers;
+    std::vector<float> revL, revR, choL, choR, varL, varR, insL, insR;
+
+    Mu50Fx::Reverb reverbFx;
+    Mu50Fx::Modulation chorusFx;
+    Mu50Fx::Variation variationFx;
+    int appliedReverbType = -1, appliedChorusType = -1, appliedVariationType = -1;
+    bool reverbOn = true, chorusOn = true, variationOn = true;
 
     std::array<Part, numParts> parts;
     std::atomic<int> masterVolume { 127 };

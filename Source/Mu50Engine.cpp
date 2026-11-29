@@ -87,7 +87,20 @@ bool Mu50Engine::load (const juce::File& soundFont)
 
 void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
 {
-    interleaved.assign ((size_t) juce::jmax (512, maxBlockSize) * 2, 0.0f);
+    chunkSize = juce::jmax (512, maxBlockSize);
+
+    for (auto& b : partBuffers)
+        b.assign ((size_t) chunkSize * 2, 0.0f);
+
+    for (auto* v : { &revL, &revR, &choL, &choR, &varL, &varR, &insL, &insR })
+        v->assign ((size_t) chunkSize, 0.0f);
+
+    reverbFx.prepare (sampleRate);
+    chorusFx.prepare (sampleRate);
+    variationFx.prepare (sampleRate, chunkSize);
+    reverbFx.reset();
+    chorusFx.reset();
+    appliedReverbType = appliedChorusType = appliedVariationType = -1;
 
     if (synth != nullptr)
     {
@@ -96,38 +109,180 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     }
 }
 
+void Mu50Engine::updateEffectTypes() noexcept
+{
+    const int rev = (effectRaw[0x00].load() << 7) | effectRaw[0x01].load();
+    const int cho = (effectRaw[0x20].load() << 7) | effectRaw[0x21].load();
+    const int var = (effectRaw[0x40].load() << 7) | effectRaw[0x41].load();
+
+    if (rev != appliedReverbType)
+    {
+        appliedReverbType = rev;
+        reverbOn = reverbFx.setType (rev >> 7, rev & 0x7F);
+    }
+
+    if (cho != appliedChorusType)
+    {
+        appliedChorusType = cho;
+        chorusFx.reset();
+        const int msb = cho >> 7, lsb = cho & 0x7F;
+        chorusOn = msb >= 0x41 && msb <= 0x44;
+
+        if (msb == 0x41) chorusFx.setKind (Mu50Fx::Modulation::Kind::chorus, lsb);
+        if (msb == 0x42) chorusFx.setKind (Mu50Fx::Modulation::Kind::celeste, lsb);
+        if (msb == 0x43) chorusFx.setKind (Mu50Fx::Modulation::Kind::flanger, lsb);
+        if (msb == 0x44) chorusFx.setKind (Mu50Fx::Modulation::Kind::symphonic, lsb);
+    }
+
+    if (var != appliedVariationType)
+    {
+        appliedVariationType = var;
+        variationOn = variationFx.setType (var >> 7, var & 0x7F);
+    }
+}
+
 void Mu50Engine::render (juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept
 {
-    if (synth == nullptr || interleaved.empty() || numSamples <= 0)
+    if (synth == nullptr || partBuffers[0].empty() || numSamples <= 0)
         return;
 
-    const int chunkMax = (int) interleaved.size() / 2;
-    auto* left  = buffer.getWritePointer (0);
-    auto* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
+    updateEffectTypes();
+
+    auto* left  = buffer.getWritePointer (0) + startSample;
+    auto* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) + startSample : nullptr;
 
     while (numSamples > 0)
     {
-        const int n = juce::jmin (numSamples, chunkMax);
-        tsf_render_float (synth, interleaved.data(), n, 0);
+        const int n = juce::jmin (numSamples, chunkSize);
+        renderChunk (left, right, n);
+        left += n;
+        if (right != nullptr) right += n;
+        numSamples -= n;
+    }
+}
+
+void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
+{
+    // 1. Every voice into the buffer of its part (TinySoundFont channel = part).
+    for (auto& b : partBuffers)
+        std::fill (b.begin(), b.begin() + n * 2, 0.0f);
+
+    for (int i = 0; i < synth->voiceNum; ++i)
+    {
+        auto* v = synth->voices + i;
+
+        if (v->playingPreset != -1 && v->playingChannel >= 0 && v->playingChannel < numParts)
+            tsf_voice_render (synth, v, partBuffers[(size_t) v->playingChannel].data(), n);
+    }
+
+    // 2. Mix the parts: dry sound, and the sends to the three effects.
+    for (auto* bus : { &revL, &revR, &choL, &choR, &varL, &varR })
+        std::fill (bus->begin(), bus->begin() + n, 0.0f);
+
+    const bool varSystem = effectRaw[0x5A].load() != 0;
+    const int varPart = effectRaw[0x5B].load();
+
+    for (int p = 0; p < numParts; ++p)
+    {
+        const auto& part = parts[(size_t) p];
+        const float* src = partBuffers[(size_t) p].data();
+
+        const float dry = (float) part.dryLevel.load() / 127.0f;
+        const float rs = (float) part.reverbSend.load() / 127.0f;
+        const float cs = (float) part.chorusSend.load() / 127.0f;
+        const float vs = varSystem ? (float) part.variationSend.load() / 127.0f : 0.0f;
+
+        const bool insertion = ! varSystem && variationOn && varPart == p;
+
+        if (insertion)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                insL[(size_t) i] = src[2 * i];
+                insR[(size_t) i] = src[2 * i + 1];
+            }
+
+            variationFx.process (insL.data(), insR.data(), n, false);
+        }
 
         for (int i = 0; i < n; ++i)
         {
-            const float l = interleaved[(size_t) (2 * i)];
-            const float r = interleaved[(size_t) (2 * i + 1)];
+            const float l = insertion ? insL[(size_t) i] : src[2 * i];
+            const float r = insertion ? insR[(size_t) i] : src[2 * i + 1];
 
             if (right != nullptr)
             {
-                left[startSample + i]  += l;
-                right[startSample + i] += r;
+                left[i]  += l * dry;
+                right[i] += r * dry;
             }
             else
             {
-                left[startSample + i] += 0.5f * (l + r);
+                left[i] += 0.5f * (l + r) * dry;
             }
-        }
 
-        startSample += n;
-        numSamples -= n;
+            revL[(size_t) i] += l * rs; revR[(size_t) i] += r * rs;
+            choL[(size_t) i] += l * cs; choR[(size_t) i] += r * cs;
+            varL[(size_t) i] += l * vs; varR[(size_t) i] += r * vs;
+        }
+    }
+
+    // 3. Effects, in the XG order: Variation -> Chorus -> Reverb.
+    auto returnGains = [] (int ret, int pan, float& gl, float& gr)
+    {
+        const float g = (float) ret / 64.0f;
+        gl = g * juce::jlimit (0.0f, 1.0f, (127.0f - (float) pan) / 63.0f);
+        gr = g * juce::jlimit (0.0f, 1.0f, ((float) pan - 1.0f) / 63.0f);
+    };
+
+    auto addTo = [n] (std::vector<float>& dst, const std::vector<float>& src, float gain)
+    {
+        if (gain > 0.0f)
+            juce::FloatVectorOperations::addWithMultiply (dst.data(), src.data(), gain, n);
+    };
+
+    float gl = 0.0f, gr = 0.0f;
+
+    auto output = [&] (const std::vector<float>& l, const std::vector<float>& r, float gainL, float gainR)
+    {
+        if (right != nullptr)
+        {
+            juce::FloatVectorOperations::addWithMultiply (left, l.data(), gainL, n);
+            juce::FloatVectorOperations::addWithMultiply (right, r.data(), gainR, n);
+        }
+        else
+        {
+            juce::FloatVectorOperations::addWithMultiply (left, l.data(), 0.5f * gainL, n);
+            juce::FloatVectorOperations::addWithMultiply (left, r.data(), 0.5f * gainR, n);
+        }
+    };
+
+    if (varSystem && variationOn)
+    {
+        variationFx.process (varL.data(), varR.data(), n, true);
+        returnGains (effectRaw[0x56].load(), juce::jmax (1, effectRaw[0x57].load()), gl, gr);
+        output (varL, varR, gl, gr);
+
+        const float toRev = (float) effectRaw[0x58].load() / 127.0f;
+        const float toCho = (float) effectRaw[0x59].load() / 127.0f;
+        addTo (revL, varL, toRev); addTo (revR, varR, toRev);
+        addTo (choL, varL, toCho); addTo (choR, varR, toCho);
+    }
+
+    if (chorusOn)
+    {
+        chorusFx.process (choL.data(), choR.data(), n);
+        returnGains (chorusReturn.load(), juce::jmax (1, effectRaw[0x2D].load()), gl, gr);
+        output (choL, choR, gl, gr);
+
+        const float toRev = (float) effectRaw[0x2E].load() / 127.0f;
+        addTo (revL, choL, toRev); addTo (revR, choR, toRev);
+    }
+
+    if (reverbOn)
+    {
+        reverbFx.process (revL.data(), revR.data(), n);
+        returnGains (reverbReturn.load(), juce::jmax (1, effectRaw[0x0D].load()), gl, gr);
+        output (revL, revR, gl, gr);
     }
 }
 

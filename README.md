@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Boîtier en relief (0.13.1)
+
+- Le boîtier a un chanfrein éclairé en haut et dans l'ombre en bas, et un léger reflet : il ne fait plus « à plat ».
+- Le logo MU50 ne touche plus le cadre noir de l'écran.
+
 ## Mode PERFORM (0.13.0)
 
 MODE > PERFORM transforme le MU50 en instrument à 4 parties jouées depuis **un seul canal MIDI**, pour superposer des sons ou partager le clavier (pas de partie batterie dans ce mode).

@@ -884,10 +884,18 @@ void FrontPanel::paintBody (juce::Graphics& g)
         if (bodyTexture.isValid())
             g.drawImageAt (bodyTexture, 0, 0);
 
-        // light from above, darker towards the bottom
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.07f), 0, body.getY(),
-                                                 juce::Colours::black.withAlpha (0.22f), 0, body.getBottom(), false));
-        g.fillRect (body);
+        // light from above on a slightly rounded front: a soft sheen in the
+        // upper third, darker towards the bottom edge
+        {
+            juce::ColourGradient shade (juce::Colours::white.withAlpha (0.16f), 0, body.getY(),
+                                        juce::Colours::black.withAlpha (0.34f), 0, body.getBottom(), false);
+            shade.addColour (0.10, juce::Colours::white.withAlpha (0.10f));
+            shade.addColour (0.30, juce::Colours::white.withAlpha (0.03f));
+            shade.addColour (0.65, juce::Colours::black.withAlpha (0.08f));
+            shade.addColour (0.90, juce::Colours::black.withAlpha (0.22f));
+            g.setGradientFill (shade);
+            g.fillRect (body);
+        }
 
         // vignette at the ends
         g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), body.getCentreX(), body.getCentreY(),
@@ -895,9 +903,25 @@ void FrontPanel::paintBody (juce::Graphics& g)
         g.fillRect (body);
     }
 
-    // Bevelled edge
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
-    g.drawLine (body.getX() + 6, body.getY() + 1.0f, body.getRight() - 6, body.getY() + 1.0f, 1.0f);
+    // Bevelled edge: a chamfer lit on top and on the left, in shadow at the
+    // bottom and on the right, so the box stands out like a metal case.
+    {
+        auto rim = body.reduced (3.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.30f), 0, rim.getY(),
+                                                 juce::Colours::black.withAlpha (0.55f), 0, rim.getBottom(), false));
+        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
+
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.10f), rim.getX(), 0,
+                                                 juce::Colours::black.withAlpha (0.25f), rim.getRight(), 0, false));
+        g.drawRoundedRectangle (rim, 5.0f, 4.0f);
+
+        // inner edge of the chamfer
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.drawRoundedRectangle (body.reduced (5.5f), 4.0f, 0.8f);
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.drawLine (body.getX() + 8, body.getY() + 1.5f, body.getRight() - 8, body.getY() + 1.5f, 1.0f);
+    }
+
     g.setColour (juce::Colours::black);
     g.drawRoundedRectangle (body, 6.0f, 1.5f);
 
@@ -1035,13 +1059,14 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     // "TONE GENERATOR  MU50" header, MU50 in slanted outline letters
     g.setColour (plateText);
     g.setFont (sans (11.0f));
-    g.drawText ("TONE GENERATOR", lcdBounds.getX() + 4, 20, 120, 16, juce::Justification::centredLeft);
+    g.drawText ("TONE GENERATOR", lcdBounds.getX() + 4, 18, 120, 16, juce::Justification::centredLeft);
 
+    // (baseline a few pixels above the LCD frame, so the letters don't touch it)
     juce::GlyphArrangement ga;
-    ga.addLineOfText (sans (24.0f), "MU50", 0.0f, 0.0f);
+    ga.addLineOfText (sans (22.0f), "MU50", 0.0f, 0.0f);
     juce::Path title;
     ga.createPath (title);
-    title.applyTransform (juce::AffineTransform::shear (-0.25f, 0.0f).translated ((float) lcdBounds.getX() + 128.0f, 36.0f));
+    title.applyTransform (juce::AffineTransform::shear (-0.25f, 0.0f).translated ((float) lcdBounds.getX() + 128.0f, 31.5f));
     g.strokePath (title, juce::PathStrokeType (1.3f));
 
     // Labels under the LCD icons

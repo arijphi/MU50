@@ -84,6 +84,7 @@ public:
     // MIDI OUT (off by default): what the on-screen controls play is also sent
     // to the virtual port "MU50 Emu Out".
     std::atomic<bool> midiOutOn { false };
+    juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
     bool hasMidiOut() const noexcept { return virtualOutput != nullptr; }
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }

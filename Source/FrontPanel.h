@@ -50,6 +50,13 @@ public:
 
     class RoundButton;
 
+    // A text field in a small window of its own (it can take the keyboard,
+    // which the plugin's window leaves to Logic), over `area` of `over`.
+    static juce::Component::SafePointer<juce::CallOutBox> launchTextEntry (juce::Component& over, juce::Rectangle<int> area,
+                                                                          const juce::String& current, const juce::String& title,
+                                                                          const juce::String& hint, int width,
+                                                                          std::function<void (const juce::String&)> commit);
+
 private:
     void timerCallback() override;
 

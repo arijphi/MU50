@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Quick SysEx, boutons centrés (0.26.0)
+
+- **Quick SysEx**, en bas à gauche du MIXEUR : un petit écran avec un modèle de SysEx où `xx` est la valeur d'un slider (0 à 127). Clic sur l'écran pour taper le modèle (en hexa, espaces ou virgules), par exemple `F0 43 10 4C 08 00 0B xx F7` (volume de la partie 1, le modèle par défaut). Chaque mouvement du slider envoie le SysEx au MU50 ; le moniteur le montre, et MIDI OUT le recopie si le bouton est allumé.
+- Le modèle doit commencer par F0, finir par F7 et contenir au moins un xx ; sinon l'écran affiche « modèle invalide » et le slider se désactive. Il est mémorisé avec le projet.
+- Les boutons CLAVIER MAITRE, MIXEUR, RPN / NRPN, MONITEUR MIDI et MIDI OUT sont centrés ensemble.
+
 ## MIDI OUT : piloter un autre plugin (0.25.0)
 
 - Nouveau bouton **MIDI OUT**, à droite des boutons des volets (éteint par défaut, mémorisé avec le projet). Allumé, tout ce que jouent le clavier maître, le mixeur (molettes comprises) et le volet RPN / NRPN part aussi vers le port MIDI virtuel **« MU50 Emu Out »**.

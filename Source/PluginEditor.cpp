@@ -135,6 +135,10 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (mixerToggle);
     addChildComponent (mixer);
 
+    if (processor.quickSysexTemplate.isNotEmpty())
+        mixer.setQuickTemplate (processor.quickSysexTemplate);
+    mixer.onQuickTemplateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = t; };
+
     rpnToggle.setLookAndFeel (look.get());
     rpnToggle.setClickingTogglesState (true);
     rpnToggle.setToggleState (processor.rpnVisible, juce::dontSendNotification);
@@ -569,15 +573,18 @@ void EditorContent::resized()
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
     // The two fold-out keys, side by side in the middle
-    auto stripRow = bounds.removeFromTop (toggleHeight).reduced (0, 3);
-    midiOutButton.setBounds (stripRow.withTrimmedRight (14).removeFromRight (90));
-    auto strip = stripRow.withSizeKeepingCentre (220 * 4 + 36, toggleHeight - 6);
-    keyboardToggle.setBounds (strip.removeFromLeft (220));
-    strip.removeFromLeft (12);
-    mixerToggle.setBounds (strip.removeFromLeft (220));
-    strip.removeFromLeft (12);
-    rpnToggle.setBounds (strip.removeFromLeft (220));
-    monitorToggle.setBounds (strip.removeFromRight (220));
+    // The fold-out keys and MIDI OUT, side by side, centred
+    constexpr int keyWidth = 200, outWidth = 100, gap = 12;
+    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3)
+                       .withSizeKeepingCentre (keyWidth * 4 + outWidth + gap * 4, toggleHeight - 6);
+
+    for (auto* b : { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle })
+    {
+        b->setBounds (strip.removeFromLeft (keyWidth));
+        strip.removeFromLeft (gap);
+    }
+
+    midiOutButton.setBounds (strip.removeFromLeft (outWidth));
 
     keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
     keyboard.setBounds (keyboardArea);

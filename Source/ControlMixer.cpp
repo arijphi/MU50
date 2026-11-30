@@ -254,12 +254,27 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     addAndMakeVisible (*pitchWheel);
     addAndMakeVisible (*modWheel);
 
+    quickSlider = std::make_unique<AssignSlider> (64, false);
+    quickSlider->setSliderStyle (juce::Slider::LinearHorizontal);
+    quickSlider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 36, 18);
+    quickSlider->setRange (0, 127, 1);
+    quickSlider->setValue (64, juce::dontSendNotification);
+    quickSlider->setDoubleClickReturnValue (true, 64);
+    quickSlider->setTooltip ("La valeur de xx dans le SysEx (0-127). Alt-clic ou double-clic : 64");
+    quickSlider->setLookAndFeel (look.get());
+    quickSlider->onValueChange = [this] { sendQuickSysEx(); };
+    addAndMakeVisible (*quickSlider);
+
     updateLabels();
 }
 
 ControlMixer::~ControlMixer()
 {
     channelButton.setLookAndFeel (nullptr);
+    quickSlider->setLookAndFeel (nullptr);
+
+    if (quickEntry != nullptr)
+        quickEntry->dismiss();
 
     for (auto& a : assignables)
     {
@@ -267,6 +282,82 @@ ControlMixer::~ControlMixer()
         if (a->slider != nullptr) a->slider->setLookAndFeel (nullptr);
         if (a->toggle != nullptr) a->toggle->setLookAndFeel (nullptr);
     }
+}
+
+std::vector<int> ControlMixer::parseQuickTemplate() const
+{
+    std::vector<int> bytes;
+
+    for (const auto& token : juce::StringArray::fromTokens (quickTemplate.replaceCharacter (',', ' '), " ", ""))
+    {
+        const auto t = token.trim().toLowerCase().replace ("0x", "").replace ("h", "");
+        if (t.isEmpty())
+            continue;
+
+        if (t == "xx")
+        {
+            bytes.push_back (-1);
+            continue;
+        }
+
+        if (t.length() > 2 || ! t.containsOnly ("0123456789abcdef"))
+            return {};
+
+        bytes.push_back (t.getHexValue32());
+    }
+
+    // F0 ... F7, data bytes under 80, and at least one xx
+    if (bytes.size() < 3 || bytes.front() != 0xF0 || bytes.back() != 0xF7
+        || std::find (bytes.begin(), bytes.end(), -1) == bytes.end())
+        return {};
+
+    for (size_t i = 1; i + 1 < bytes.size(); ++i)
+        if (bytes[i] >= 0x80)
+            return {};
+
+    return bytes;
+}
+
+void ControlMixer::sendQuickSysEx()
+{
+    const auto bytes = parseQuickTemplate();
+    if (bytes.empty())
+        return;
+
+    const int value = (int) quickSlider->getValue();
+    std::vector<juce::uint8> data;
+
+    for (auto b : bytes)
+        data.push_back ((juce::uint8) (b < 0 ? value : b));
+
+    if (send)
+        send (data.data(), (int) data.size());
+}
+
+void ControlMixer::setQuickTemplate (const juce::String& t)
+{
+    quickTemplate = t.trim();
+    quickSlider->setEnabled (! parseQuickTemplate().empty());
+    repaint();
+}
+
+void ControlMixer::mouseDown (const juce::MouseEvent& e)
+{
+    if (! quickLcd.contains (e.getPosition()))
+        return;
+
+    juce::Component::SafePointer<ControlMixer> safe (this);
+    quickEntry = FrontPanel::launchTextEntry (*this, quickLcd, quickTemplate, "Quick SysEx",
+                                              "SysEx en hexa, xx = valeur du slider. Entree = OK, Echap = annuler", 480,
+                                              [safe] (const juce::String& text)
+    {
+        if (safe == nullptr)
+            return;
+
+        safe->setQuickTemplate (text);
+        if (safe->onQuickTemplateChanged)
+            safe->onQuickTemplateChanged (safe->quickTemplate);
+    });
 }
 
 void ControlMixer::sendCc (int cc, int value)
@@ -398,6 +489,18 @@ void ControlMixer::paint (juce::Graphics& g)
     FrontPanel::paintEngraved (g, "Bouton CC : choisir le controleur.", help.toFloat(), juce::Justification::centredLeft, text.withAlpha (0.7f));
     FrontPanel::paintEngraved (g, "Alt-clic ou double-clic : valeur par defaut.", help.translated (0, 15).toFloat(),
                                juce::Justification::centredLeft, text.withAlpha (0.7f));
+
+    // Quick SysEx: the template in a little LCD (click to edit), the slider below
+    g.setFont (FrontPanel::panelFont (8.5f, false));
+    FrontPanel::paintEngraved (g, "QUICK SYSEX  (clic : modele, xx = slider)", quickLcd.withHeight (11).translated (0, -16).toFloat(),
+                               juce::Justification::centredLeft, text.withAlpha (0.8f));
+    FrontPanel::paintLcdWindow (g, quickLcd.toFloat());
+
+    const bool valid = ! parseQuickTemplate().empty();
+    g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));
+    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold)));
+    g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String ("modele invalide : F0 ... xx ... F7"),
+                      quickLcd.reduced (6, 2), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void ControlMixer::resized()
@@ -407,6 +510,10 @@ void ControlMixer::resized()
 
     auto left = area.removeFromLeft (220);
     channelButton.setBounds (left.removeFromTop (22).withWidth (84));
+    left.removeFromTop (70);   // the help lines, the Quick SysEx label
+    quickLcd = left.removeFromTop (24).withTrimmedRight (6);
+    left.removeFromTop (6);
+    quickSlider->setBounds (left.removeFromTop (22).withTrimmedRight (6));
     area.removeFromLeft (20);
 
     // one control: its CC button on top, the control below

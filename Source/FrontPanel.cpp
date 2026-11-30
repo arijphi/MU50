@@ -748,7 +748,8 @@ namespace
     class ValueEntryBox : public juce::Component
     {
     public:
-        ValueEntryBox (const juce::String& current, const juce::String& title)
+        ValueEntryBox (const juce::String& current, const juce::String& title,
+                       const juce::String& hintText = {}, int width = 300)
         {
             const auto font = juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
             editor.setFont (font);
@@ -775,13 +776,14 @@ namespace
             };
             editor.onEscapeKey = [this] { close(); };
 
-            hint.setText (title + " : tape la valeur, Entree = OK, Echap = annuler", juce::dontSendNotification);
+            hint.setText (hintText.isNotEmpty() ? hintText : title + " : tape la valeur, Entree = OK, Echap = annuler",
+                          juce::dontSendNotification);
             hint.setFont (juce::Font (juce::FontOptions (11.0f)));
             hint.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.75f));
 
             addAndMakeVisible (editor);
             addAndMakeVisible (hint);
-            setSize (300, 62);
+            setSize (width, 62);
         }
 
         std::function<void (const juce::String&)> onCommit;
@@ -820,6 +822,16 @@ namespace
         juce::TextEditor editor;
         juce::Label hint;
     };
+}
+
+juce::Component::SafePointer<juce::CallOutBox> FrontPanel::launchTextEntry (juce::Component& over, juce::Rectangle<int> area,
+                                                                             const juce::String& current, const juce::String& title,
+                                                                             const juce::String& hint, int width,
+                                                                             std::function<void (const juce::String&)> commit)
+{
+    auto content = std::make_unique<ValueEntryBox> (current, title, hint, width);
+    content->onCommit = std::move (commit);
+    return &juce::CallOutBox::launchAsynchronously (std::move (content), over.localAreaToGlobal (area), nullptr);
 }
 
 void FrontPanel::showValueEntry()

@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Ports plus sûrs à la réouverture (0.27.1)
+
+- Les ports virtuels s'ouvrent un court instant après la création du MU50, ou directement avec le numéro enregistré dans le projet. Chaque MU50 retrouve son port même si Logic les recrée dans un autre ordre.
+
 ## Un port MIDI par MU50, animation des resets (0.27.0)
 
 - **Plusieurs MU50 dans un projet** : chaque instance a maintenant ses propres ports virtuels. La première garde « MU50 Emu » / « MU50 Emu Out », les suivantes s'appellent « MU50 Emu 2 » / « MU50 Emu Out 2 », « MU50 Emu 3 »… Le nom est écrit en bas à gauche de la façade (PORT MIDI : …) et mémorisé avec le projet : à la réouverture, chaque MU50 reprend le même port s'il est libre. Une piste MIDI externe peut donc viser l'un ou l'autre.

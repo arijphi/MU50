@@ -98,6 +98,8 @@ namespace
 
 void MU50EmuProcessor::closeVirtualPorts()
 {
+    const juce::ScopedLock sl (portLock);
+
     if (virtualInput != nullptr)
         virtualInput->stop();
 
@@ -115,6 +117,7 @@ void MU50EmuProcessor::closeVirtualPorts()
 
 void MU50EmuProcessor::openVirtualPorts (int wanted)
 {
+    const juce::ScopedLock sl (portLock);
     closeVirtualPorts();
 
     {
@@ -141,7 +144,7 @@ void MU50EmuProcessor::openVirtualPorts (int wanted)
 
 void MU50EmuProcessor::openMidiPorts()
 {
-    openVirtualPorts (1);
+    openPortsLater.startTimer (400);   // the virtual ports: see openPortsLater
 
     // Every IAC bus ("Gestionnaire IAC" / "IAC Driver") that is enabled on the Mac.
     for (const auto& info : juce::MidiInput::getAvailableDevices())
@@ -451,7 +454,10 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
 
     // the project's ports: the same name as when it was saved, if it is free
     if (const int savedPort = xml->getIntAttribute ("portNumber", 0); savedPort > 0 && savedPort != portNumber)
+    {
+        openPortsLater.stopTimer();
         openVirtualPorts (savedPort);
+    }
     uiScale = juce::jlimit (0.5f, 1.5f, (float) xml->getDoubleAttribute ("uiScale", 1.0));
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
@@ -613,6 +619,8 @@ juce::String MU50EmuProcessor::sendBulkDump()
     const auto dump = buildBulkDump();
 
     // MIDI out: Logic can record it from "MU50 Emu Out" on a MIDI track.
+    const juce::ScopedLock sl (portLock);
+
     if (virtualOutput != nullptr)
         for (const auto& m : dump)
             virtualOutput->sendMessageNow (juce::MidiMessage (m.data(), (int) m.size()));

@@ -62,8 +62,12 @@ public:
         monitor.push (SysExMonitor::Source::keyboard, bytes, size);
 
         // MIDI OUT: a copy to the "MU50 Emu Out" port, to play another plugin or synth
-        if (midiOutOn.load() && virtualOutput != nullptr && size > 0)
-            virtualOutput->sendMessageNow (juce::MidiMessage (bytes, size));
+        if (midiOutOn.load() && size > 0)
+        {
+            const juce::ScopedLock sl (portLock);
+            if (virtualOutput != nullptr)
+                virtualOutput->sendMessageNow (juce::MidiMessage (bytes, size));
+        }
 
         if (size >= 3 && (bytes[0] & 0xF0) == 0xB0 && bytes[1] == 122)
         {
@@ -138,6 +142,17 @@ private:
     void openVirtualPorts (int wanted);
     void closeVirtualPorts();
     int portNumber = 0;
+    juce::CriticalSection portLock;   // the ports are replaced while MIDI OUT may use them
+
+    // The ports open a moment after the instance is created, unless the
+    // project's state names them first: so each MU50 of a project gets back
+    // its own number, whatever order Logic creates them in.
+    juce::TimedCallback openPortsLater { [this]
+    {
+        openPortsLater.stopTimer();
+        if (portNumber == 0)
+            openVirtualPorts (1);
+    } };
     void loadSoundFont();
     std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
 

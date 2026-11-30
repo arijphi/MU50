@@ -181,8 +181,7 @@ namespace
             { m ({ 0, 3, 6, 9 }), "dim7" },   { m ({ 0, 3, 6, 10 }), "m7b5" }, { m ({ 0, 4, 8 }), "aug" },
             { m ({ 0, 5, 7 }), "sus4" },      { m ({ 0, 2, 7 }), "sus2" },     { m ({ 0, 4, 7, 9 }), "6" },
             { m ({ 0, 3, 7, 9 }), "m6" },     { m ({ 0, 2, 4, 7 }), "add9" },  { m ({ 0, 2, 4, 7, 10 }), "9" },
-            { m ({ 0, 2, 4, 7, 11 }), "maj9" }, { m ({ 0, 2, 3, 7, 10 }), "m9" }, { m ({ 0, 4, 7, 10, 5 }), "7sus4" },
-            { m ({ 0, 5, 7, 10 }), "7sus4" }, { m ({ 0, 3, 7, 11 }), "mMaj7" }, { m ({ 0, 7 }), "5" } };
+            { m ({ 0, 2, 4, 7, 11 }), "maj9" }, { m ({ 0, 2, 3, 7, 10 }), "m9" }, { m ({ 0, 5, 7, 10 }), "7sus4" }, { m ({ 0, 3, 7, 11 }), "mMaj7" }, { m ({ 0, 7 }), "5" } };
 
         int classes = 0;
         for (int n : notes)
@@ -412,7 +411,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 MasterKeyboard::~MasterKeyboard()
 {
     stopTimer();
-    stopPad();   // no chord left hanging when the window closes
+    releaseAll();   // no chord or HOLD note left hanging when the window closes
 
     for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &velocity, &aftertouch })
         c->setLookAndFeel (nullptr);
@@ -540,6 +539,13 @@ void MasterKeyboard::noteOn (int note)
         noteOff (note);
 
     held.set ((size_t) note);
+
+    if (chordCount[(size_t) note] > 0)   // already sounding from a chord pad: no second voice
+    {
+        keys->repaint();
+        return;
+    }
+
     sendMessage ({ 0x90 | channel, note, (int) velocity.getValue() });
 
     // poly aftertouch already pressed: the new note gets it too
@@ -591,6 +597,7 @@ void MasterKeyboard::padDown (int pad, const juce::ModifierKeys& mods)
     if (memArmed)
     {
         memArmed = false;
+        stopPad();   // the pad may be sounding: release its old notes first
         std::vector<int> notes;
 
         for (int n = 0; n < 128; ++n)
@@ -626,8 +633,9 @@ void MasterKeyboard::padDown (int pad, const juce::ModifierKeys& mods)
         return;
 
     playingPad = pad;
+    playingNotes = chord;
 
-    for (int n : chord)
+    for (int n : playingNotes)
         if (chordCount[(size_t) n]++ == 0 && ! held[(size_t) n])
         {
             sendMessage ({ 0x90 | channel, n, (int) velocity.getValue() });
@@ -651,11 +659,12 @@ void MasterKeyboard::stopPad()
     if (playingPad < 0)
         return;
 
-    for (int n : chords[(size_t) playingPad])
+    for (int n : playingNotes)
         if (chordCount[(size_t) n] > 0 && --chordCount[(size_t) n] == 0 && ! held[(size_t) n])
             sendMessage ({ 0x80 | channel, n, 64 });
 
     playingPad = -1;
+    playingNotes.clear();
     keys->repaint();
     pads->repaint();
 }

@@ -68,6 +68,7 @@ private:
     std::array<int, 128> chordCount {};   // pads holding each note (a note ends with its last pad)
     std::array<std::vector<int>, numChords> chords;
     int playingPad = -1;         // pad held by the mouse, or latched with HOLD
+    std::vector<int> playingNotes;   // the notes it started (released from this copy)
     bool memArmed = false;       // MEM pressed: the next pad stores the notes held
     void padDown (int pad, const juce::ModifierKeys&);
     void padUp();

@@ -187,6 +187,7 @@ bool MU50EmuProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    lastProcessMs = juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter());
 
     // INPUT jack: keep the incoming audio before the buffer is cleared
     // (input and output share the same buffer).
@@ -281,6 +282,24 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     engine.render (buffer, position, buffer.getNumSamples() - position);
 
+    // Safety: a sound gone wild (inf / NaN) would silence Logic's channel:
+    // drop this block and empty the effects.
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+    {
+        const auto* d = buffer.getReadPointer (ch);
+        bool bad = false;
+
+        for (int i = 0; i < numSamples && ! bad; ++i)
+            bad = ! std::isfinite (d[i]) || std::abs (d[i]) > 64.0f;
+
+        if (bad)
+        {
+            buffer.clear();
+            engine.clearEffects();
+            break;
+        }
+    }
+
     // INPUT jack mixed in, before POWER/VOL like on the real unit.
     if (inputChannels > 0)
     {
@@ -294,6 +313,26 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     // POWER/VOL knob (square law, like a volume pot).
     const float g = outputGain.load();
     buffer.applyGain (g * g * 1.5f);
+}
+
+void MU50EmuProcessor::applyWhileIdle()
+{
+    // Logic holds this lock while it calls processBlock: never both at once.
+    const juce::ScopedLock sl (getCallbackLock());
+
+    if (! audioIdle() || ! powered.load())
+        return;
+
+    auto apply = [this] (const juce::uint8* data, int size, bool fromPanel)
+    {
+        if (size >= 3 && (data[0] & 0xF0) == 0x90 && data[2] > 0)
+            return; // a new note: no sound without audio, and no burst of notes when it comes back
+
+        engine.handleMidi (data, size, fromPanel);
+    };
+
+    portMidi.drain  ([&apply] (const juce::uint8* data, int size) { apply (data, size, false); });
+    panelMidi.drain ([&apply] (const juce::uint8* data, int size) { apply (data, size, true); });
 }
 
 void MU50EmuProcessor::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& msg)

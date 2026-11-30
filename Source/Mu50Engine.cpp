@@ -157,15 +157,32 @@ void Mu50Engine::loadEffectDefaults (int block) noexcept
     effectParamsDirty = true;
 }
 
-// Current value of an effect parameter (number 1..16) of a block.
+// Current value of an effect parameter (number 1..16) of a block, kept in the
+// parameter's range (a SysEx can send anything, e.g. only the MSB of a
+// two-byte value: a feedback far out of range would make the delay explode).
 int Mu50Engine::getEffectParam (int block, int number) const noexcept
 {
     using namespace Mu50FxParams;
     const auto b = block == 0 ? Block::reverb : block == 1 ? Block::chorus : Block::variation;
     const int a = address (b, number);
 
-    return isTwoByte (b, number) ? (effectRaw[(size_t) a].load() << 7) | effectRaw[(size_t) a + 1].load()
-                                 : effectRaw[(size_t) a].load();
+    int v = isTwoByte (b, number) ? (effectRaw[(size_t) a].load() << 7) | effectRaw[(size_t) a + 1].load()
+                                  : effectRaw[(size_t) a].load();
+
+    const int typeAddress = block * 0x20;
+
+    for (const auto& prm : paramsFor (b, effectRaw[(size_t) typeAddress].load(), effectRaw[(size_t) typeAddress + 1].load()))
+        if (prm.number == number)
+            return juce::jlimit (prm.min, prm.max, v);
+
+    return v;
+}
+
+void Mu50Engine::clearEffects() noexcept
+{
+    reverbFx.reset();
+    chorusFx.reset();
+    variationFx.reset();
 }
 
 void Mu50Engine::applyEffectParams() noexcept

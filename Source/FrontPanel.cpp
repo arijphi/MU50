@@ -1169,7 +1169,10 @@ void FrontPanel::paintBody (juce::Graphics& g)
                   bodyText.withAlpha (0.8f), true);
 
     // The MIDI port of this instance, under the left section
-    if (portLabel.isNotEmpty())
+    if (warning.isNotEmpty())
+        engravedText (g, warning, { 24.0f, 221.0f, 188.0f, 12.0f }, juce::Justification::centredLeft,
+                      juce::Colour (0xffffb340), true);
+    else if (portLabel.isNotEmpty())
         engravedText (g, portLabel, { 24.0f, 221.0f, 188.0f, 12.0f }, juce::Justification::centredLeft,
                       bodyText.withAlpha (0.7f), true);
 

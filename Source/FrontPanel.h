@@ -52,6 +52,8 @@ public:
 
     // The instance's MIDI port, printed under the brand ("PORT MIDI : MU50 2").
     void setPortLabel (const juce::String& t) { if (t != portLabel) { portLabel = t; repaint(); } }
+    // A warning shown instead of the port label (amber), e.g. audio stopped by the host.
+    void setWarning (const juce::String& t) { if (t != warning) { warning = t; repaint(); } }
 
     // A text field in a small window of its own (it can take the keyboard,
     // which the plugin's window leaves to Logic), over `area` of `over`.
@@ -62,6 +64,7 @@ public:
 
 private:
     juce::String portLabel;
+    juce::String warning;
     void timerCallback() override;
 
     void paintBody (juce::Graphics&);

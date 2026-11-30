@@ -68,6 +68,7 @@ public:
 
     // XG System On / GM System On: every part back to its default.
     void resetAll() noexcept;
+    void clearEffects() noexcept;   // empties the effect buffers (after a sound gone wild)
 
     const Part& getPart (int index) const noexcept { return parts[(size_t) index]; }
 

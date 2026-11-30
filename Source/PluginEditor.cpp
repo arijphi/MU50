@@ -445,6 +445,17 @@ void EditorContent::timerCallback()
     bool changed = false;
     keyboard.setLocalOff (! processor.localOn.load());
 
+    // Logic no longer runs the plugin's audio (stopped, track not selected):
+    // apply the settings ourselves, and say why there is no sound.
+    const bool idle = processor.audioIdle();
+
+    if (idle)
+        processor.applyWhileIdle();
+
+    frontPanel.setWarning (idle ? "AUDIO EN PAUSE : SELECTIONNER LA PISTE"
+                                : ! processor.powered.load() ? juce::String()
+                                : ! processor.localOn.load() ? "LOCAL OFF (CC122) : CLAVIER COUPE" : juce::String());
+
     // (with Local Off, our faders no longer drive the MU50: they stay where they are put)
     if (processor.localOn.load())
     {

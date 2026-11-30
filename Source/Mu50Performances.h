@@ -170,7 +170,12 @@ namespace Mu50Pfm
     class InternalMemory
     {
     public:
-        InternalMemory() { load(); }
+        InternalMemory()
+        {
+            for (auto& m : memory)
+                m = initPerformance();
+            load();
+        }
 
         const Performance& get (int i) const
         {
@@ -182,7 +187,14 @@ namespace Mu50Pfm
         {
             // Read the file again first: another MU50 of the project may have
             // stored a performance since (else this save would erase it).
-            load();
+            if (! load())
+            {
+                // A damaged file: keep a copy of it before writing ours.
+                const auto f = file();
+                f.copyFileTo (f.getSiblingFile ("Performances (damaged "
+                                                + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ").xml"));
+            }
+
             memory[(size_t) juce::jlimit (0, numPerformances - 1, i)] = pf;
             save();
         }
@@ -220,17 +232,28 @@ namespace Mu50Pfm
                 d[i] = (juce::uint8) (static_cast<const juce::uint8*> (mb.getData())[i] & 0x7F);
         }
 
-        void load() const
+        // Reads the file into memory. A missing file = all Init; a damaged one
+        // leaves memory as it is and returns false (it must not be saved over).
+        bool load() const
         {
-            loadedFileTime = file().getLastModificationTime();
+            const auto f = file();
+            loadedFileTime = f.getLastModificationTime();
 
-            for (auto& m : memory)
+            std::array<Performance, numPerformances> read;
+
+            for (auto& m : read)
                 m = initPerformance();
 
-            const auto xml = juce::XmlDocument::parse (file());
+            if (! f.existsAsFile())
+            {
+                memory = read;
+                return true;
+            }
+
+            const auto xml = juce::XmlDocument::parse (f);
 
             if (xml == nullptr || ! xml->hasTagName ("MU50Performances"))
-                return;
+                return false;
 
             for (auto* e : xml->getChildWithTagNameIterator ("Performance"))
             {
@@ -239,7 +262,7 @@ namespace Mu50Pfm
                 if (i < 0 || i >= numPerformances)
                     continue;
 
-                auto& pf = memory[(size_t) i];
+                auto& pf = read[(size_t) i];
                 pf.name = e->getStringAttribute ("name", "Init Pfm").substring (0, nameLength);
                 pf.fullEffects = e->getBoolAttribute ("fullEffects", true);
                 fromHex (e->getStringAttribute ("effects"), pf.effects.data(), effectBytes);
@@ -247,6 +270,9 @@ namespace Mu50Pfm
                 for (int p = 0; p < numParts; ++p)
                     fromHex (e->getStringAttribute ("part" + juce::String (p + 1)), pf.parts[(size_t) p].data(), partBytes);
             }
+
+            memory = read;
+            return true;
         }
 
         void save() const

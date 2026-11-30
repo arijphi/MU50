@@ -474,18 +474,6 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
 
 void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
-    // A project just restored, not applied to the engine yet (no audio since,
-    // or powered off): save it as it was, not the engine's defaults.
-    {
-        const juce::SpinLock::ScopedLockType sl (setupLock);
-
-        if (setupPending.load() && restoredState.getSize() > 0)
-        {
-            dest = restoredState;
-            return;
-        }
-    }
-
     juce::XmlElement xml ("MU50Emu");
     xml.setAttribute ("version", JucePlugin_VersionString);
     xml.setAttribute ("outputGain", (double) outputGain.load());
@@ -513,12 +501,27 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     for (int id = 0; id < Mu50Engine::numSettings; ++id)
         xml.setAttribute (settingNames[id], engine.settings[(size_t) id].load());
 
-    juce::StringArray lines;
+    // A project just restored but not applied to the engine yet (no audio
+    // since): save its setup as it came, not the engine's defaults.
+    juce::String setupText;
+    {
+        const juce::SpinLock::ScopedLockType sl (setupLock);
 
-    for (const auto& m : buildSetupMessages())
-        lines.add (Mu50Panel::toHex (m));
+        if (setupPending() && restoredSetupText.isNotEmpty())
+            setupText = restoredSetupText;
+    }
 
-    xml.createNewChildElement ("Setup")->addTextElement (lines.joinIntoString ("\n"));
+    if (setupText.isEmpty())
+    {
+        juce::StringArray lines;
+
+        for (const auto& m : buildSetupMessages())
+            lines.add (Mu50Panel::toHex (m));
+
+        setupText = lines.joinIntoString ("\n");
+    }
+
+    xml.createNewChildElement ("Setup")->addTextElement (setupText);
     copyXmlToBinary (xml, dest);
 }
 
@@ -560,11 +563,13 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
         engine.settings[(size_t) id] = xml->getIntAttribute (settingNames[id], Mu50Engine::settingDefault (id));
 
     // Replay the setup through the engine, in order, on the audio thread.
-    if (auto* setup = xml->getChildByName ("Setup"))
+    // (A state without one still replaces a setup not applied yet.)
     {
         std::vector<std::vector<juce::uint8>> messages;
+        const auto* setup = xml->getChildByName ("Setup");
+        const auto text = setup != nullptr ? setup->getAllSubText() : juce::String();
 
-        for (const auto& line : juce::StringArray::fromLines (setup->getAllSubText()))
+        for (const auto& line : juce::StringArray::fromLines (text))
         {
             juce::MemoryBlock bytes;
             bytes.loadFromHexString (line);
@@ -578,16 +583,17 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
 
         const juce::SpinLock::ScopedLockType sl (setupLock);
         pendingSetup.swap (messages);   // the replaced one is freed here, not on the audio thread
-        restoredState.replaceAll (data, (size_t) size);
-        setupPending = true;
+        restoredSetupText = text;
+        ++setupGeneration;
     }
 }
 
 void MU50EmuProcessor::applyPendingSetup() noexcept
 {
-    if (! setupPending.load())
+    if (! setupPending())
         return;
 
+    int generation = 0;
     {
         const juce::SpinLock::ScopedTryLockType tl (setupLock);
 
@@ -595,11 +601,16 @@ void MU50EmuProcessor::applyPendingSetup() noexcept
             return;   // setState is writing it: next block
 
         applyingSetup.swap (pendingSetup);   // no allocation: the vectors trade their buffers
-        setupPending = false;
+        generation = setupGeneration.load();
     }
+
+    // Panel edits queued before the recall must not override it.
+    panelMidi.drain ([] (const juce::uint8*, int) {});
 
     for (const auto& m : applyingSetup)
         engine.handleMidi (m.data(), (int) m.size(), true);
+
+    appliedSetupGeneration = generation;   // only now does a save read the engine
 
     // emptied later on the message thread (setState), never freed here
     for (auto& m : applyingSetup)

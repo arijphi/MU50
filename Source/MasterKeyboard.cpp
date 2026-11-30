@@ -686,10 +686,18 @@ juce::String MasterKeyboard::getChordsState() const
 
 void MasterKeyboard::setChordsState (const juce::String& text)
 {
-    if (text.isEmpty())
-        return;   // an older project: keep the factory chords
-
     stopPad();
+
+    if (text.isEmpty())
+    {
+        // a new or older project: the factory chords
+        for (int i = 0; i < numChords; ++i)
+            chords[(size_t) i] = factoryChord (i);
+
+        pads->repaint();
+        return;
+    }
+
     const auto parts = juce::StringArray::fromTokens (text, "|", "");
 
     for (int i = 0; i < numChords; ++i)

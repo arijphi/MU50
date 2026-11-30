@@ -19,6 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Mémoire d'accords (1.1.0)
+
+- Au-dessus des touches du CLAVIER MAITRE : MEM et huit touches d'accords. Maintenir = jouer l'accord ; avec HOLD, clic = tenir / relâcher. MEM puis une touche = mémoriser les notes tenues (à l'écran avec HOLD, ou sur un clavier MIDI) ; Alt-clic = vider. Le nom de l'accord est reconnu (C, Am7, G7/B…).
+- Accords d'origine : C, Am, F, G7, Dm7, Cmaj9, 16 notes, 32 notes (test de polyphonie). Sauvegardés avec le projet.
+- Une note commune à un accord et à une touche ne se coupe qu'au relâchement des deux.
+- Glisser sur l'écran : pas sur PfmBank / PfmNo en PERFORM (chaque pas chargerait une performance).
+
 ## Glisser sur la valeur de l'écran (1.0.3)
 
 - Sur un paramètre (PLAY, EDIT, EFFECT, UTIL, et sa page SysEx), cliquer sur l'écran puis glisser vers le haut ou le bas change la valeur ; Maj = plus fin ; la molette aussi. Les listes courtes (on/off, types d'effet, ±24) avancent assez lentement pour s'arrêter sur chaque valeur.

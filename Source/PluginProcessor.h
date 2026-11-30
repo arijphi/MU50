@@ -88,6 +88,7 @@ public:
     // MIDI OUT (off by default): what the on-screen controls play is also sent
     // to the virtual port "MU50 Out".
     std::atomic<bool> midiOutOn { false };
+    juce::String chordMemory;          // CLAVIER MAITRE > chord pads (empty: the factory chords)
     juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
     // Logic may stop calling processBlock (transport stopped, track not
     // selected): the panel, keyboard and mixer messages would then wait,

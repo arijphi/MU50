@@ -41,7 +41,7 @@ public:
                 continue;
 
             auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.5f, 0.0f);
-            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note];
+            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note] || owner.chordCount[(size_t) note] > 0;
 
             g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff4f0e4), 0, r.getY(),
                                                      on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd8d2c2), 0, r.getBottom(), false));
@@ -70,7 +70,7 @@ public:
 
             const float bw = w * 0.62f;
             auto r = juce::Rectangle<float> (area.getX() + (float) white * w - bw * 0.5f, area.getY(), bw, area.getHeight() * 0.6f);
-            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note];
+            const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note] || owner.chordCount[(size_t) note] > 0;
 
             g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.3f) : juce::Colour (0xff3a3a3e), 0, r.getY(),
                                                      on ? lcdGreen.darker (0.6f) : juce::Colour (0xff0a0a0b), 0, r.getBottom(), false));
@@ -164,6 +164,184 @@ private:
 };
 
 //==============================================================================
+namespace
+{
+    // Chord name from its notes (lowest note as the bass): "C", "Am7", "G7/B"...
+    juce::String chordName (const std::vector<int>& notes)
+    {
+        if (notes.empty())
+            return "-";
+
+        static const char* const pc[] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+        struct Shape { int mask; const char* suffix; };
+        auto m = [] (std::initializer_list<int> iv) { int r = 0; for (int i : iv) r |= 1 << i; return r; };
+        static const Shape shapes[] = {
+            { m ({ 0, 4, 7 }), "" },          { m ({ 0, 3, 7 }), "m" },        { m ({ 0, 4, 7, 10 }), "7" },
+            { m ({ 0, 4, 7, 11 }), "maj7" },  { m ({ 0, 3, 7, 10 }), "m7" },   { m ({ 0, 3, 6 }), "dim" },
+            { m ({ 0, 3, 6, 9 }), "dim7" },   { m ({ 0, 3, 6, 10 }), "m7b5" }, { m ({ 0, 4, 8 }), "aug" },
+            { m ({ 0, 5, 7 }), "sus4" },      { m ({ 0, 2, 7 }), "sus2" },     { m ({ 0, 4, 7, 9 }), "6" },
+            { m ({ 0, 3, 7, 9 }), "m6" },     { m ({ 0, 2, 4, 7 }), "add9" },  { m ({ 0, 2, 4, 7, 10 }), "9" },
+            { m ({ 0, 2, 4, 7, 11 }), "maj9" }, { m ({ 0, 2, 3, 7, 10 }), "m9" }, { m ({ 0, 4, 7, 10, 5 }), "7sus4" },
+            { m ({ 0, 5, 7, 10 }), "7sus4" }, { m ({ 0, 3, 7, 11 }), "mMaj7" }, { m ({ 0, 7 }), "5" } };
+
+        int classes = 0;
+        for (int n : notes)
+            classes |= 1 << (n % 12);
+
+        const int bass = notes.front() % 12;
+
+        for (int root = 0; root < 12; ++root)
+        {
+            if (! (classes & (1 << ((bass + root) % 12))))
+                continue;
+
+            const int r = (bass + root) % 12;
+            int rel = 0;
+            for (int i = 0; i < 12; ++i)
+                if (classes & (1 << ((r + i) % 12)))
+                    rel |= 1 << i;
+
+            for (const auto& sh : shapes)
+                if (sh.mask == rel)
+                    return juce::String (pc[r]) + sh.suffix + (r != bass ? juce::String ("/") + pc[bass] : juce::String());
+        }
+
+        return juce::String ((int) notes.size()) + (notes.size() > 1 ? " notes" : " note");
+    }
+
+    std::vector<int> factoryChord (int pad)
+    {
+        switch (pad)
+        {
+            case 0:  return { 48, 60, 64, 67 };          // C
+            case 1:  return { 45, 57, 60, 64 };          // Am
+            case 2:  return { 41, 57, 60, 65 };          // F
+            case 3:  return { 43, 59, 62, 65 };          // G7
+            case 4:  return { 50, 60, 65, 69 };          // Dm7
+            case 5:  return { 48, 59, 62, 64, 67 };      // Cmaj9
+            case 6:                                      // 16 notes: polyphony test
+            {
+                std::vector<int> v;
+                for (int n = 60; n < 76; ++n) v.push_back (n);
+                return v;
+            }
+            default:                                     // 32 notes: the MU50's polyphony
+            {
+                std::vector<int> v;
+                for (int n = 48; n < 80; ++n) v.push_back (n);
+                return v;
+            }
+        }
+    }
+}
+
+//==============================================================================
+// MEM and the 8 chord pads, over the keys.
+class MasterKeyboard::ChordPads : public juce::Component,
+                                  public juce::SettableTooltipClient
+{
+public:
+    explicit ChordPads (MasterKeyboard& o) : owner (o) {}
+
+    juce::Rectangle<float> memBounds() const { return getLocalBounds().removeFromLeft (52).toFloat().reduced (1.0f); }
+
+    juce::Rectangle<float> padBounds (int pad) const
+    {
+        auto r = getLocalBounds().withTrimmedLeft (58).toFloat();
+        const float w = r.getWidth() / (float) numChords;
+        return { r.getX() + w * (float) pad, r.getY(), w, r.getHeight() };
+    }
+
+    int padAt (juce::Point<float> p) const
+    {
+        for (int i = 0; i < numChords; ++i)
+            if (padBounds (i).contains (p))
+                return i;
+        return memBounds().contains (p) ? -2 : -1;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto button = [&g] (juce::Rectangle<float> r, const juce::String& text, bool lit, bool dim)
+        {
+            r = r.reduced (2.0f, 0.0f);
+            g.setGradientFill (juce::ColourGradient (lit ? lcdGreen : juce::Colour (0xff3c3e44), 0, r.getY(),
+                                                     lit ? lcdGreen.darker (0.3f) : juce::Colour (0xff1c1d21), 0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (juce::Colours::black);
+            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            g.setColour (lit ? FrontPanel::lcdInk() : FrontPanel::caseText().withAlpha (dim ? 0.4f : 0.95f));
+            g.setFont (FrontPanel::panelFont (10.0f));
+            g.drawFittedText (text, r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.8f);
+        };
+
+        const bool blink = owner.memArmed && (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
+        button (memBounds(), "MEM", blink, false);
+
+        for (int i = 0; i < numChords; ++i)
+        {
+            const auto& c = owner.chords[(size_t) i];
+            button (padBounds (i), juce::String (i + 1) + " " + chordName (c), owner.playingPad == i, c.empty());
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const int pad = padAt (e.position);
+        juce::String tip;
+
+        if (pad == -2)
+            tip = "MEM puis une touche d'accord : memorise les notes tenues (HOLD ou clavier MIDI). Alt-clic sur une touche : l'effacer.";
+        else if (pad >= 0)
+        {
+            const auto& c = owner.chords[(size_t) pad];
+            juce::StringArray names;
+            for (int n : c)
+                names.add (noteName (n));
+            tip = c.empty() ? juce::String ("Vide : MEM puis cette touche pour y ranger un accord")
+                            : "Accord " + juce::String (pad + 1) + " : " + names.joinIntoString (" ") + " (" + juce::String ((int) c.size()) + " notes)";
+        }
+
+        if (tip != getTooltip())
+            setTooltip (tip);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int pad = padAt (e.position);
+
+        if (pad == -2)
+        {
+            owner.memArmed = ! owner.memArmed;
+            if (owner.memArmed) startBlink(); 
+            repaint();
+        }
+        else if (pad >= 0)
+        {
+            owner.padDown (pad, e.mods);
+        }
+    }
+
+    void mouseUp (const juce::MouseEvent&) override { owner.padUp(); }
+
+    void startBlink()
+    {
+        juce::Component::SafePointer<ChordPads> safe (this);
+        juce::Timer::callAfterDelay (300, [safe]
+        {
+            if (safe == nullptr)
+                return;
+            safe->repaint();
+            if (safe->owner.memArmed)
+                safe->startBlink();
+        });
+    }
+
+private:
+    MasterKeyboard& owner;
+};
+
+//==============================================================================
 MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     : send (std::move (s))
 {
@@ -180,6 +358,12 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 
     keys = std::make_unique<Keys> (*this);
     addAndMakeVisible (*keys);
+
+    for (int i = 0; i < numChords; ++i)
+        chords[(size_t) i] = factoryChord (i);
+
+    pads = std::make_unique<ChordPads> (*this);
+    addAndMakeVisible (*pads);
 
     auto setupSlider = [this] (juce::Slider& sl, int lo, int value, const juce::String& tip)
     {
@@ -228,6 +412,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 MasterKeyboard::~MasterKeyboard()
 {
     stopTimer();
+    stopPad();   // no chord left hanging when the window closes
 
     for (auto* c : std::initializer_list<juce::Component*> { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton, &velocity, &aftertouch })
         c->setLookAndFeel (nullptr);
@@ -370,14 +555,146 @@ void MasterKeyboard::noteOff (int note)
         return;
 
     held.reset ((size_t) note);
-    sendMessage ({ 0x80 | channel, note, 64 });
+
+    if (chordCount[(size_t) note] == 0)   // a chord pad still holds it: it goes on sounding
+        sendMessage ({ 0x80 | channel, note, 64 });
     keys->repaint();
 }
 
 void MasterKeyboard::releaseAll()
 {
+    stopPad();
+
     for (int n = 0; n < 128; ++n)
         noteOff (n);
+}
+
+//==============================================================================
+// Chord memory
+void MasterKeyboard::padDown (int pad, const juce::ModifierKeys& mods)
+{
+    auto& chord = chords[(size_t) pad];
+
+    // Alt-click: empty the pad
+    if (mods.isAltDown())
+    {
+        if (playingPad == pad)
+            stopPad();
+        chord.clear();
+        memArmed = false;
+        pads->repaint();
+        if (onChordsChanged) onChordsChanged();
+        return;
+    }
+
+    // MEM, then a pad: store the notes held now (on screen or on a MIDI keyboard)
+    if (memArmed)
+    {
+        memArmed = false;
+        std::vector<int> notes;
+
+        for (int n = 0; n < 128; ++n)
+            if (held[(size_t) n] || externalHeld[(size_t) n])
+                notes.push_back (n);
+
+        if (notes.empty())
+        {
+            sent.push_front ("MEM : aucune note tenue (HOLD + touches, ou clavier MIDI)");
+        }
+        else
+        {
+            chord = notes;
+            sent.push_front ("MEM " + juce::String (pad + 1) + " : " + chordName (chord) + "  (" + juce::String ((int) notes.size()) + " notes)");
+            if (onChordsChanged) onChordsChanged();
+        }
+
+        while ((int) sent.size() > maxSent)
+            sent.pop_back();
+
+        repaint();
+        return;
+    }
+
+    if (chord.empty())
+        return;
+
+    // HOLD: a click latches the chord, a second click (or another pad) releases it.
+    const bool wasThis = playingPad == pad;
+    stopPad();
+
+    if (holdButton.getToggleState() && wasThis)
+        return;
+
+    playingPad = pad;
+
+    for (int n : chord)
+        if (chordCount[(size_t) n]++ == 0 && ! held[(size_t) n])
+        {
+            sendMessage ({ 0x90 | channel, n, (int) velocity.getValue() });
+
+            if (polyButton.getToggleState() && aftertouch.getValue() > 0)
+                sendMessage ({ 0xA0 | channel, n, (int) aftertouch.getValue() });
+        }
+
+    keys->repaint();
+    pads->repaint();
+}
+
+void MasterKeyboard::padUp()
+{
+    if (! holdButton.getToggleState())
+        stopPad();
+}
+
+void MasterKeyboard::stopPad()
+{
+    if (playingPad < 0)
+        return;
+
+    for (int n : chords[(size_t) playingPad])
+        if (chordCount[(size_t) n] > 0 && --chordCount[(size_t) n] == 0 && ! held[(size_t) n])
+            sendMessage ({ 0x80 | channel, n, 64 });
+
+    playingPad = -1;
+    keys->repaint();
+    pads->repaint();
+}
+
+juce::String MasterKeyboard::getChordsState() const
+{
+    juce::StringArray parts;
+
+    for (const auto& c : chords)
+    {
+        juce::StringArray notes;
+        for (int n : c)
+            notes.add (juce::String (n));
+        parts.add (notes.joinIntoString ("."));
+    }
+
+    return parts.joinIntoString ("|");
+}
+
+void MasterKeyboard::setChordsState (const juce::String& text)
+{
+    if (text.isEmpty())
+        return;   // an older project: keep the factory chords
+
+    stopPad();
+    const auto parts = juce::StringArray::fromTokens (text, "|", "");
+
+    for (int i = 0; i < numChords; ++i)
+    {
+        auto& c = chords[(size_t) i];
+        c.clear();
+
+        if (i < parts.size())
+            for (const auto& t : juce::StringArray::fromTokens (parts[i], ".", ""))
+                if (t.isNotEmpty())
+                    c.push_back (juce::jlimit (0, 127, t.getIntValue()));
+    }
+
+    pads->repaint();
 }
 
 void MasterKeyboard::sendAftertouch()
@@ -387,7 +704,7 @@ void MasterKeyboard::sendAftertouch()
     if (polyButton.getToggleState())
     {
         for (int n = 0; n < 128; ++n)
-            if (held[(size_t) n])
+            if (held[(size_t) n] || chordCount[(size_t) n] > 0)
                 sendMessage ({ 0xA0 | channel, n, value });
     }
     else
@@ -484,6 +801,10 @@ void MasterKeyboard::resized()
     area.removeFromRight (14);
     keysArea = area.withTrimmedBottom (4);
     keys->setBounds (keysArea);
+
+    // Chord memory: in the band over the keys
+    padsArea = keysArea.withY (keysArea.getY() - 28).withHeight (22);
+    pads->setBounds (padsArea);
 
     auto c = controlsArea;
     auto row1 = c.removeFromTop (24);

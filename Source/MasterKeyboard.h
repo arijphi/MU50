@@ -37,8 +37,17 @@ public:
     // Local Control off (CC122 = 0): shown next to the title.
     void setLocalOff (bool off) { if (off != localOff) { localOff = off; repaint(); } }
 
+    // Chord memory: 8 pads over the keys. State as text ("48.60.64.67|..."),
+    // saved with the project; empty text = the factory chords.
+    static constexpr int numChords = 8;
+    juce::String getChordsState() const;
+    void setChordsState (const juce::String&);
+    std::function<void()> onChordsChanged;
+
 private:
     class Keys;
+    class ChordPads;
+    friend class ChordPads;
     bool localOff = false;
 
     void sendMessage (std::initializer_list<int> bytes);
@@ -56,6 +65,15 @@ private:
     int lowestNote = 48;         // C2 (Yamaha: C3 = 60)
     static constexpr int numWhiteKeys = 22;   // three octaves and the top C
     std::bitset<128> held;       // notes we sent a Note On for
+    std::array<int, 128> chordCount {};   // pads holding each note (a note ends with its last pad)
+    std::array<std::vector<int>, numChords> chords;
+    int playingPad = -1;         // pad held by the mouse, or latched with HOLD
+    bool memArmed = false;       // MEM pressed: the next pad stores the notes held
+    void padDown (int pad, const juce::ModifierKeys&);
+    void padUp();
+    void stopPad();
+    std::unique_ptr<ChordPads> pads;
+    juce::Rectangle<int> padsArea;
     std::bitset<128> externalHeld;                 // notes received from outside
     std::array<double, 128> externalOnAt {};       // when they started (ms)
     std::array<double, 128> externalOffAt {};      // a short note stays lit a moment

@@ -1246,13 +1246,22 @@ int Mu50Panel::draggableValueSpan() const
     if (shown == Page::play)
     {
         const auto p = currentParam();
+
+        // PERFORM: each step would load a performance (and lose the edits)
+        if (p == Param::pfmBank || p == Param::pfmNumber)
+            return 0;
+
         return maxValue (p) - minValue (p);
     }
 
     if (shown == Page::params)
     {
         const auto& p = currentEditParam();
-        return p.max - p.min;
+
+        if (p.fmt == Fmt::pfmBank || p.fmt == Fmt::pfmNo)
+            return 0;
+
+        return editMax (p) - p.min;
     }
 
     return 0;

@@ -226,6 +226,9 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (mixerToggle);
     addChildComponent (mixer);
 
+    keyboard.setChordsState (processor.chordMemory);
+    keyboard.onChordsChanged = [this] { processor.chordMemory = keyboard.getChordsState(); };
+
     if (processor.quickSysexTemplate.isNotEmpty())
         mixer.setQuickState (processor.quickSysexTemplate);
     mixer.onQuickStateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = t; };

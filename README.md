@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Accords par degrés (1.2.0)
+
+Au-dessus du clavier maître, la mémoire d'accords est remplacée par les sept accords d'une gamme : on choisit la tonalité et le mode (ionien, dorien, phrygien, lydien, mixolydien, éolien, locrien, mineur harmonique, mineur mélodique), en 3 sons ou 4 sons, et chaque touche joue l'accord du degré (I à VII) avec sa qualité et son nom (Do dorien, 4 sons : Cm7 Dm7 Ebmaj7 F7 Gm7 Am7b5 Bbmaj7).
+
 ## Chasse aux bugs (1.1.2 à 1.1.5)
 
 Tests automatiques (MIDI et SysEx aléatoires, tous les boutons, sauvegardes corrompues, détecteurs d'erreurs mémoire et d'accès simultanés), puis corrections :
@@ -34,7 +38,7 @@ Tests automatiques (MIDI et SysEx aléatoires, tous les boutons, sauvegardes cor
 - 1.1.5 : deux fichiers de performances abîmés dans la même seconde gardent chacun leur copie de sécurité.
 - Un preset rechargé fenêtre ouverte met à jour la mémoire d'accords et le Quick SysEx ; FactSet remet Local On ; un clavier MIDI dont on a raté les relâchements pendant que le volet était fermé ne laisse plus de note fantôme pour MEM.
 
-## Mémoire d'accords (1.1.0, 1.1.1)
+## Mémoire d'accords (1.1.0, 1.1.1, remplacée en 1.2.0 par les accords par degrés)
 
 - Au-dessus des touches du CLAVIER MAITRE : MEM et huit touches d'accords. Maintenir = jouer l'accord ; avec HOLD, clic = tenir / relâcher. MEM puis une touche = mémoriser les notes tenues (à l'écran avec HOLD, ou sur un clavier MIDI) ; Alt-clic = vider. Le nom de l'accord est reconnu (C, Am7, G7/B…).
 - Accords d'origine : C, Am, F, G7, Dm7, Cmaj9, 16 notes, 32 notes (test de polyphonie). Sauvegardés avec le projet.

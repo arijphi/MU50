@@ -485,7 +485,7 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("rpnVisible", rpnVisible);
     xml.setAttribute ("midiOut", midiOutOn.load());
     xml.setAttribute ("quickSysex", quickSysexTemplate);
-    xml.setAttribute ("chords", chordMemory);
+    xml.setAttribute ("chordScale", chordScale);
     xml.setAttribute ("portNumber", portNumber);
     xml.setAttribute ("uiScale", (double) uiScale);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
@@ -562,7 +562,7 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     rpnVisible = xml->getBoolAttribute ("rpnVisible", false);
     midiOutOn = xml->getBoolAttribute ("midiOut", false);
     quickSysexTemplate = xml->getStringAttribute ("quickSysex");
-    chordMemory = xml->getStringAttribute ("chords");
+    chordScale = xml->getStringAttribute ("chordScale");   // the older "chords" (chord memory) is gone
 
     // the project's ports: the same name as when it was saved, if it is free
     if (const int savedPort = xml->getIntAttribute ("portNumber", 0); savedPort > 0 && savedPort != portNumber)

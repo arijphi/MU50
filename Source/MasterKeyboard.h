@@ -38,12 +38,19 @@ public:
     // Local Control off (CC122 = 0): shown next to the title.
     void setLocalOff (bool off) { if (off != localOff) { localOff = off; repaint(); } }
 
-    // Chord memory: 8 pads over the keys. State as text ("48.60.64.67|..."),
-    // saved with the project; empty text = the factory chords.
-    static constexpr int numChords = 8;
+    // Degree chords: 7 pads over the keys, the chords built on each degree of
+    // a scale chosen by its tonic and mode (triads or sevenths). State as
+    // text "tonic,mode,sevenths" saved with the project; empty = C ionian triads.
+    static constexpr int numDegrees = 7;
+    static constexpr int numModes = 9;
     juce::String getChordsState() const;
     void setChordsState (const juce::String&);
     std::function<void()> onChordsChanged;
+
+    // For tests: the notes of a degree (0-6) and its chord symbol ("Dm7").
+    std::vector<int> degreeNotes (int degree) const;
+    juce::String degreeChordName (int degree) const;
+    void setScale (int tonic, int mode, bool sevenths);
 
 private:
     class Keys;
@@ -67,13 +74,17 @@ private:
     static constexpr int numWhiteKeys = 22;   // three octaves and the top C
     std::bitset<128> held;       // notes we sent a Note On for
     std::array<int, 128> chordCount {};   // pads holding each note (a note ends with its last pad)
-    std::array<std::vector<int>, numChords> chords;
+    int tonic = 0;               // 0-11, C = 0
+    int mode = 0;                // 0-8: ionian ... locrian, harmonic minor, melodic minor
+    bool sevenths = false;       // triads or seventh chords
     int playingPad = -1;         // pad held by the mouse, or latched with HOLD
     std::vector<int> playingNotes;   // the notes it started (released from this copy)
-    bool memArmed = false;       // MEM pressed: the next pad stores the notes held
-    void padDown (int pad, const juce::ModifierKeys&);
+    void padDown (int pad);
     void padUp();
     void stopPad();
+    void scaleChanged();
+    juce::String noteSpelling (int degree) const;   // "Eb": by the scale's letters
+    int tonicLetter() const;                        // 0-6 (C-B), flats or sharps chosen for fewer accidentals
     std::unique_ptr<ChordPads> pads;
     juce::Rectangle<int> padsArea;
     std::bitset<128> externalHeld;                 // notes received from outside

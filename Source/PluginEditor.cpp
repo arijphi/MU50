@@ -226,9 +226,9 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (mixerToggle);
     addChildComponent (mixer);
 
-    keyboard.setChordsState (processor.chordMemory);
-    shownChords = processor.chordMemory;
-    keyboard.onChordsChanged = [this] { processor.chordMemory = shownChords = keyboard.getChordsState(); };
+    keyboard.setChordsState (processor.chordScale);
+    shownChords = processor.chordScale;
+    keyboard.onChordsChanged = [this] { processor.chordScale = shownChords = keyboard.getChordsState(); };
 
     if (processor.quickSysexTemplate.isNotEmpty())
         mixer.setQuickState (processor.quickSysexTemplate);
@@ -457,9 +457,9 @@ void EditorContent::timerCallback()
 
     // A preset or project recalled while the window is open: show its chords
     // and Quick SysEx (else the next change would write the old ones back).
-    if (processor.chordMemory != shownChords)
+    if (processor.chordScale != shownChords)
     {
-        shownChords = processor.chordMemory;
+        shownChords = processor.chordScale;
         keyboard.setChordsState (shownChords);
     }
 

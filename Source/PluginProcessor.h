@@ -89,7 +89,7 @@ public:
     // to the virtual port "MU50 Emu Out".
     std::atomic<bool> midiOutOn { false };
     juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
-    bool hasMidiOut() const noexcept { return virtualOutput != nullptr; }
+    bool hasMidiOut() const { const juce::ScopedLock sl (portLock); return virtualOutput != nullptr; }
     juce::String getPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu") : "MU50 Emu " + juce::String (portNumber); }
     juce::String getOutPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu Out") : "MU50 Emu Out " + juce::String (portNumber); }
     const Mu50Engine& getEngine() const noexcept { return engine; }

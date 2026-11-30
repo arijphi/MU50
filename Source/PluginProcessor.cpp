@@ -163,6 +163,7 @@ void MU50EmuProcessor::openMidiPorts()
 juce::StringArray MU50EmuProcessor::getListeningPorts() const
 {
     juce::StringArray names;
+    const juce::ScopedLock sl (portLock);
 
     if (virtualInput != nullptr)
         names.add (virtualInput->getName() + " (entree virtuelle)");

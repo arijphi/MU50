@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MU50 - Manuel d'utilisation</title>
+<style>
+  :root { --ink:#1d1f22; --soft:#5a5f66; --line:#d5d8dc; --lcd:#c4ec5a; --lcdink:#1f2a10; --accent:#3d6b1f; --case:#3a3c40; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); background:#f4f5f6; }
+  header { background: linear-gradient(#55585d, #2e3034); color:#eceef0; padding: 28px 40px 22px; }
+  header h1 { margin:0; font-size: 30px; letter-spacing: .5px; }
+  header .sub { color:#c9ccd0; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+  header .ver { float:right; background: var(--lcd); color: var(--lcdink); font-family: Menlo, Monaco, monospace; font-weight: bold; padding: 6px 12px; border-radius: 4px; border: 3px solid #111; }
+  .wrap { display:flex; align-items:flex-start; max-width: 1280px; margin: 0 auto; }
+  nav { position: sticky; top: 0; width: 270px; flex: none; max-height: 100vh; overflow:auto; padding: 22px 14px 40px 24px; font-size: 13px; }
+  nav a { color: var(--soft); text-decoration: none; display:block; padding: 2px 0; }
+  nav a:hover { color: var(--accent); }
+  nav .l2 { padding-left: 14px; font-size: 12.5px; }
+  main { flex: 1; min-width: 0; background: #fff; padding: 20px 48px 80px; border-left: 1px solid var(--line); }
+  h2 { margin-top: 48px; padding-top: 12px; border-top: 2px solid var(--ink); font-size: 24px; }
+  h3 { margin-top: 30px; font-size: 18px; color: #2b2e33; }
+  h4 { margin-top: 22px; font-size: 15px; }
+  code, .mono { font-family: Menlo, Monaco, "Courier New", monospace; font-size: 13px; background: #eef0f2; padding: 1px 5px; border-radius: 3px; }
+  pre { background: #22252a; color: #e6e8ea; padding: 12px 16px; border-radius: 6px; overflow:auto; font-size: 13px; }
+  table { border-collapse: collapse; margin: 10px 0 18px; width: 100%; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #eceef0; font-weight: 600; }
+  tr:nth-child(even) td { background: #fafbfb; }
+  td.c, th.c { text-align: center; }
+  .note { background: #f3f8e8; border-left: 4px solid var(--accent); padding: 8px 14px; margin: 12px 0; }
+  .warn { background: #fdf3e6; border-left: 4px solid #c47a1a; padding: 8px 14px; margin: 12px 0; }
+  .lcd { display:inline-block; background: var(--lcd); color: var(--lcdink); font-family: Menlo, Monaco, monospace; font-weight: bold; padding: 1px 6px; border-radius: 2px; }
+  .key { display:inline-block; background: #2f3236; color:#fff; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 3px; letter-spacing: .3px; }
+  .yes { color: #2d7a12; font-weight: bold; } .no { color: #a02a1a; font-weight: bold; }
+  .cols { columns: 3; column-gap: 28px; font-size: 13px; } .cols div { break-inside: avoid; }
+  footer { color: var(--soft); font-size: 12px; margin-top: 60px; border-top: 1px solid var(--line); padding-top: 10px; }
+  @media print { nav { display:none; } main { border:none; padding: 0 10px; } h2 { page-break-before: always; } header { background: #333; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="ver">v<!--VERSION--></span>
+  <h1>MU50</h1>
+  <div class="sub">Venus Audio &middot; Technology College Edition &middot; Manuel d'utilisation</div>
+</header>
+<div class="wrap">
+<nav>
+  <a href="#intro"><b>1. Présentation</b></a>
+  <a class="l2" href="#intro-mu50">Le MU50, GM et XG</a>
+  <a class="l2" href="#intro-plugin">Ce que fait le plugin</a>
+  <a href="#install"><b>2. Installation</b></a>
+  <a class="l2" href="#install-sf2">La banque de sons</a>
+  <a class="l2" href="#install-logic">Brancher le MU50 dans Logic</a>
+  <a class="l2" href="#install-multi">Plusieurs MU50 dans un projet</a>
+  <a href="#facade"><b>3. La façade</b></a>
+  <a class="l2" href="#facade-gauche">Entrée, casque, volume</a>
+  <a class="l2" href="#facade-lcd">L'écran</a>
+  <a class="l2" href="#facade-boutons">Les boutons</a>
+  <a class="l2" href="#facade-souris">À la souris</a>
+  <a href="#play"><b>4. Mode PLAY</b></a>
+  <a href="#edit"><b>5. EDIT</b></a>
+  <a href="#effect"><b>6. EFFECT</b></a>
+  <a href="#util"><b>7. UTIL</b></a>
+  <a href="#mode"><b>8. MODE</b></a>
+  <a class="l2" href="#mode-perform">PERFORM</a>
+  <a href="#volets"><b>9. Les volets</b></a>
+  <a class="l2" href="#v-clavier">Clavier maître</a>
+  <a class="l2" href="#v-mixeur">Mixeur</a>
+  <a class="l2" href="#v-quick">Quick SysEx</a>
+  <a class="l2" href="#v-rpn">RPN / NRPN</a>
+  <a class="l2" href="#v-moniteur">Moniteur MIDI</a>
+  <a class="l2" href="#v-midiout">MIDI OUT et Local Control</a>
+  <a href="#projet"><b>10. Projet, fenêtre, version</b></a>
+  <a href="#ref"><b>11. Référence MIDI</b></a>
+  <a class="l2" href="#ref-chart">Charte d'implémentation</a>
+  <a class="l2" href="#ref-cc">Control Change</a>
+  <a class="l2" href="#ref-rpn">RPN</a>
+  <a class="l2" href="#ref-nrpn">NRPN</a>
+  <a class="l2" href="#ref-sysex">Liste des SysEx</a>
+  <a class="l2" href="#ref-sys">&nbsp;&nbsp;System</a>
+  <a class="l2" href="#ref-fx">&nbsp;&nbsp;Effect</a>
+  <a class="l2" href="#ref-part">&nbsp;&nbsp;Multi Part</a>
+  <a class="l2" href="#ref-drum">&nbsp;&nbsp;Drum Setup</a>
+  <a class="l2" href="#ref-other">&nbsp;&nbsp;Autres SysEx</a>
+  <a href="#banques"><b>12. Banques de sons</b></a>
+  <a class="l2" href="#b-xg">Organisation XG</a>
+  <a class="l2" href="#b-gm">Les 128 sons GM</a>
+  <a class="l2" href="#b-kits">Kits de batterie</a>
+  <a class="l2" href="#b-fx">Types d'effets</a>
+  <a class="l2" href="#b-sf2">Votre banque chargée</a>
+  <a href="#limites"><b>13. Différences avec le vrai MU50</b></a>
+  <a href="#glossaire"><b>14. Glossaire</b></a>
+</nav>
+<main>
+<h2 id="intro">1. Présentation</h2>
+
+<h3 id="intro-mu50">Le MU50, GM et XG</h3>
+<p>Le <b>Yamaha MU50</b> (1995) est un <b>module de sons</b> : un boîtier sans clavier qui reçoit du MIDI et le transforme en musique. Il était branché derrière un séquenceur ou un clavier maître, et servait à jouer des morceaux MIDI complets : piano, cordes, basse, batterie… en même temps.</p>
+<ul>
+  <li><b>Multitimbral 16 parties</b> : il joue jusqu'à 16 instruments différents à la fois, un par <i>partie</i>. Chaque partie écoute un canal MIDI (par défaut, la partie 1 écoute le canal 1, la partie 2 le canal 2, etc.). La partie 10 est une batterie.</li>
+  <li><b>GM (General MIDI)</b> : une norme de 1991 qui fixe la liste des 128 sons (le programme 1 est toujours un piano, le 41 un violon…), la carte de la batterie (la note 36 est une grosse caisse, la 38 une caisse claire…) et quelques contrôleurs. Un morceau GM sonne « juste » sur n'importe quel appareil GM.</li>
+  <li><b>XG</b> : l'extension de Yamaha au GM. Elle ajoute des variations de sons (banques), des effets (reverb, chorus, variation), et des centaines de réglages par partie (filtre, enveloppe, vibrato, effets de l'aftertouch…). Presque tout se règle par des messages <b>SysEx</b> (<i>System Exclusive</i>), de la forme <code>F0 43 10 4C … F7</code>.</li>
+</ul>
+<p>Le MU50 se pilote de deux façons : avec les <b>boutons de sa façade</b> et son petit écran, ou <b>à distance</b>, par des messages MIDI. Tout réglage fait à la façade correspond à un message MIDI : c'est ce qui en fait un excellent outil pour apprendre le MIDI.</p>
+
+<h3 id="intro-plugin">Ce que fait le plugin</h3>
+<p>Ce plugin Audio Unit pour Logic Pro reproduit le MU50 : sa façade, son écran, ses menus, son comportement MIDI et SysEx XG, ses modes (XG, TG300B, C/M, DOC, PERFORM). Il ajoute des outils pédagogiques que le vrai n'avait pas : moniteur MIDI, clavier maître, mixeur de contrôleurs, volet RPN / NRPN, affichage du message MIDI de chaque réglage.</p>
+<div class="note"><b>Important.</b> Les sons ne sont pas ceux de Yamaha : le plugin joue une banque de sons au format SoundFont (.sf2) que vous choisissez. Aucun échantillon, logo ou preset Yamaha n'est inclus. Les effets sont des imitations : chaque type sonne comme ce qu'il annonce, sans copier les algorithmes Yamaha.</div>
+
+<h2 id="install">2. Installation</h2>
+<p>Le plugin s'installe dans <code>~/Library/Audio/Plug-Ins/Components/MU50.component</code>. Dans Logic, il apparaît dans les instruments, sous <b>Venus Audio &gt; MU50</b>.</p>
+
+<h3 id="install-sf2">La banque de sons</h3>
+<p>Le plugin prend un fichier <code>.sf2</code> dans l'un de ces dossiers :</p>
+<ol>
+  <li><code>~/Library/Application Support/MU50Emu/</code></li>
+  <li><code>~/Library/Audio/Sounds/Banks/</code></li>
+</ol>
+<p>Si un fichier a « XG » dans son nom, il est choisi en priorité ; sinon, le premier par ordre alphabétique. Banque libre conseillée : <b>GeneralUser GS</b>. Avec une banque XG, le plugin utilise ses variations (banques LSB), ses sons SFX (MSB 64) et ses kits XG (MSB 126 / 127). Sans banque, le moniteur MIDI l'indique et le plugin reste muet.</p>
+
+<h3 id="install-logic">Brancher le MU50 dans Logic</h3>
+<p>Le plus simple : créez une piste d'instrument logiciel avec le MU50, et jouez ou enregistrez des notes dessus. Les notes, contrôleurs, programmes, pitch bend et aftertouch passent normalement.</p>
+<div class="warn"><b>Les SysEx.</b> Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régions. Pour envoyer des SysEx au MU50 (reset XG, réglages, morceaux XG), passez par son <b>port MIDI virtuel</b> :</div>
+<ol>
+  <li>Le MU50 est chargé sur une piste d'instrument (c'est elle qui produit le son).</li>
+  <li>Créez une piste <b>MIDI externe</b> dont la sortie est le port <b>« MU50 »</b> (créé par le plugin).</li>
+  <li>Mettez vos notes et vos SysEx sur cette piste MIDI externe. Elle joue le MU50 comme un vrai module branché par un câble MIDI.</li>
+</ol>
+<p>Le plugin écoute aussi les bus IAC activés sur le Mac (Configuration audio et MIDI). Le moniteur MIDI montre d'où vient chaque message.</p>
+
+<h3 id="install-multi">Plusieurs MU50 dans un projet</h3>
+<p>Chaque MU50 a ses propres ports : le premier s'appelle <b>« MU50 »</b> (entrée) et <b>« MU50 Out »</b> (sortie), le deuxième <b>« MU50 2 »</b> / <b>« MU50 Out 2 »</b>, etc. Le nom est écrit en bas à gauche de la façade (<span class="mono">PORT MIDI : …</span>) et gardé avec le projet : à la réouverture, chaque MU50 reprend son port. Une piste MIDI externe peut donc viser l'un ou l'autre.</p>
+<p>Comme sur le vrai, vous pouvez aussi distinguer plusieurs MU50 sur un même port par leur <b>numéro d'appareil</b> (UTIL &gt; System &gt; DevNo.) : le <code>n</code> de <code>F0 43 1n 4C</code> vaut numéro − 1. Avec DevNo. = all, le MU50 répond à tous les numéros.</p>
+
+<h2 id="facade">3. La façade</h2>
+
+<h3 id="facade-gauche">Entrée, casque, volume</h3>
+<ul>
+  <li><b>INPUT</b> : comme sur le vrai MU50, un son extérieur peut entrer et se mélanger à la sortie. Dans Logic, en haut de la fenêtre du plugin, menu <b>Side Chain</b> : choisissez une piste audio ou un bus. Le bouton INPUT règle son niveau ; une fiche jack apparaît dans la prise quand du son arrive.</li>
+  <li><b>PHONES</b> : décoratif (la sortie est celle de la piste Logic).</li>
+  <li><b>POWER/VOL</b> : tourner règle le volume général ; un clic sans tourner allume ou éteint le MU50 (éteint : écran noir, plus de son, MIDI ignoré, réglages gardés).</li>
+  <li>Sous ces boutons : la version du plugin (en haut à droite de VENUS AUDIO) et le port MIDI de cette instance.</li>
+</ul>
+
+<h3 id="facade-lcd">L'écran</h3>
+<p>En mode PLAY, l'écran montre à gauche la partie choisie, son canal MIDI, la banque et le programme, et à droite le paramètre choisi et sa valeur. En bas, des icônes : <span class="lcd">PART</span> <span class="lcd">MIDI</span> <span class="lcd">BANK/PGM#</span> <span class="lcd">VOL</span> <span class="lcd">EXP</span> <span class="lcd">PAN</span> <span class="lcd">REV</span> <span class="lcd">CHO</span> <span class="lcd">VAR</span> <span class="lcd">KEY</span>, et les 16 barres des parties, qui bougent avec les notes jouées.</p>
+<p>Les morceaux XG peuvent écrire sur l'écran (messages <i>Display Letter</i> et <i>Display Bitmap</i>). Quand un reset arrive (XG System On, GM System On, GS Reset, All Parameter Reset, DOC On), l'écran affiche son nom avec une barre qui se remplit.</p>
+
+<h3 id="facade-boutons">Les boutons</h3>
+<table>
+<tr><th>Bouton</th><th>Rôle</th></tr>
+<tr><td><span class="key">PLAY</span></td><td>Revenir à la page principale (mode PLAY).</td></tr>
+<tr><td><span class="key">EDIT</span></td><td>Menu des réglages de la partie choisie (filtre, enveloppe, vibrato, contrôleurs…).</td></tr>
+<tr><td><span class="key">EFFECT</span></td><td>Menu des effets : Reverb, Chorus, Variation.</td></tr>
+<tr><td><span class="key">UTIL</span></td><td>Réglages de l'appareil, initialisation, DumpOut, démo.</td></tr>
+<tr><td><span class="key">MODE</span></td><td>Choix du mode : XG, TG300B, C/M, DOC, PERFORM.</td></tr>
+<tr><td><span class="key">GM</span> / <span class="key">XG</span></td><td>Badges qui s'allument selon le mode (dessinés pour le plugin, ce ne sont pas les logos officiels).</td></tr>
+<tr><td><span class="key">MUTE/SOLO</span></td><td>Chaque appui : partie muette, puis solo, puis normale.</td></tr>
+<tr><td><span class="key">PART − / +</span></td><td>Choisir la partie (1 à 16). Les deux ensemble (ou Maj + clic sur l'un) : <b>All Part</b>, les réglages communs à tout l'appareil. Dans EFFECT, passe d'un effet à l'autre ; dans Drum Setup, choisit la note.</td></tr>
+<tr><td><span class="key">SELECT ◀ / ▶</span></td><td>Choisir le paramètre (ou la rubrique d'un menu).</td></tr>
+<tr><td><span class="key">VALUE − / +</span></td><td>Changer la valeur. Maintenu : défile de plus en plus vite.</td></tr>
+<tr><td><span class="key">ENTER</span></td><td>Ouvrir une rubrique, confirmer. <b>Deux fois de suite : affiche le message MIDI</b> du paramètre (voir plus bas).</td></tr>
+<tr><td><span class="key">EXIT</span></td><td>Revenir en arrière. En PLAY, bascule All Part.</td></tr>
+<tr><td><span class="key">Copier</span></td><td>Copie dans le presse-papiers le message affiché.</td></tr>
+</table>
+
+<h4>Double ENTER : voir le message MIDI</h4>
+<p>Sur n'importe quel paramètre, deux appuis rapides sur ENTER affichent le message MIDI qui fait ce réglage. Pour un réglage qui n'existe qu'en SysEx, c'est le SysEx XG ; quand un Control Change ou un Program Change fait la même chose, l'écran montre ce message, avec à droite le numéro du contrôleur en décimal (par exemple <span class="lcd">B0 07 64 &nbsp;&nbsp; = CC7</span>). VALUE et la souris changent encore la valeur, et le message suit en direct. EXIT revient.</p>
+
+<h3 id="facade-souris">À la souris</h3>
+<ul>
+  <li><b>Icônes du bas de l'écran</b> : cliquer puis glisser vers le haut ou le bas (ou molette) ; Maj + glisser = réglage fin ; double-clic ou Alt-clic = valeur par défaut.</li>
+  <li><b>Clic sur le texte de l'écran</b> : la liste de tout ce qu'on peut choisir à cet endroit (sons de la banque, types d'effet, rubriques…). Pour les longues listes de nombres, de notes (C3) ou de pan (L63), un petit champ s'ouvre : tapez la valeur, Entrée pour valider, Échap pour annuler. Un clic droit ouvre toujours la liste complète.</li>
+  <li><b>Barres des parties</b> (EDIT) : à gauche de l'écran, les 16 barres montrent le paramètre pour chaque partie ; on peut les tirer vers le haut ou le bas.</li>
+  <li>Le plugin ne prend jamais le clavier de l'ordinateur : Espace, Entrée, etc. restent à Logic.</li>
+</ul>
+
+<h2 id="play">4. Mode PLAY</h2>
+<p>PART − / + choisit la partie, SELECT le paramètre, VALUE la valeur.</p>
+<table>
+<tr><th>Écran</th><th>Paramètre</th><th>Valeurs</th><th>Message MIDI</th></tr>
+<tr><td>Rcv CH</td><td>Canal MIDI que la partie écoute</td><td>1-16, off</td><td><code>08 pp 04</code></td></tr>
+<tr><td>BANK</td><td>Banque (Bank Select)</td><td>MSB / LSB</td><td><code>08 pp 01/02</code>, CC0 / CC32</td></tr>
+<tr><td>PGM#</td><td>Programme (son)</td><td>1-128</td><td><code>08 pp 03</code>, Program Change</td></tr>
+<tr><td>Volume</td><td>Volume de la partie</td><td>0-127</td><td><code>08 pp 0B</code>, CC7</td></tr>
+<tr><td>Expresn</td><td>Expression</td><td>0-127</td><td>CC11</td></tr>
+<tr><td>Pan</td><td>Place stéréo</td><td>Rnd, L63-C-R63</td><td><code>08 pp 0E</code>, CC10</td></tr>
+<tr><td>RevSend</td><td>Envoi vers la reverb</td><td>0-127</td><td><code>08 pp 13</code>, CC91</td></tr>
+<tr><td>ChoSend</td><td>Envoi vers le chorus</td><td>0-127</td><td><code>08 pp 12</code>, CC93</td></tr>
+<tr><td>VarSend</td><td>Envoi vers la variation (en insertion : on/off, la partie qui passe dans l'effet)</td><td>0-127 / off-on</td><td><code>08 pp 14</code>, CC94</td></tr>
+<tr><td>NoteSft</td><td>Transposition de la partie</td><td>−24 à +24</td><td><code>08 pp 08</code></td></tr>
+</table>
+<p><b>All Part</b> (PART − et + ensemble) : DevNo. (numéro d'appareil), M.Volum (<code>00 00 04</code>), RevRtn (<code>02 01 0C</code>), ChoRtn (<code>02 01 2C</code>), VarRtn (<code>02 01 56</code>), Trans (transposition générale, <code>00 00 06</code>). En PERFORM, voir <a href="#mode-perform">plus bas</a>.</p>
+
+<h2 id="edit">5. EDIT</h2>
+<p>EDIT ouvre le menu de la partie choisie. SELECT ou VALUE choisit la rubrique, ENTER l'ouvre, EXIT revient. Dans une rubrique, SELECT choisit le paramètre et VALUE le change. Les adresses sont celles du bloc Multi Part, <code>F0 43 10 4C 08 pp ll vv F7</code> (pp = partie − 1). Le détail est dans la <a href="#ref-part">référence Multi Part</a>.</p>
+<table>
+<tr><th>Rubrique</th><th>Paramètres</th></tr>
+<tr><td>Filter</td><td>Cutoff (brillance), Resonanc</td></tr>
+<tr><td>EG</td><td>Attack, Decay, Release ; PEGInLvl, PEGAtkTm, PEGRlLvl, PEGRlTm (enveloppe de hauteur)</td></tr>
+<tr><td>Vibrato</td><td>VibRate, VibDepth, VibDelay</td></tr>
+<tr><td>Others</td><td>Detune, PartMode (Normal, Drum, DrumS1, DrumS2), Mono/Pol, ElemRsv, VelDepth, VelOfst, NoteLmtL/H, PortaSw, PortaTm, VelLmtL/H, DryLevel, PB Pitch, MW PMod / FMod / AMod</td></tr>
+<tr><td>AftTouch</td><td>Ce que fait l'aftertouch de canal (CAT) et polyphonique (PAT) : Ptch (hauteur), Filt (filtre), Amp (volume), PMod (vibrato), FMod (wah), AMod (trémolo)</td></tr>
+<tr><td>AC1, AC2</td><td>Contrôleurs assignables : le numéro de CC (AC1 = CC16, AC2 = CC17 par défaut), puis les mêmes six profondeurs que l'aftertouch. Exemple : un contrôleur à souffle (CC2) qui ouvre le filtre.</td></tr>
+<tr><td>DrumSetup</td><td>Sur une partie batterie seulement : les réglages de chaque instrument du kit (voir ci-dessous).</td></tr>
+</table>
+<h4>Drum Setup</h4>
+<p>On règle une note du kit à la fois. Choisissez-la avec PART − / +, ou <b>jouez-la</b> : elle est choisie toute seule. La note et le nom de l'instrument restent affichés à gauche de l'écran.</p>
+<p>PtchCrs / PtchFine (accord), Level, AltGroup (groupe d'exclusion : un charleston ouvert est coupé par le fermé), Pan (Rnd = aléatoire), RevSend, ChoSend, VarSend, KeyAssgn (frappe simple ou multiple), RcvNtOff / RcvNtOn, Cutoff, Resonanc, Attack, Decay1, Decay2. Messages : <code>F0 43 10 4C 3n rr ll vv F7</code> (n = 0 pour Drum / DrumS1, 1 pour DrumS2 ; rr = note).</p>
+
+<h2 id="effect">6. EFFECT</h2>
+<p>Trois effets, communs à toutes les parties :</p>
+<ul>
+  <li><b>Reverb</b> : RevType, RevRtn (retour), RevPan, puis les paramètres du type (RevTime, Diffusn, InitDly, HPF, LPF).</li>
+  <li><b>Chorus</b> : ChoType, ChoRtn, ChoPan, Cho&gt;Rev (envoi vers la reverb), puis LFOFreq, LFODpth, FB Level, DlyOfst.</li>
+  <li><b>Variatn</b> : VarType, <b>VarConn</b>, VarPart, VarRtn, VarPan, Var&gt;Rev, Var&gt;Cho, puis les paramètres du type (délais, retours, drive, gains d'EQ, vitesse et profondeur, Dry/Wet…).</li>
+</ul>
+<p>Chaque partie choisit combien elle envoie vers chaque effet (RevSend, ChoSend, VarSend en PLAY). Changer de type recharge les réglages par défaut de ce type. La liste des types est dans <a href="#b-fx">Types d'effets</a>.</p>
+<div class="note"><b>VarConn : Ins ou Sys.</b> En <b>Sys</b> (système), la variation fonctionne comme la reverb : chaque partie lui envoie une quantité de son (VarSend 0-127). En <b>Ins</b> (insertion), l'effet est inséré sur <b>une seule partie</b>, choisie par VarPart ; VarSend devient alors on/off. Au démarrage et après un reset, le MU50 est en <b>Ins</b>. Pour un envoi 0-127, passez VarConn sur Sys (<code>F0 43 10 4C 02 01 5A 01 F7</code>).</div>
+
+<h2 id="util">7. UTIL</h2>
+<table>
+<tr><th>Rubrique</th><th>Rôle</th></tr>
+<tr><td>System</td><td>M.Tune (accord général, −100 à +100 cents), DevNo. (numéro d'appareil 1-16 ou all), MuteLock (un reset garde ou efface les mutes), RcvGMExc (recevoir GM On / XG On / GS Reset), RcvSysEx (recevoir les autres SysEx), RcvBnkSl (recevoir les Bank Select), Contrast (1-8). Les réglages faits à la façade passent toujours.</td></tr>
+<tr><td>DumpOut</td><td>ENTER envoie tous les réglages en <b>Bulk Dump XG</b> sur le port « MU50 Out » et dans un fichier <code>.syx</code> (dossier <code>Documents/MU50 Dumps</code>). Renvoyer ce dump remet tout en place.</td></tr>
+<tr><td>Init</td><td>VALUE choisit, ENTER confirme : XG Init, GM Init, DrumInit (Drum Setup seulement), FactSet (réglages d'usine, y compris System), C/M Init, DOC Init.</td></tr>
+<tr><td>Demo</td><td>ENTER lance un morceau de démonstration XG de 45 secondes, composé pour ce plugin. N'importe quel bouton l'arrête.</td></tr>
+</table>
+
+<h2 id="mode">8. MODE</h2>
+<p>MODE, puis VALUE ou SELECT : le mode change tout de suite et l'appareil se réinitialise. EXIT ressort.</p>
+<table>
+<tr><th>Mode</th><th>Usage</th></tr>
+<tr><td>XG</td><td>Le mode normal : banques XG, batterie sur la partie 10.</td></tr>
+<tr><td>TG300B</td><td>Compatible GS (morceaux Roland) : le Bank Select MSB choisit la variation GS, le LSB est ignoré, les SysEx GS courants sont reçus. Un <b>GS Reset</b> reçu passe dans ce mode.</td></tr>
+<tr><td>C/M</td><td>Morceaux pour MT-32 / CM-64 : programmes MT-32 joués avec le son GM le plus proche, partie 1 muette, partie 10 kit CM-64.</td></tr>
+<tr><td>DOC</td><td>Disk Orchestra : batterie sur la partie 15, banque fixe. Le message <code>F0 43 73 01 14 F7</code> passe dans ce mode.</td></tr>
+<tr><td>PERFORM</td><td>4 parties jouées depuis un seul canal (voir ci-dessous).</td></tr>
+</table>
+<p>Un <b>XG System On</b> ou un <b>GM System On</b> reçu d'un morceau repasse en XG (GM On est ignoré en C/M).</p>
+
+<h3 id="mode-perform">PERFORM</h3>
+<p>Le MU50 devient un instrument à 4 parties jouées depuis <b>un seul canal MIDI</b>, pour superposer des sons (piano + cordes) ou partager le clavier (basse à gauche, piano à droite, avec les limites de notes). Pas de partie batterie dans ce mode.</p>
+<ul>
+  <li><b>256 performances</b> : 128 <b>Pre</b> (Pno&amp;Str, EP Pad, BassPno, Organ2x, BrassSec, StrChoir, Gtr&amp;Pad, FluteStr, SynthLd, BellPad, JazzSpl, Orchestr, VelSwtch, Oct Str, Harp&amp;Fl, SynthPad, ChoirOrg, Mallets, Sax&amp;Bass, Accordn, ChipLead, Celeste, RockGtr, Pizz&amp;Str, SitarPad, ClavBass, WindEns, StrQuart, Brs&amp;Str, PadSplit, Layer4 ; les suivantes sont vides) et 128 <b>Int</b> (mémoire interne).</li>
+  <li><b>PLAY, All Part</b> : PfmBank (Pre / Int), PfmNo. (la performance), Rcv CH (le canal des 4 parties, ou all), M.Volume, retours d'effets, Transpose.</li>
+  <li><b>PLAY, une partie</b> (1 à 4) : Rcv CH dit si elle joue (on / off), puis banque, programme, volume, pan, envois, NoteShift.</li>
+  <li><b>EDIT</b> : Common (le nom, lettre par lettre), les réglages des parties, <b>Copy</b> et <b>Store</b> (ENTER).</li>
+  <li>La mémoire Int est commune à tous les projets : <code>~/Library/Application Support/Venus Audio/MU50/Performances.xml</code>.</li>
+</ul>
+<p>Autre façon de superposer deux sons, en XG : mettre deux parties sur le même canal (Rcv CH). Par exemple partie 2 sur le canal 1 : <code>F0 43 10 4C 08 01 04 00 F7</code>.</p>
+
+<h2 id="volets">9. Les volets</h2>
+<p>Sous la façade, une rangée de boutons ouvre ou ferme des volets dans le même boîtier : <b>CLAVIER MAITRE</b>, <b>MIXEUR</b>, <b>RPN / NRPN</b>, <b>MONITEUR MIDI</b>, puis <b>MIDI OUT</b> et <b>MANUEL</b>. Leur état est gardé avec le projet.</p>
+
+<h3 id="v-clavier">Clavier maître</h3>
+<ul>
+  <li>Trois octaves, avec CANAL, OCTAVE − / +, VELOCITE.</li>
+  <li><b>AFTERTOUCH</b> : POLY éteint, le curseur envoie de l'aftertouch de canal (Dn) ; POLY allumé, de l'aftertouch polyphonique (An) pour chaque note tenue.</li>
+  <li><b>HOLD</b> : un clic tient la note, un second la relâche (pour tenir un accord et bouger l'aftertouch).</li>
+  <li>Le clavier suit aussi le MIDI reçu (Logic, port MIDI, clavier externe) : les touches s'allument. Un petit écran liste les messages.</li>
+  <li>« LOCAL OFF (CC122) » s'affiche à côté du titre quand la liaison locale est coupée (voir <a href="#v-midiout">MIDI OUT et Local Control</a>).</li>
+</ul>
+
+<h3 id="v-mixeur">Mixeur</h3>
+<p>Des contrôles assignables, sur le canal choisi (CANAL). Chacun a un bouton <b>CC</b> pour choisir le contrôleur envoyé (liste des CC courants, ou tous les CC de 0 à 127, avec les noms des messages de mode 120-127).</p>
+<table>
+<tr><th>Contrôle</th><th>Par défaut</th></tr>
+<tr><td>HORIZONTAL 1</td><td>CC10 Pan, avec un cran au centre</td></tr>
+<tr><td>HORIZONTAL 2</td><td>CC1 Modulation</td></tr>
+<tr><td>VERTICAL 1 / 2</td><td>CC7 Volume / CC11 Expression</td></tr>
+<tr><td>ROTATIF 1 / 2</td><td>CC91 Reverb / CC93 Chorus</td></tr>
+<tr><td>SWITCH 1 / 2</td><td>CC64 Sustain / CC65 Portamento (ON = 127, OFF = 0)</td></tr>
+<tr><td>PITCH</td><td>Molette de pitch bend (En ll mm, −8192 à +8191), revient au centre</td></tr>
+<tr><td>MOD</td><td>Molette de modulation (CC1)</td></tr>
+</table>
+<p>Alt-clic ou double-clic remet la valeur par défaut. <b>Faders motorisés</b> : les faders se placent sur la valeur actuelle du MU50 (première partie qui reçoit sur ce canal) et la suivent quand elle change ailleurs. Valeurs suivies : CC 0, 1, 5, 7, 10, 11, 32, 65, 71-74, 91, 93, 94, AC1 / AC2. Un CC que le MU50 ne mémorise pas reste où on le met.</p>
+
+<h3 id="v-quick">Quick SysEx</h3>
+<p>En bas à gauche du mixeur : un modèle de SysEx où <code>xx</code> est la valeur d'un slider. Cliquez sur le petit écran pour taper le modèle (en hexa, espaces ou virgules), par exemple <code>F0 43 10 4C 08 00 0B xx F7</code> (volume de la partie 1). Chaque mouvement du slider envoie le SysEx.</p>
+<ul>
+  <li><b>14 BITS</b> : avec deux <code>xx</code>, le premier reçoit le MSB et le second le LSB (0-16383).</li>
+  <li><b>Types d'effet</b> : sur <code>F0 43 10 4C 02 01 00 xx xx F7</code> (20 pour le chorus, 40 pour la variation), le slider passe d'un type au suivant et affiche son nom.</li>
+  <li>Le modèle doit commencer par F0, finir par F7 et contenir au moins un xx. Il est gardé avec le projet.</li>
+</ul>
+
+<h3 id="v-rpn">RPN / NRPN</h3>
+<p>Un fader par paramètre. Chaque mouvement envoie la séquence complète : CC101 / CC100 (RPN) ou CC99 / CC98 (NRPN), puis CC6 (Data Entry), et, si <b>RPN NUL</b> est allumé, le RPN nul (CC101 = 127, CC100 = 127).</p>
+<ul>
+  <li><b>RPN</b> : PB SENS, FINE, COARSE.</li>
+  <li><b>NRPN de partie</b> (CC99 = 01) : VIB RATE, VIB DEPTH, VIB DELAY, CUTOFF, RESO, ATTACK, DECAY, RELEASE (64 = pas de changement).</li>
+  <li><b>NRPN de batterie</b> : quatre bandes, chacune avec son paramètre (CC99), sa note (CC98, avec le nom GM) et son fader, sur le CANAL BATTERIE (10 par défaut).</li>
+</ul>
+<p>Les faders sont motorisés eux aussi, et bougent avec les RPN / NRPN reçus. Voir les tableaux <a href="#ref-rpn">RPN</a> et <a href="#ref-nrpn">NRPN</a>.</p>
+
+<h3 id="v-moniteur">Moniteur MIDI</h3>
+<ul>
+  <li>Tout le MIDI reçu et envoyé : temps, source (LOG = piste Logic, PORT = port MIDI, FAC = façade, CLAV = clavier et volets), type, canal, données lisibles, octets en hexadécimal. Les SysEx sont expliqués (XG, GM).</li>
+  <li>Filtres par type (Notes, CC, Prog, Pitch, AT, SysEx, Autres), par source et par canal ; « Tout » remet tout.</li>
+  <li>Pause, défilement à la molette (2000 messages), clic sur une ligne pour la sélectionner, Copier, Effacer.</li>
+  <li>À droite, un tableau des 16 parties (canal, banque, programme, volume, expression, pan, reverb, son).</li>
+</ul>
+
+<h3 id="v-midiout">MIDI OUT et Local Control</h3>
+<p><b>MIDI OUT</b> (éteint par défaut) : ce que jouent le clavier, le mixeur et le volet RPN / NRPN part aussi vers le port « MU50 Out ». Une autre piste de Logic (un autre instrument) ou un synthé externe peut le recevoir :</p>
+<ol>
+  <li>Allumez MIDI OUT.</li>
+  <li>Dans la fenêtre du MU50, désactivez le bouton <b>Link</b> (chaîne) pour qu'elle reste ouverte quand vous changez de piste.</li>
+  <li>Sélectionnez (ou armez) la piste de l'autre instrument ; si votre version de Logic le propose, réglez son entrée MIDI sur « MU50 Out ».</li>
+  <li>Ne sélectionnez pas en même temps la piste du MU50 : elle recevrait ses propres notes en double.</li>
+</ol>
+<p><b>Local Control</b> : comme sur un synthé à clavier, le clavier et les contrôles du plugin jouent le MU50 par une « liaison locale ». Un <b>CC122 = 0</b> (Local Off) la coupe : ce qu'on joue à l'écran ne fait plus sonner le MU50 (mais sort par MIDI OUT et s'affiche dans le moniteur). Un CC122 = 127 la rétablit. Le CC122 peut venir d'un switch du mixeur ou de Logic. Le vrai MU50, module sans clavier, ignore ce message : c'est une extension pédagogique.</p>
+
+<h2 id="projet">10. Projet, fenêtre, version</h2>
+<ul>
+  <li><b>Sauvegarde</b> : Logic garde tout l'état du MU50 avec le projet (parties, sons, effets, mode, Drum Setup, volets ouverts, taille de la fenêtre, Quick SysEx, port MIDI…). À la réouverture, le module est remis exactement comme avant.</li>
+  <li><b>Fenêtre</b> : le coin en bas à droite agrandit ou réduit tout le plugin (50 % à 150 %).</li>
+  <li><b>Version</b> : écrite en petit à droite de VENUS AUDIO.</li>
+  <li><b>Manuel</b> : le bouton <b>MANUEL</b> ouvre ce document dans le navigateur, avec la liste des sons de la banque chargée.</li>
+</ul>
+
+<h2 id="ref">11. Référence MIDI</h2>
+<p>Cette partie rassemble tout ce que le MU50 du plugin comprend. Les valeurs sont en <b>hexadécimal</b> (base 16, notées comme sur l'écran : <code>7F</code> = 127, <code>40</code> = 64) sauf mention contraire. Les notes suivent la convention Yamaha : <b>do central = C3 = note 60</b>.</p>
+
+<h3 id="ref-chart">Charte d'implémentation MIDI</h3>
+<p>« Reconnu » = ce que le MU50 comprend quand il le reçoit (piste Logic ou port « MU50 »). « Transmis » = ce que le plugin envoie vers le port « MU50 Out » (bouton MIDI OUT et UTIL &gt; DumpOut). Le vrai MU50 ne transmettait que les dumps et ce qui arrivait sur son entrée THRU.</p>
+<table>
+<tr><th>Fonction</th><th>Transmis</th><th>Reconnu</th><th>Remarques</th></tr>
+<tr><td>Canal de base</td><td>1-16 (canal du clavier / des volets)</td><td>1-16</td><td>Chaque partie a son canal de réception (Rcv CH). 16 parties, 32 canaux sur le vrai MU50 (2 entrées) : ici 16.</td></tr>
+<tr><td>Mode</td><td class="c">×</td><td>Mode 3 (Omni Off, Poly)</td><td>Messages de mode : voir plus bas.</td></tr>
+<tr><td>Numéro de note</td><td>0-127</td><td>0-127</td><td>Notes jouées selon Note Limit, Note Shift et Transpose.</td></tr>
+<tr><td>Vélocité Note On</td><td class="yes">○</td><td class="yes">○</td><td>9n, v = 1-127 (v = 0 = Note Off).</td></tr>
+<tr><td>Vélocité Note Off</td><td class="no">×</td><td class="no">×</td><td>Reçue mais sans effet sur le son.</td></tr>
+<tr><td>Aftertouch polyphonique</td><td class="no">×</td><td class="yes">○</td><td>An : réglages PAT (EDIT &gt; AftTouch).</td></tr>
+<tr><td>Aftertouch de canal</td><td class="no">×</td><td class="yes">○</td><td>Dn : réglages CAT.</td></tr>
+<tr><td>Pitch Bend</td><td class="yes">○</td><td class="yes">○</td><td>En, amplitude réglée par RPN 0 ou PB Pitch (±24 demi-tons).</td></tr>
+<tr><td>Control Change</td><td class="yes">○ (0-127)</td><td class="yes">○</td><td>Voir le tableau des CC.</td></tr>
+<tr><td>Program Change</td><td class="yes">○</td><td class="yes">○ (0-127)</td><td>Cn. Choisit le son dans la banque sélectionnée par CC0 / CC32.</td></tr>
+<tr><td>Exclusif (SysEx)</td><td class="yes">○ (Quick SysEx, DumpOut)</td><td class="yes">○</td><td>XG, GM, GS (en TG300B), DOC, Universal Master Volume.</td></tr>
+<tr><td>Commun (MTC, Song Position…)</td><td class="no">×</td><td class="no">×</td><td></td></tr>
+<tr><td>Temps réel (Clock, Start/Stop)</td><td class="no">×</td><td class="no">×</td><td></td></tr>
+<tr><td>Local Control (CC122)</td><td class="yes">○</td><td class="yes">○</td><td>Extension pédagogique : coupe la liaison clavier → son du plugin.</td></tr>
+<tr><td>All Sound Off (CC120)</td><td class="yes">○</td><td class="yes">○</td><td>Coupe les sons immédiatement.</td></tr>
+<tr><td>Reset All Controllers (CC121)</td><td class="yes">○</td><td class="yes">○</td><td>Remet modulation, pitch bend, aftertouch, AC1/AC2… à zéro.</td></tr>
+<tr><td>All Notes Off (CC123)</td><td class="yes">○</td><td class="yes">○</td><td></td></tr>
+<tr><td>Omni Off / On (CC124 / 125)</td><td class="yes">○</td><td>○ (All Notes Off seulement)</td><td>La réception reste par partie (Rcv CH), comme sur le vrai MU50.</td></tr>
+<tr><td>Mono On (CC126)</td><td class="yes">○</td><td class="yes">○</td><td>La partie passe en Mono, et ses notes sont coupées.</td></tr>
+<tr><td>Poly On (CC127)</td><td class="yes">○</td><td class="yes">○</td><td>La partie passe en Poly, et ses notes sont coupées.</td></tr>
+<tr><td>Active Sensing</td><td class="no">×</td><td class="no">×</td><td></td></tr>
+<tr><td>Reset (FF)</td><td class="no">×</td><td class="no">×</td><td></td></tr>
+</table>
+<p><span class="yes">○</span> = oui, <span class="no">×</span> = non.</p>
+
+<h3 id="ref-cc">Control Change reconnus</h3>
+<table>
+<tr><th>CC</th><th>Nom</th><th>Effet dans le MU50</th></tr>
+<tr><td class="c">0</td><td>Bank Select MSB</td><td>Choisit la banque (0 = XG normal, 64 = SFX, 126 / 127 = kits). Pris en compte au Program Change suivant.</td></tr>
+<tr><td class="c">1</td><td>Modulation</td><td>Vibrato (MW PMod), et filtre / volume selon MW FMod / MW AMod.</td></tr>
+<tr><td class="c">5</td><td>Portamento Time</td><td>= EDIT &gt; PortaTm (08 pp 68).</td></tr>
+<tr><td class="c">6</td><td>Data Entry MSB</td><td>Valeur du RPN ou NRPN sélectionné.</td></tr>
+<tr><td class="c">7</td><td>Main Volume</td><td>Volume de la partie (= 08 pp 0B).</td></tr>
+<tr><td class="c">10</td><td>Pan</td><td>Panoramique (0 = gauche … 64 = centre … 127 = droite).</td></tr>
+<tr><td class="c">11</td><td>Expression</td><td>Volume relatif, multiplié avec CC7.</td></tr>
+<tr><td class="c">16</td><td>(AC1)</td><td>Contrôleur assignable 1 par défaut (EDIT &gt; AC1 CC).</td></tr>
+<tr><td class="c">17</td><td>(AC2)</td><td>Contrôleur assignable 2 par défaut (EDIT &gt; AC2 CC).</td></tr>
+<tr><td class="c">32</td><td>Bank Select LSB</td><td>Variation XG du son (0 = son GM de base). Pris en compte au Program Change suivant.</td></tr>
+<tr><td class="c">38</td><td>Data Entry LSB</td><td>Partie fine du RPN (accordage fin).</td></tr>
+<tr><td class="c">64</td><td>Sustain (Hold 1)</td><td>Pédale de maintien (≥ 64 = enfoncée).</td></tr>
+<tr><td class="c">65</td><td>Portamento</td><td>Portamento On / Off (= 08 pp 67).</td></tr>
+<tr><td class="c">66</td><td>Sostenuto</td><td>Maintient seulement les notes tenues au moment de l'appui.</td></tr>
+<tr><td class="c">67</td><td>Soft Pedal</td><td>Pédale douce : son plus doux et plus sombre.</td></tr>
+<tr><td class="c">71</td><td>Harmonic Content</td><td>Résonance (= 08 pp 19).</td></tr>
+<tr><td class="c">72</td><td>Release Time</td><td>Release (= 08 pp 1C).</td></tr>
+<tr><td class="c">73</td><td>Attack Time</td><td>Attaque (= 08 pp 1A).</td></tr>
+<tr><td class="c">74</td><td>Brightness</td><td>Fréquence de coupure (= 08 pp 18).</td></tr>
+<tr><td class="c">84</td><td>Portamento Control</td><td>Note de départ du prochain portamento.</td></tr>
+<tr><td class="c">91</td><td>Effect 1 Depth</td><td>Envoi vers la Reverb (= 08 pp 13).</td></tr>
+<tr><td class="c">93</td><td>Effect 3 Depth</td><td>Envoi vers le Chorus (= 08 pp 12).</td></tr>
+<tr><td class="c">94</td><td>Effect 4 Depth</td><td>Envoi vers la Variation (en mode Système, = 08 pp 14).</td></tr>
+<tr><td class="c">98</td><td>NRPN LSB</td><td>Choix du NRPN (avec CC99).</td></tr>
+<tr><td class="c">99</td><td>NRPN MSB</td><td>Choix du NRPN (avec CC98).</td></tr>
+<tr><td class="c">100</td><td>RPN LSB</td><td>Choix du RPN (avec CC101).</td></tr>
+<tr><td class="c">101</td><td>RPN MSB</td><td>Choix du RPN (avec CC100).</td></tr>
+<tr><td class="c">120</td><td>All Sound Off</td><td>Coupe tous les sons de la partie.</td></tr>
+<tr><td class="c">121</td><td>Reset All Controllers</td><td>Remise à zéro des contrôleurs.</td></tr>
+<tr><td class="c">122</td><td>Local Control</td><td>Extension du plugin : 0 = Local Off, 127 = Local On (le vrai MU50 l'ignore).</td></tr>
+<tr><td class="c">123</td><td>All Notes Off</td><td>Relâche les notes.</td></tr>
+<tr><td class="c">124</td><td>Omni Off</td><td>All Notes Off.</td></tr>
+<tr><td class="c">125</td><td>Omni On</td><td>All Notes Off.</td></tr>
+<tr><td class="c">126</td><td>Mono On</td><td>Partie en Mono + All Notes Off.</td></tr>
+<tr><td class="c">127</td><td>Poly On</td><td>Partie en Poly + All Notes Off.</td></tr>
+</table>
+<p>Les CC choisis pour AC1 / AC2 (n'importe quel numéro de 0 à 95) agissent sur la hauteur, le filtre, le volume et les LFO selon les profondeurs réglées dans EDIT &gt; AC1 / AC2. Tout autre CC est reçu (et affiché dans le moniteur) sans effet sur le son.</p>
+
+<h3 id="ref-rpn">RPN reconnus</h3>
+<p>Un RPN se règle en trois messages sur le canal de la partie : <code>CC101 = MSB</code>, <code>CC100 = LSB</code>, puis <code>CC6 = valeur</code> (et <code>CC38</code> pour la partie fine). Envoyez ensuite le <b>RPN Null</b> (<code>CC101 = 127, CC100 = 127</code>) pour qu'un CC6 égaré ne modifie plus rien.</p>
+<table>
+<tr><th>CC101</th><th>CC100</th><th>Paramètre</th><th>CC6 (Data Entry)</th><th>Défaut</th></tr>
+<tr><td class="c">00</td><td class="c">00</td><td>Pitch Bend Sensitivity</td><td>0-24 demi-tons (CC38 ignoré). Met aussi à jour EDIT &gt; PB Pitch.</td><td>2</td></tr>
+<tr><td class="c">00</td><td class="c">01</td><td>Fine Tuning</td><td>CC6 / CC38 : 64 00 = 0, ±100 cents</td><td>64</td></tr>
+<tr><td class="c">00</td><td class="c">02</td><td>Coarse Tuning</td><td>40-88 = −24 … +24 demi-tons (64 = 0)</td><td>64</td></tr>
+<tr><td class="c">7F</td><td class="c">7F</td><td>RPN Null</td><td>Désélectionne : CC6 n'agit plus</td><td></td></tr>
+</table>
+
+<h3 id="ref-nrpn">NRPN reconnus</h3>
+<p>Même principe avec <code>CC99 = MSB</code> et <code>CC98 = LSB</code>, puis <code>CC6</code>. Les valeurs sont relatives : <b>64 = pas de changement</b>, en dessous on diminue, au-dessus on augmente (sauf indication).</p>
+<h4>NRPN de partie (sur le canal de la partie)</h4>
+<table>
+<tr><th>CC99</th><th>CC98</th><th>Paramètre</th><th>Équivalent XG</th></tr>
+<tr><td class="c">01</td><td class="c">08</td><td>Vibrato Rate</td><td>08 pp 15</td></tr>
+<tr><td class="c">01</td><td class="c">09</td><td>Vibrato Depth</td><td>08 pp 16</td></tr>
+<tr><td class="c">01</td><td class="c">0A</td><td>Vibrato Delay</td><td>08 pp 17</td></tr>
+<tr><td class="c">01</td><td class="c">20</td><td>Filter Cutoff Frequency</td><td>08 pp 18</td></tr>
+<tr><td class="c">01</td><td class="c">21</td><td>Filter Resonance</td><td>08 pp 19</td></tr>
+<tr><td class="c">01</td><td class="c">63</td><td>EG Attack Time</td><td>08 pp 1A</td></tr>
+<tr><td class="c">01</td><td class="c">64</td><td>EG Decay Time</td><td>08 pp 1B</td></tr>
+<tr><td class="c">01</td><td class="c">66</td><td>EG Release Time</td><td>08 pp 1C</td></tr>
+</table>
+<h4>NRPN de batterie (sur le canal d'une partie batterie)</h4>
+<p>Ici <b>CC99 choisit le paramètre</b> et <b>CC98 la note</b> de batterie (13-84, par exemple 38 = caisse claire). Le réglage va dans le Drum Setup utilisé par la partie (DrumS1 ou DrumS2 ; une partie « Drum » utilise le Drum Setup 1).</p>
+<table>
+<tr><th>CC99</th><th>CC98</th><th>Paramètre</th><th>Valeur CC6</th><th>Équivalent XG</th></tr>
+<tr><td class="c">14</td><td>note</td><td>Cutoff</td><td>relative (64 = 0)</td><td>3n rr 0B</td></tr>
+<tr><td class="c">15</td><td>note</td><td>Resonance</td><td>relative</td><td>3n rr 0C</td></tr>
+<tr><td class="c">16</td><td>note</td><td>EG Attack</td><td>relative</td><td>3n rr 0D</td></tr>
+<tr><td class="c">17</td><td>note</td><td>EG Decay</td><td>relative</td><td>3n rr 0E</td></tr>
+<tr><td class="c">18</td><td>note</td><td>Pitch Coarse</td><td>relative (demi-tons)</td><td>3n rr 00</td></tr>
+<tr><td class="c">19</td><td>note</td><td>Pitch Fine</td><td>relative (cents)</td><td>3n rr 01</td></tr>
+<tr><td class="c">1A</td><td>note</td><td>Level</td><td>0-127 (absolu)</td><td>3n rr 02</td></tr>
+<tr><td class="c">1C</td><td>note</td><td>Pan</td><td>0 = aléatoire, 1-127 G … D</td><td>3n rr 04</td></tr>
+<tr><td class="c">1D</td><td>note</td><td>Reverb Send</td><td>0-127</td><td>3n rr 05</td></tr>
+<tr><td class="c">1E</td><td>note</td><td>Chorus Send</td><td>0-127</td><td>3n rr 06</td></tr>
+<tr><td class="c">1F</td><td>note</td><td>Variation Send</td><td>0-127</td><td>3n rr 07</td></tr>
+</table>
+<div class="note">Exemple : accorder la caisse claire (note 38) un demi-ton plus haut sur le canal 10 : <code>B9 63 18</code>, <code>B9 62 26</code>, <code>B9 06 41</code>. (0x26 = 38, 0x41 = 65 = +1.)</div>
+
+<h3 id="ref-sysex">Liste des SysEx (messages exclusifs)</h3>
+<p>Un « paramètre XG » se change avec le message :</p>
+<pre>F0 43 1n 4C hh mm ll dd F7</pre>
+<ul>
+<li><code>F0</code> début de SysEx, <code>43</code> = Yamaha, <code>1n</code> = changement de paramètre pour le Device Number n (<code>10</code> = 1 ; le MU50 répond à tous quand UTIL &gt; DevNo. = all, le réglage par défaut), <code>4C</code> = modèle XG ;</li>
+<li><code>hh mm ll</code> = adresse (haute, moyenne, basse), <code>dd</code> = valeur, <code>F7</code> = fin.</li>
+<li>Plusieurs octets de données à la suite vont aux adresses suivantes (utile pour les types d'effet MSB + LSB, ou le Detune).</li>
+</ul>
+<p>Dans le plugin, chaque réglage de l'écran montre son message : <b>double-ENTER</b> sur un paramètre. La colonne « Entendu » des tableaux indique si le réglage change le son ou s'il est seulement mémorisé (et transmis par DumpOut).</p>
+
+<h4 id="ref-sys">System (hh mm = 00 00)</h4>
+<table>
+<tr><th>ll</th><th>Paramètre</th><th>Plage</th><th>Défaut</th><th>Entendu</th></tr>
+<tr><td class="mono">00-03</td><td>Master Tune (4 octets, un chiffre hexa chacun)</td><td>00 00 00 00 … 00 07 0F 0F = −102,4 … +102,3 cents</td><td class="mono">00 04 00 00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">04</td><td>Master Volume</td><td>00-7F</td><td class="mono">7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">06</td><td>Transpose</td><td>28-58 = −24 … +24 demi-tons</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">7D</td><td>Drum Setup Reset</td><td>00 / 01 (setup)</td><td></td><td class="yes">oui</td></tr>
+<tr><td class="mono">7E</td><td>XG System On</td><td>00</td><td></td><td class="yes">oui</td></tr>
+<tr><td class="mono">7F</td><td>All Parameter Reset</td><td>00</td><td></td><td class="yes">oui</td></tr>
+</table>
+<p>XG System On : <code>F0 43 10 4C 00 00 7E 00 F7</code>. Il remet tout le module à zéro en mode XG (l'écran l'annonce par une animation). Laissez environ 50 ms avant les messages suivants dans une séquence.</p>
+
+<h4 id="ref-fx">Effect (hh mm = 02 01)</h4>
+<table>
+<tr><th>ll</th><th>Paramètre</th><th>Plage</th><th>Défaut</th></tr>
+<tr><td class="mono">00 01</td><td>Reverb Type (MSB, LSB)</td><td>voir tableau</td><td class="mono">01 00</td></tr>
+<tr><td class="mono">02-0B</td><td>Reverb paramètres 1-10</td><td>selon le type</td><td></td></tr>
+<tr><td class="mono">0C</td><td>Reverb Return</td><td>00-7F</td><td class="mono">40</td></tr>
+<tr><td class="mono">0D</td><td>Reverb Pan</td><td>01-7F (L63 … R63)</td><td class="mono">40</td></tr>
+<tr><td class="mono">10-15</td><td>Reverb paramètres 11-16</td><td>selon le type</td><td></td></tr>
+<tr><td class="mono">20 21</td><td>Chorus Type (MSB, LSB)</td><td>voir tableau</td><td class="mono">41 00</td></tr>
+<tr><td class="mono">22-2B</td><td>Chorus paramètres 1-10</td><td>selon le type</td><td></td></tr>
+<tr><td class="mono">2C</td><td>Chorus Return</td><td>00-7F</td><td class="mono">40</td></tr>
+<tr><td class="mono">2D</td><td>Chorus Pan</td><td>01-7F</td><td class="mono">40</td></tr>
+<tr><td class="mono">2E</td><td>Send Chorus → Reverb</td><td>00-7F</td><td class="mono">00</td></tr>
+<tr><td class="mono">30-35</td><td>Chorus paramètres 11-16</td><td>selon le type</td><td></td></tr>
+<tr><td class="mono">40 41</td><td>Variation Type (MSB, LSB)</td><td>voir tableau</td><td class="mono">05 00</td></tr>
+<tr><td class="mono">42-55</td><td>Variation paramètres 1-10, <b>deux octets chacun</b> (valeur = MSB × 128 + LSB)</td><td>selon le type</td><td></td></tr>
+<tr><td class="mono">56</td><td>Variation Return</td><td>00-7F</td><td class="mono">40</td></tr>
+<tr><td class="mono">57</td><td>Variation Pan</td><td>01-7F</td><td class="mono">40</td></tr>
+<tr><td class="mono">58</td><td>Send Variation → Reverb</td><td>00-7F</td><td class="mono">00</td></tr>
+<tr><td class="mono">59</td><td>Send Variation → Chorus</td><td>00-7F</td><td class="mono">00</td></tr>
+<tr><td class="mono">5A</td><td>Variation Connection</td><td>00 = Insertion, 01 = Système</td><td class="mono">00</td></tr>
+<tr><td class="mono">5B</td><td>Variation Part (en Insertion)</td><td>00-0F = partie 1-16, 7F = aucune</td><td class="mono">7F</td></tr>
+<tr><td class="mono">70-75</td><td>Variation paramètres 11-16</td><td>selon le type</td><td></td></tr>
+</table>
+<p>Changer le type (MSB, ou MSB + LSB) recharge les valeurs de départ des paramètres de ce type. Le tableau suivant donne, pour chaque type, les paramètres que le plugin fait entendre : leur numéro XG, leur adresse, leur plage (affichée à l'écran et en valeur MIDI) et leur valeur de départ.</p>
+<h4 id="fx-rev">Reverb (12 types)</h4>
+<table class="fx"><tr><th>Type</th><th>MSB LSB<br>(00 01)</th><th>Paramètres réglables : adresse, plage, valeur de départ</th></tr>
+<tr><td>NoEffect</td><td class="mono">00 00</td><td><i>aucun paramètre réglable</i></td></tr>
+<tr><td>Hall1</td><td class="mono">01 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 2.5s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 26ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Hall2</td><td class="mono">01 01</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 2.5s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 26ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Room1</td><td class="mono">02 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 0.9s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 8ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Room2</td><td class="mono">02 01</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 0.9s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 8ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Room3</td><td class="mono">02 02</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 0.9s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 8ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Stage1</td><td class="mono">03 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 1.7s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 14ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Stage2</td><td class="mono">03 01</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 1.7s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 14ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Plate</td><td class="mono">04 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 1.6s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 0ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>WhiteRm</td><td class="mono">10 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 1.1s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 10ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Tunnel</td><td class="mono">11 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 3.5s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 50ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+<tr><td>Basement</td><td class="mono">13 00</td><td><b>RevTime</b> n°1 @02 : 0.3s … 30s (0-69), départ 1.3s<br><b>Diffusn</b> n°2 @03 : 0 … 10 (0-10), départ 10<br><b>InitDly</b> n°3 @04 : 0ms … 101ms (0-63), départ 19ms<br><b>HPF</b> n°4 @05 : Thru … 8.0k (0-52), départ Thru<br><b>LPF</b> n°5 @06 : 1.0k … Thru (34-60), départ Thru<br></td></tr>
+</table>
+<h4 id="fx-cho">Chorus (9 types)</h4>
+<table class="fx"><tr><th>Type</th><th>MSB LSB<br>(20 21)</th><th>Paramètres réglables : adresse, plage, valeur de départ</th></tr>
+<tr><td>NoEffect</td><td class="mono">00 00</td><td><i>aucun paramètre réglable</i></td></tr>
+<tr><td>Chorus1</td><td class="mono">41 00</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.56Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 60<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 13.0ms<br></td></tr>
+<tr><td>Chorus2</td><td class="mono">41 01</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.80Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 60<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 13.0ms<br></td></tr>
+<tr><td>Chorus3</td><td class="mono">41 02</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.36Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 90<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 13.0ms<br></td></tr>
+<tr><td>Celeste1</td><td class="mono">42 00</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.32Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 40<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 9.0ms<br></td></tr>
+<tr><td>Celeste2</td><td class="mono">42 01</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.44Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 40<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 9.0ms<br></td></tr>
+<tr><td>Celeste3</td><td class="mono">42 02</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.24Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 40<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ 0<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 9.0ms<br></td></tr>
+<tr><td>Flanger1</td><td class="mono">43 00</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.20Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 36<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ +39<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 2.2ms<br></td></tr>
+<tr><td>Flanger2</td><td class="mono">43 01</td><td><b>LFOFreq</b> n°1 @22 : 0.00Hz … 39.7Hz (0-127), départ 0.12Hz<br><b>LFODpth</b> n°2 @23 : 0 … 127 (0-127), départ 36<br><b>FB Level</b> n°3 @24 : -63 … +63 (1-127), départ +51<br><b>DlyOfst</b> n°4 @25 : 0.5ms … 32.2ms (0-127), départ 2.2ms<br></td></tr>
+</table>
+<h4 id="fx-var">Variation (40 types)</h4>
+<table class="fx"><tr><th>Type</th><th>MSB LSB<br>(40 41)</th><th>Paramètres réglables : adresse, plage, valeur de départ</th></tr>
+<tr><td>NoEffect</td><td class="mono">00 00</td><td><i>aucun paramètre réglable</i></td></tr>
+<tr><td>Hall1</td><td class="mono">01 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 2.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 26ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Hall2</td><td class="mono">01 01</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 2.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 26ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Room1</td><td class="mono">02 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.9s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 8ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Room2</td><td class="mono">02 01</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.9s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 8ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Room3</td><td class="mono">02 02</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.9s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 8ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Stage1</td><td class="mono">03 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 1.7s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 14ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Stage2</td><td class="mono">03 01</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 1.7s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 14ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Plate</td><td class="mono">04 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 1.6s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 0ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>DelayLCR</td><td class="mono">05 00</td><td><b>Lch</b> n°1 @42-43 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 250.0ms<br><b>Rch</b> n°2 @44-45 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 375.0ms<br><b>Cch</b> n°3 @46-47 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 500.0ms<br><b>FB Level</b> n°5 @4A-4B : -63 … +63 (1-127 sur 2 octets), départ +21<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>DelayLR</td><td class="mono">06 00</td><td><b>Lch</b> n°1 @42-43 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 250.0ms<br><b>Rch</b> n°2 @44-45 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 375.0ms<br><b>FB Level</b> n°5 @4A-4B : -63 … +63 (1-127 sur 2 octets), départ +25<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Echo</td><td class="mono">07 00</td><td><b>LchDly</b> n°1 @42-43 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 400.0ms<br><b>LchFB</b> n°2 @44-45 : -63 … +63 (1-127 sur 2 octets), départ +32<br><b>RchDly</b> n°3 @46-47 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 420.0ms<br><b>RchFB</b> n°4 @48-49 : -63 … +63 (1-127 sur 2 octets), départ +32<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>CrossDly</td><td class="mono">08 00</td><td><b>L&gt;R Dly</b> n°1 @42-43 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 300.0ms<br><b>R&gt;L Dly</b> n°2 @44-45 : 0.1ms … 743.0ms (1-7430 sur 2 octets), départ 450.0ms<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ +32<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>ER1</td><td class="mono">09 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 0ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>ER2</td><td class="mono">09 01</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 0ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>GateRev</td><td class="mono">0A 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 0ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>RevsGate</td><td class="mono">0B 00</td><td><b>RevTime</b> n°1 @42-43 : 0.3s … 30s (0-69 sur 2 octets), départ 0.5s<br><b>Diffusn</b> n°2 @44-45 : 0 … 10 (0-10 sur 2 octets), départ 10<br><b>InitDly</b> n°3 @46-47 : 0ms … 101ms (0-63 sur 2 octets), départ 0ms<br><b>HPF</b> n°4 @48-49 : Thru … 8.0k (0-52 sur 2 octets), départ Thru<br><b>LPF</b> n°5 @4A-4B : 1.0k … Thru (34-60 sur 2 octets), départ Thru<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Karaoke1</td><td class="mono">14 00</td><td><b>DlyTime</b> n°1 @42-43 : 0ms … 381ms (0-127 sur 2 octets), départ 219ms<br><b>FB Level</b> n°2 @44-45 : -63 … +63 (1-127 sur 2 octets), départ +36<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Karaoke2</td><td class="mono">14 01</td><td><b>DlyTime</b> n°1 @42-43 : 0ms … 381ms (0-127 sur 2 octets), départ 150ms<br><b>FB Level</b> n°2 @44-45 : -63 … +63 (1-127 sur 2 octets), départ +36<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Karaoke3</td><td class="mono">14 02</td><td><b>DlyTime</b> n°1 @42-43 : 0ms … 381ms (0-127 sur 2 octets), départ 300ms<br><b>FB Level</b> n°2 @44-45 : -63 … +63 (1-127 sur 2 octets), départ +36<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Chorus1</td><td class="mono">41 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.56Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 60<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 13.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Chorus2</td><td class="mono">41 01</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.80Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 60<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 13.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Chorus3</td><td class="mono">41 02</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.36Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 90<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 13.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Celeste1</td><td class="mono">42 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.32Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 40<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 9.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Celeste2</td><td class="mono">42 01</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.44Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 40<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 9.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Celeste3</td><td class="mono">42 02</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.24Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 40<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 9.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Flanger1</td><td class="mono">43 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.20Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 36<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ +39<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 2.2ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Flanger2</td><td class="mono">43 01</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.12Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 36<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ +51<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 2.2ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Symphonc</td><td class="mono">44 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.60Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 100<br><b>FB Level</b> n°3 @46-47 : -63 … +63 (1-127 sur 2 octets), départ 0<br><b>DlyOfst</b> n°4 @48-49 : 0.5ms … 32.2ms (0-127 sur 2 octets), départ 16.0ms<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Rotary</td><td class="mono">45 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 6.11Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Tremolo</td><td class="mono">46 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 4.92Hz<br><b>AM Depth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>AutoPan</td><td class="mono">47 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 1.20Hz<br><b>L/R Dpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 127<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Phaser</td><td class="mono">48 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 0.40Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Distortn</td><td class="mono">49 00</td><td><b>Drive</b> n°1 @42-43 : 0 … 127 (0-127 sur 2 octets), départ 93<br><b>OutLevel</b> n°5 @4A-4B : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>OverDrv</td><td class="mono">4A 00</td><td><b>Drive</b> n°1 @42-43 : 0 … 127 (0-127 sur 2 octets), départ 25<br><b>OutLevel</b> n°5 @4A-4B : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>AmpSim</td><td class="mono">4B 00</td><td><b>Drive</b> n°1 @42-43 : 0 … 127 (0-127 sur 2 octets), départ 13<br><b>OutLevel</b> n°4 @48-49 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>3BandEQ</td><td class="mono">4C 00</td><td><b>EQ Low</b> n°1 @42-43 : -12dB … +12dB (52-76 sur 2 octets), départ 0dB<br><b>EQ Mid</b> n°3 @46-47 : -12dB … +12dB (52-76 sur 2 octets), départ 0dB<br><b>EQ High</b> n°5 @4A-4B : -12dB … +12dB (52-76 sur 2 octets), départ 0dB<br></td></tr>
+<tr><td>2BandEQ</td><td class="mono">4D 00</td><td><b>EQ Low</b> n°2 @44-45 : -12dB … +12dB (52-76 sur 2 octets), départ 0dB<br><b>EQ High</b> n°4 @48-49 : -12dB … +12dB (52-76 sur 2 octets), départ 0dB<br></td></tr>
+<tr><td>AutoWah</td><td class="mono">4E 00</td><td><b>LFOFreq</b> n°1 @42-43 : 0.00Hz … 39.7Hz (0-127 sur 2 octets), départ 1.60Hz<br><b>LFODpth</b> n°2 @44-45 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>CutOfst</b> n°3 @46-47 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Reso</b> n°4 @48-49 : 0 … 127 (0-127 sur 2 octets), départ 64<br><b>Dry/Wet</b> n°10 @54-55 : D&gt;W63 … D&lt;W63 (1-127 sur 2 octets), départ D&lt;W63<br></td></tr>
+<tr><td>Thru</td><td class="mono">40 00</td><td><i>aucun paramètre réglable</i></td></tr>
+</table>
+
+<h4 id="ref-part">Multi Part (hh = 08, mm = partie 00-0F)</h4>
+<p><code>mm</code> est le numéro de partie moins 1 (<code>00</code> = partie 1, <code>09</code> = partie 10). Exemple : son n° 49 (Strings, programme 48 = <code>30</code>) sur la partie 2 : <code>F0 43 10 4C 08 01 03 30 F7</code>.</p>
+<table>
+<tr><th>ll</th><th>Paramètre (nom à l'écran)</th><th>Plage</th><th>Défaut</th><th>Entendu</th></tr>
+<tr><td class="mono">00</td><td>Element Reserve (ElemRsv)</td><td>00-20</td><td class="mono">02</td><td class="no">mémorisé</td></tr>
+<tr><td class="mono">01</td><td>Bank Select MSB</td><td>00-7F</td><td class="mono">00 (7F partie 10)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">02</td><td>Bank Select LSB</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">03</td><td>Program Number</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">04</td><td>Receive Channel (Rcv CH)</td><td>00-0F = canal 1-16, 7F = off</td><td class="mono">n° de partie</td><td class="yes">oui</td></tr>
+<tr><td class="mono">05</td><td>Mono / Poly</td><td>00 = Mono, 01 = Poly</td><td class="mono">01</td><td class="yes">oui</td></tr>
+<tr><td class="mono">07</td><td>Part Mode</td><td>00 Normal, 01 Drum, 02 DrumS1, 03 DrumS2</td><td class="mono">00 (01 partie 10)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">08</td><td>Note Shift</td><td>28-58 = −24 … +24 demi-tons</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">09 0A</td><td>Detune (2 octets, un chiffre hexa chacun)</td><td>00 00 … 0F 0F = −12,8 … +12,7 Hz</td><td class="mono">08 00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0B</td><td>Volume</td><td>00-7F</td><td class="mono">64 (= 100)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0C</td><td>Velocity Sense Depth (VelDepth)</td><td>00-7F</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0D</td><td>Velocity Sense Offset (VelOfst)</td><td>00-7F</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0E</td><td>Pan</td><td>00 = aléatoire, 01-7F = L63 … R63</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0F</td><td>Note Limit Low (NoteLmtL)</td><td>00-7F (C-2 … G8)</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">10</td><td>Note Limit High (NoteLmtH)</td><td>00-7F</td><td class="mono">7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">11</td><td>Dry Level</td><td>00-7F</td><td class="mono">7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">12</td><td>Chorus Send</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">13</td><td>Reverb Send</td><td>00-7F</td><td class="mono">28 (= 40)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">14</td><td>Variation Send (mode Système)</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">15</td><td>Vibrato Rate</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">16</td><td>Vibrato Depth</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">17</td><td>Vibrato Delay</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">18</td><td>Filter Cutoff</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">19</td><td>Filter Resonance</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">1A</td><td>EG Attack</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">1B</td><td>EG Decay</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">1C</td><td>EG Release</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">20</td><td>MW LFO Pitch Mod Depth (MW PMod)</td><td>00-7F</td><td class="mono">0A</td><td class="yes">oui</td></tr>
+<tr><td class="mono">21</td><td>MW LFO Filter Mod Depth (MW FMod)</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">22</td><td>MW LFO Amp Mod Depth (MW AMod)</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">23</td><td>Pitch Bend Range (PB Pitch)</td><td>28-58 = −24 … +24 demi-tons</td><td class="mono">42 (+2)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">4D</td><td>CAT Pitch Control</td><td>28-58 = −24 … +24</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">4E</td><td>CAT Filter Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">4F</td><td>CAT Amplitude Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">50-52</td><td>CAT LFO Pitch / Filter / Amp Depth</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">53</td><td>PAT Pitch Control</td><td>28-58</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">54</td><td>PAT Filter Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">55</td><td>PAT Amplitude Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">56-58</td><td>PAT LFO Pitch / Filter / Amp Depth</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">59</td><td>AC1 Controller Number</td><td>00-5F (CC 0-95)</td><td class="mono">10 (CC16)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">5A</td><td>AC1 Pitch Control</td><td>28-58</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">5B</td><td>AC1 Filter Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">5C</td><td>AC1 Amplitude Control</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">5D-5F</td><td>AC1 LFO Pitch / Filter / Amp Depth</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">60</td><td>AC2 Controller Number</td><td>00-5F</td><td class="mono">11 (CC17)</td><td class="yes">oui</td></tr>
+<tr><td class="mono">61-63</td><td>AC2 Pitch / Filter / Amplitude Control</td><td>28-58 / 00-7F</td><td class="mono">40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">64-66</td><td>AC2 LFO Pitch / Filter / Amp Depth</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">67</td><td>Portamento Switch</td><td>00 = off, 01 = on</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">68</td><td>Portamento Time</td><td>00-7F</td><td class="mono">00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">69-6C</td><td>Pitch EG : Initial Level, Attack Time, Release Level, Release Time</td><td>00-7F (40 = 0)</td><td class="mono">40</td><td class="no">mémorisé</td></tr>
+<tr><td class="mono">6D</td><td>Velocity Limit Low</td><td>01-7F</td><td class="mono">01</td><td class="yes">oui</td></tr>
+<tr><td class="mono">6E</td><td>Velocity Limit High</td><td>01-7F</td><td class="mono">7F</td><td class="yes">oui</td></tr>
+</table>
+<p>Les réglages « 40 = 0 » sont des décalages par rapport au son d'origine : 40 ne change rien, au-dessus on augmente, en dessous on diminue. CAT = aftertouch de canal, PAT = aftertouch polyphonique, AC1 / AC2 = contrôleurs assignables, MW = molette de modulation.</p>
+
+<h4 id="ref-drum">Drum Setup (hh = 30 ou 31, mm = note)</h4>
+<p><code>30</code> = Drum Setup 1 (parties en mode Drum ou DrumS1), <code>31</code> = Drum Setup 2 (DrumS2). <code>mm</code> = numéro de note de l'instrument (<code>0D</code>-<code>54</code> = 13-84). Exemple : caisse claire (note 38 = <code>26</code>) à gauche toute : <code>F0 43 10 4C 30 26 04 01 F7</code>.</p>
+<table>
+<tr><th>ll</th><th>Paramètre</th><th>Plage</th><th>Défaut</th><th>Entendu</th></tr>
+<tr><td class="mono">00</td><td>Pitch Coarse (PtchCrs)</td><td>00-7F (40 = 0, en demi-tons)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">01</td><td>Pitch Fine (PtchFine)</td><td>00-7F (40 = 0, en cents)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">02</td><td>Level</td><td>00-7F</td><td>7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">03</td><td>Alternate Group (AltGroup)</td><td>00 = off, 01-7F = groupe</td><td>charleston 1, sifflets 2, guiros 3, cuicas 4, triangles 5</td><td class="yes">oui</td></tr>
+<tr><td class="mono">04</td><td>Pan</td><td>00 = aléatoire, 01-7F</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">05</td><td>Reverb Send</td><td>00-7F</td><td>7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">06</td><td>Chorus Send</td><td>00-7F</td><td>7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">07</td><td>Variation Send</td><td>00-7F</td><td>7F</td><td class="yes">oui</td></tr>
+<tr><td class="mono">08</td><td>Key Assign</td><td>00 = Single, 01 = Multi</td><td>01</td><td class="yes">oui</td></tr>
+<tr><td class="mono">09</td><td>Receive Note Off</td><td>00 = off, 01 = on</td><td>00</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0A</td><td>Receive Note On</td><td>00 = off, 01 = on</td><td>01</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0B</td><td>Filter Cutoff</td><td>00-7F (40 = 0)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0C</td><td>Filter Resonance</td><td>00-7F (40 = 0)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0D</td><td>EG Attack</td><td>00-7F (40 = 0)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0E</td><td>EG Decay 1</td><td>00-7F (40 = 0)</td><td>40</td><td class="yes">oui</td></tr>
+<tr><td class="mono">0F</td><td>EG Decay 2</td><td>00-7F (40 = 0)</td><td>40</td><td class="no">mémorisé</td></tr>
+</table>
+<p>Les envois Reverb / Chorus / Variation d'une note sont une proportion de l'envoi de la partie (7F = tout l'envoi de la partie). Un groupe Alternate coupe les autres notes du même groupe (le charleston ouvert est coupé par le fermé). Drum Setup Reset : <code>F0 43 10 4C 00 00 7D 00 F7</code>.</p>
+
+<h4 id="ref-other">Autres SysEx reconnus</h4>
+<table>
+<tr><th>Message</th><th>Octets</th><th>Effet</th></tr>
+<tr><td>GM System On</td><td class="mono">F0 7E 7F 09 01 F7</td><td>Remise à zéro GM (repasse en mode XG ; ignoré en mode C/M).</td></tr>
+<tr><td>XG System On</td><td class="mono">F0 43 10 4C 00 00 7E 00 F7</td><td>Remise à zéro XG.</td></tr>
+<tr><td>All Parameter Reset</td><td class="mono">F0 43 10 4C 00 00 7F 00 F7</td><td>Tous les paramètres à leurs valeurs initiales.</td></tr>
+<tr><td>Universal Master Volume</td><td class="mono">F0 7F 7F 04 01 ll mm F7</td><td>Volume général (mm = 00-7F).</td></tr>
+<tr><td>GS Reset</td><td class="mono">F0 41 10 42 12 40 00 7F 00 41 F7</td><td>Message Roland GS : passe en mode TG300B et remet à zéro.</td></tr>
+<tr><td>Paramètres GS (TG300B)</td><td class="mono">F0 41 dd 42 12 40 aa bb vv cs F7</td><td>En mode TG300B : volume et transposition généraux, macros Reverb / Chorus et leurs niveaux, et par partie : son, canal, mono / poly, partie rythmique, transposition, volume, pan, envois.</td></tr>
+<tr><td>Disk Orchestra On</td><td class="mono">F0 43 73 01 14 F7</td><td>Mode DOC (Yamaha Disk Orchestra).</td></tr>
+<tr><td>Display Letter</td><td class="mono">F0 43 10 4C 06 00 00 texte… F7</td><td>Affiche jusqu'à 32 caractères sur l'écran pendant quelques secondes.</td></tr>
+<tr><td>Display Bitmap</td><td class="mono">F0 43 10 4C 07 00 00 48 octets F7</td><td>Affiche un dessin de 16 × 16 points.</td></tr>
+<tr><td>Bulk Dump XG</td><td class="mono">F0 43 0n 4C bh bl hh mm ll données… cs F7</td><td>Un bloc de paramètres d'un coup (bh bl = nombre d'octets, cs = somme de contrôle). Un bloc à la somme fausse est ignoré.</td></tr>
+</table>
+<p><b>Somme de contrôle</b> (GS et Bulk Dump) : on additionne les octets d'adresse et de données ; la somme de contrôle est la valeur qui ramène le total à un multiple de 128 (<code>cs = (128 − somme mod 128) mod 128</code>).</p>
+<p><b>DumpOut</b> (UTIL &gt; DumpOut) envoie, en Bulk Dump : le bloc System, le bloc Effect, les 16 parties, et les notes de Drum Setup modifiées. Il les envoie au port « MU50 Out » et les enregistre aussi dans <code>Documents/MU50 Dumps/</code> en fichier <code>.syx</code>. Rejouer ce fichier vers le MU50 recrée le réglage.</p>
+<p>Non reconnus : les demandes de dump (Dump Request, Parameter Request), les messages Master Fine / Coarse Tuning universels, les messages des autres marques.</p>
+
+<h2 id="banques">12. Banques de sons</h2>
+<h3 id="b-xg">Organisation XG</h3>
+<p>Un son se choisit par trois nombres : <b>Bank MSB</b> (CC0), <b>Bank LSB</b> (CC32), puis <b>Program Change</b>. Le changement de banque n'agit qu'au Program Change suivant : on envoie toujours CC0, CC32, puis le PC.</p>
+<table>
+<tr><th>Bank MSB</th><th>Bank LSB</th><th>Contenu</th></tr>
+<tr><td class="c">0</td><td class="c">0</td><td>Les 128 sons GM de base (tableau ci-dessous).</td></tr>
+<tr><td class="c">0</td><td class="c">1-127</td><td>Variations XG du même instrument : même numéro de programme, autre couleur (stéréo, plus doux, plus brillant, désaccordé, couches…). Une variation absente de la banque est remplacée par le son de base (LSB 0), comme sur le vrai MU50.</td></tr>
+<tr><td class="c">64</td><td class="c">0</td><td>Sons d'effets (SFX).</td></tr>
+<tr><td class="c">126</td><td class="c">0</td><td>Kits SFX.</td></tr>
+<tr><td class="c">127</td><td class="c">0</td><td>Kits de batterie (le programme choisit le kit).</td></tr>
+</table>
+<p>En Program Change, les numéros vont de 0 à 127, mais l'écran et les listes les affichent de <b>1 à 128</b> (comme les manuels). « Piano 1 » = programme 0 = affiché 001.</p>
+<p>Le plugin utilise une banque SoundFont (.sf2) : les sons réellement disponibles dépendent de cette banque. La liste exacte est à la fin de ce chapitre (« Votre banque chargée »).</p>
+
+<h3 id="b-gm">Les 128 sons GM (Bank 0 / 0)</h3>
+<p>Seize familles de huit sons. Le numéro est celui de l'écran (programme + 1).</p>
+<div class="cols">
+<div><b>Pianos</b><br>001 Acoustic Grand Piano<br>002 Bright Acoustic Piano<br>003 Electric Grand Piano<br>004 Honky-tonk Piano<br>005 Electric Piano 1<br>006 Electric Piano 2<br>007 Harpsichord<br>008 Clavi<br><br></div>
+<div><b>Percussions chromatiques</b><br>009 Celesta<br>010 Glockenspiel<br>011 Music Box<br>012 Vibraphone<br>013 Marimba<br>014 Xylophone<br>015 Tubular Bells<br>016 Dulcimer<br><br></div>
+<div><b>Orgues</b><br>017 Drawbar Organ<br>018 Percussive Organ<br>019 Rock Organ<br>020 Church Organ<br>021 Reed Organ<br>022 Accordion<br>023 Harmonica<br>024 Tango Accordion<br><br></div>
+<div><b>Guitares</b><br>025 Acoustic Guitar (nylon)<br>026 Acoustic Guitar (steel)<br>027 Electric Guitar (jazz)<br>028 Electric Guitar (clean)<br>029 Electric Guitar (muted)<br>030 Overdriven Guitar<br>031 Distortion Guitar<br>032 Guitar harmonics<br><br></div>
+<div><b>Basses</b><br>033 Acoustic Bass<br>034 Electric Bass (finger)<br>035 Electric Bass (pick)<br>036 Fretless Bass<br>037 Slap Bass 1<br>038 Slap Bass 2<br>039 Synth Bass 1<br>040 Synth Bass 2<br><br></div>
+<div><b>Cordes</b><br>041 Violin<br>042 Viola<br>043 Cello<br>044 Contrabass<br>045 Tremolo Strings<br>046 Pizzicato Strings<br>047 Orchestral Harp<br>048 Timpani<br><br></div>
+<div><b>Ensembles</b><br>049 String Ensemble 1<br>050 String Ensemble 2<br>051 SynthStrings 1<br>052 SynthStrings 2<br>053 Choir Aahs<br>054 Voice Oohs<br>055 Synth Voice<br>056 Orchestra Hit<br><br></div>
+<div><b>Cuivres</b><br>057 Trumpet<br>058 Trombone<br>059 Tuba<br>060 Muted Trumpet<br>061 French Horn<br>062 Brass Section<br>063 SynthBrass 1<br>064 SynthBrass 2<br><br></div>
+<div><b>Anches</b><br>065 Soprano Sax<br>066 Alto Sax<br>067 Tenor Sax<br>068 Baritone Sax<br>069 Oboe<br>070 English Horn<br>071 Bassoon<br>072 Clarinet<br><br></div>
+<div><b>Flûtes</b><br>073 Piccolo<br>074 Flute<br>075 Recorder<br>076 Pan Flute<br>077 Blown Bottle<br>078 Shakuhachi<br>079 Whistle<br>080 Ocarina<br><br></div>
+<div><b>Synthé lead</b><br>081 Lead 1 (square)<br>082 Lead 2 (sawtooth)<br>083 Lead 3 (calliope)<br>084 Lead 4 (chiff)<br>085 Lead 5 (charang)<br>086 Lead 6 (voice)<br>087 Lead 7 (fifths)<br>088 Lead 8 (bass + lead)<br><br></div>
+<div><b>Synthé pad</b><br>089 Pad 1 (new age)<br>090 Pad 2 (warm)<br>091 Pad 3 (polysynth)<br>092 Pad 4 (choir)<br>093 Pad 5 (bowed)<br>094 Pad 6 (metallic)<br>095 Pad 7 (halo)<br>096 Pad 8 (sweep)<br><br></div>
+<div><b>Synthé effets</b><br>097 FX 1 (rain)<br>098 FX 2 (soundtrack)<br>099 FX 3 (crystal)<br>100 FX 4 (atmosphere)<br>101 FX 5 (brightness)<br>102 FX 6 (goblins)<br>103 FX 7 (echoes)<br>104 FX 8 (sci-fi)<br><br></div>
+<div><b>Ethniques</b><br>105 Sitar<br>106 Banjo<br>107 Shamisen<br>108 Koto<br>109 Kalimba<br>110 Bag pipe<br>111 Fiddle<br>112 Shanai<br><br></div>
+<div><b>Percussions</b><br>113 Tinkle Bell<br>114 Agogo<br>115 Steel Drums<br>116 Woodblock<br>117 Taiko Drum<br>118 Melodic Tom<br>119 Synth Drum<br>120 Reverse Cymbal<br><br></div>
+<div><b>Effets sonores</b><br>121 Guitar Fret Noise<br>122 Breath Noise<br>123 Seashore<br>124 Bird Tweet<br>125 Telephone Ring<br>126 Helicopter<br>127 Applause<br>128 Gunshot<br><br></div>
+</div>
+
+<h3 id="b-kits">Kits de batterie</h3>
+<p>Une partie en mode Drum (par défaut la partie 10, canal 10) joue un kit : chaque touche est un instrument. Le kit se choisit par Program Change avec Bank MSB 127.</p>
+<table>
+<tr><th>Programme (affiché)</th><th>Kit XG</th></tr>
+<tr><td class="c">1</td><td>Standard Kit</td></tr>
+<tr><td class="c">2</td><td>Standard Kit 2</td></tr>
+<tr><td class="c">9</td><td>Room Kit</td></tr>
+<tr><td class="c">17</td><td>Rock Kit</td></tr>
+<tr><td class="c">25</td><td>Electro Kit</td></tr>
+<tr><td class="c">26</td><td>Analog Kit</td></tr>
+<tr><td class="c">33</td><td>Jazz Kit</td></tr>
+<tr><td class="c">41</td><td>Brush Kit</td></tr>
+<tr><td class="c">49</td><td>Classic Kit</td></tr>
+<tr><td class="c">1 / 2 (MSB 126)</td><td>SFX Kit 1 / SFX Kit 2</td></tr>
+</table>
+<p>Ce sont les emplacements prévus par XG. Les kits réellement présents dépendent de la banque chargée (voir plus bas) ; un kit absent est remplacé par le Standard Kit.</p>
+<h4>Plan de batterie GM (notes 35-81)</h4>
+<div class="cols">
+<div>35 <span class="mono">B0</span> Acoustic Bass Drum</div>
+<div>36 <span class="mono">C1</span> Bass Drum 1</div>
+<div>37 <span class="mono">C#1</span> Side Stick</div>
+<div>38 <span class="mono">D1</span> Acoustic Snare</div>
+<div>39 <span class="mono">D#1</span> Hand Clap</div>
+<div>40 <span class="mono">E1</span> Electric Snare</div>
+<div>41 <span class="mono">F1</span> Low Floor Tom</div>
+<div>42 <span class="mono">F#1</span> Closed Hi-Hat</div>
+<div>43 <span class="mono">G1</span> High Floor Tom</div>
+<div>44 <span class="mono">G#1</span> Pedal Hi-Hat</div>
+<div>45 <span class="mono">A1</span> Low Tom</div>
+<div>46 <span class="mono">A#1</span> Open Hi-Hat</div>
+<div>47 <span class="mono">B1</span> Low-Mid Tom</div>
+<div>48 <span class="mono">C2</span> Hi-Mid Tom</div>
+<div>49 <span class="mono">C#2</span> Crash Cymbal 1</div>
+<div>50 <span class="mono">D2</span> High Tom</div>
+<div>51 <span class="mono">D#2</span> Ride Cymbal 1</div>
+<div>52 <span class="mono">E2</span> Chinese Cymbal</div>
+<div>53 <span class="mono">F2</span> Ride Bell</div>
+<div>54 <span class="mono">F#2</span> Tambourine</div>
+<div>55 <span class="mono">G2</span> Splash Cymbal</div>
+<div>56 <span class="mono">G#2</span> Cowbell</div>
+<div>57 <span class="mono">A2</span> Crash Cymbal 2</div>
+<div>58 <span class="mono">A#2</span> Vibraslap</div>
+<div>59 <span class="mono">B2</span> Ride Cymbal 2</div>
+<div>60 <span class="mono">C3</span> Hi Bongo</div>
+<div>61 <span class="mono">C#3</span> Low Bongo</div>
+<div>62 <span class="mono">D3</span> Mute Hi Conga</div>
+<div>63 <span class="mono">D#3</span> Open Hi Conga</div>
+<div>64 <span class="mono">E3</span> Low Conga</div>
+<div>65 <span class="mono">F3</span> High Timbale</div>
+<div>66 <span class="mono">F#3</span> Low Timbale</div>
+<div>67 <span class="mono">G3</span> High Agogo</div>
+<div>68 <span class="mono">G#3</span> Low Agogo</div>
+<div>69 <span class="mono">A3</span> Cabasa</div>
+<div>70 <span class="mono">A#3</span> Maracas</div>
+<div>71 <span class="mono">B3</span> Short Whistle</div>
+<div>72 <span class="mono">C4</span> Long Whistle</div>
+<div>73 <span class="mono">C#4</span> Short Guiro</div>
+<div>74 <span class="mono">D4</span> Long Guiro</div>
+<div>75 <span class="mono">D#4</span> Claves</div>
+<div>76 <span class="mono">E4</span> Hi Wood Block</div>
+<div>77 <span class="mono">F4</span> Low Wood Block</div>
+<div>78 <span class="mono">F#4</span> Mute Cuica</div>
+<div>79 <span class="mono">G4</span> Open Cuica</div>
+<div>80 <span class="mono">G#4</span> Mute Triangle</div>
+<div>81 <span class="mono">A4</span> Open Triangle</div>
+</div>
+<p>Les kits XG ajoutent des instruments en dessous (13-34) et au-dessus (82-84). Le nom exact de chaque touche du kit en cours s'affiche sur l'écran et dans le volet NRPN batterie.</p>
+
+<h3 id="b-fx">Types d'effets</h3>
+<ul>
+<li><b>Reverb</b> (12) : NoEffect, Hall1, Hall2, Room1, Room2, Room3, Stage1, Stage2, Plate, WhiteRm, Tunnel, Basement.</li>
+<li><b>Chorus</b> (9) : NoEffect, Chorus1-3, Celeste1-3, Flanger1-2.</li>
+<li><b>Variation</b> (40) : les réverbes ci-dessus, DelayLCR, DelayLR, Echo, CrossDly, ER1, ER2, GateRev, RevsGate, Karaoke1-3, les chorus / célestes / flangers, Symphonic, Rotary, Tremolo, AutoPan, Phaser, Distortion, OverDrive, AmpSim, 3BandEQ, 2BandEQ, AutoWah, Thru.</li>
+</ul>
+<p>Codes MSB / LSB et paramètres : <a href="#fx-rev">Reverb</a>, <a href="#fx-cho">Chorus</a>, <a href="#fx-var">Variation</a>.</p>
+
+<h3 id="b-sf2">Votre banque chargée</h3>
+<!--SOUNDFONT-->
+
+<h2 id="limites">13. Différences avec le vrai MU50</h2>
+<ul>
+<li><b>Les sons</b> viennent de la SoundFont choisie, pas de la mémoire Yamaha : leur couleur et leur volume diffèrent. Le plugin ne contient aucun son, logo ni preset Yamaha.</li>
+<li><b>16 parties</b> sur un seul port MIDI (le vrai MU50 en a 32 sur deux entrées A / B).</li>
+<li><b>Mémorisés mais pas entendus</b> : Element Reserve, Pitch EG (69-6C), Drum Decay 2. Ils s'affichent, s'envoient par DumpOut et reviennent avec le projet.</li>
+<li><b>Effets</b> : les algorithmes sont recréés ; seuls les paramètres listés dans les tableaux d'effets agissent sur le son.</li>
+<li><b>Pas de Dump Request</b> : le plugin ne répond pas aux demandes de dump ; utilisez UTIL &gt; DumpOut.</li>
+<li><b>Ajouts pédagogiques</b> qui n'existent pas sur l'original : clavier maître, mixeur, Quick SysEx, volet RPN / NRPN, moniteur MIDI, MIDI OUT, Local Control (CC122), double-ENTER (message MIDI d'un réglage), animation de remise à zéro.</li>
+<li><b>Demo</b> : la démo est une composition originale, pas celle de Yamaha.</li>
+</ul>
+
+<h2 id="glossaire">14. Glossaire</h2>
+<table>
+<tr><th>Terme</th><th>Explication</th></tr>
+<tr><td>MIDI</td><td>Langage commun des instruments électroniques : il transporte des ordres (jouer une note, tourner un bouton), pas du son.</td></tr>
+<tr><td>Canal</td><td>16 « voies » dans un même câble MIDI. Chaque partie du MU50 écoute un canal.</td></tr>
+<tr><td>Partie</td><td>Un des 16 instruments simultanés du MU50, avec son son, son volume, ses effets.</td></tr>
+<tr><td>Multitimbral</td><td>Qui joue plusieurs sons différents à la fois (16 pour le MU50).</td></tr>
+<tr><td>Polyphonie</td><td>Nombre de notes jouées en même temps.</td></tr>
+<tr><td>GM (General MIDI)</td><td>Norme de 1991 : 128 sons et un plan de batterie aux mêmes numéros sur tous les modules.</td></tr>
+<tr><td>XG</td><td>Extension Yamaha du GM : plus de sons (banques), trois blocs d'effets, de nombreux réglages par SysEx.</td></tr>
+<tr><td>GS / TG300B</td><td>GS est l'extension Roland du GM ; le mode TG300B du MU50 la comprend.</td></tr>
+<tr><td>Note On / Off</td><td>Messages de début et de fin de note, avec le numéro de note et la vélocité.</td></tr>
+<tr><td>Vélocité</td><td>Force de frappe d'une note (1-127).</td></tr>
+<tr><td>CC (Control Change)</td><td>Message d'un bouton ou d'une pédale : numéro du contrôleur (0-127) et valeur (0-127).</td></tr>
+<tr><td>Program Change (PC)</td><td>Message qui choisit le son d'une partie.</td></tr>
+<tr><td>Bank Select</td><td>CC0 (MSB) et CC32 (LSB) : choisissent la banque avant le Program Change.</td></tr>
+<tr><td>MSB / LSB</td><td>Octet de poids fort / faible : deux octets de 7 bits forment un nombre de 14 bits (0-16383).</td></tr>
+<tr><td>Pitch Bend</td><td>Molette de hauteur, message sur 14 bits (centre = 8192).</td></tr>
+<tr><td>Aftertouch</td><td>Pression sur une touche déjà enfoncée (de canal ou polyphonique).</td></tr>
+<tr><td>RPN / NRPN</td><td>Paramètres choisis par deux CC (101/100 ou 99/98) puis réglés par CC6 : Registered (normalisés) et Non-Registered (propres au fabricant).</td></tr>
+<tr><td>SysEx (« 6 axes »)</td><td>Message exclusif propre à un fabricant, entre F0 et F7 : il atteint tous les réglages internes.</td></tr>
+<tr><td>Hexadécimal</td><td>Base 16 (0-9 puis A-F) : 7F = 127, 40 = 64, 10 = 16.</td></tr>
+<tr><td>Device Number</td><td>Numéro d'appareil dans un SysEx, pour viser un module parmi plusieurs.</td></tr>
+<tr><td>Bulk Dump</td><td>Envoi d'un bloc entier de réglages en un seul SysEx.</td></tr>
+<tr><td>Insertion / Système</td><td>Un effet d'insertion traite une seule partie ; un effet système reçoit un envoi réglable de chaque partie.</td></tr>
+<tr><td>Send / Return</td><td>Envoi : quantité de son d'une partie dirigée vers un effet. Retour : quantité d'effet renvoyée dans le mélange.</td></tr>
+<tr><td>Drum Setup</td><td>Réglages par touche d'un kit de batterie (hauteur, niveau, pan, envois…).</td></tr>
+<tr><td>Local Control</td><td>Liaison entre le clavier d'un instrument et son propre son ; Local Off la coupe.</td></tr>
+<tr><td>SoundFont (.sf2)</td><td>Fichier de sons échantillonnés que le plugin utilise pour jouer.</td></tr>
+</table>
+
+<footer>MU50 &middot; Venus Audio &middot; Technology College Edition &middot; version <!--VERSION-->. Émulation pédagogique non affiliée à Yamaha. MU50, XG et Yamaha sont des marques de Yamaha Corporation ; GS est une marque de Roland Corporation.</footer>
+</main>
+</div>
+</body>
+</html>

@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Version 1.0 : le manuel (1.0.0)
+
+- Bouton **MANUEL** à droite de MIDI OUT : il ouvre dans le navigateur le manuel complet du MU50 (`docs/MU50-Manuel.html`, intégré au plugin), avec la version et la liste des sons de la banque chargée. Le fichier est écrit dans `~/Library/Application Support/Venus Audio/MU50/`.
+- Le manuel explique tout pour qui ne connaît pas le MU50 : façade, menus, modes, volets, puis la charte d'implémentation MIDI, les CC, RPN et NRPN reconnus, la liste complète des SysEx (System, Effect avec chaque type d'effet, Multi Part, Drum Setup, autres messages), les banques de sons et un glossaire.
+- Sur RPN 0 (Pitch Bend Range), un CC38 n'ajoute plus de cents cachés : la plage reste celle de PB Pitch.
+
 ## Faders motorisés, Quick SysEx en 14 bits et types d'effet (0.28.0)
 
 - **Faders motorisés** : dans le MIXEUR et le volet RPN / NRPN, les faders se placent tout seuls sur la valeur actuelle du MU50 (première partie qui reçoit sur le canal choisi), et la suivent quand elle change : façade, Logic, SysEx, autre contrôle. Ils glissent jusqu'à la valeur, comme des faders motorisés. Valeurs suivies : CC 0, 1, 5, 7, 10, 11, 32, 65, 71 à 74, 91, 93, 94, AC1 / AC2 ; RPN PB Sens ; tous les NRPN de partie et de batterie. Un fader qu'on tient à la souris n'est pas déplacé ; en Local Off, les faders restent où on les met.

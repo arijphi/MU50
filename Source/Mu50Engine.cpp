@@ -694,6 +694,10 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                             reapplyExtraPitch (p);
                         }
                         break;
+                    case 38:  // Data Entry LSB: no cents for RPN 0 (PB Pitch is in semitones)
+                        if (! (rpnMsb[(size_t) p] == 0 && rpnLsb[(size_t) p] == 0))
+                            tsf_channel_midi_control (synth, p, d1, d2);
+                        break;
                     case 121: modWheel[(size_t) p] = 0; channelPressure[(size_t) p] = 0; ac1Value[(size_t) p] = 0; ac2Value[(size_t) p] = 0; applyVolume (p); refreshPart (p); tsf_channel_midi_control (synth, p, d1, d2); reapplyExtraPitch (p); break;
                     // Mode messages: like every MIDI receiver, they also act as All Notes Off.
                     // Omni On / Off don't change the reception (XG: each part has its Rcv CH).

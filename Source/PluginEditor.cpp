@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Mu50Manual.h"
 #include <algorithm>
 
 namespace
@@ -258,6 +259,18 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     midiOutButton.onClick = [this] { processor.midiOutOn = midiOutButton.getToggleState(); };
     addAndMakeVisible (midiOutButton);
 
+    // MANUEL: the user manual, opened in the web browser
+    manualButton.setLookAndFeel (look.get());
+    manualButton.setButtonText ("MANUEL");
+    manualButton.setTooltip ("Ouvrir le manuel du MU50 dans le navigateur (avec la liste des sons de la banque chargee)");
+    manualButton.onClick = [this]
+    {
+        if (! Mu50Manual::open (processor.getEngine()))
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MU50",
+                                                    "Le manuel n'a pas pu etre ouvert.");
+    };
+    addAndMakeVisible (manualButton);
+
     filtersChanged();
     updateSize();
     startTimerHz (20);
@@ -286,6 +299,7 @@ EditorContent::~EditorContent()
     mixerToggle.setLookAndFeel (nullptr);
     rpnToggle.setLookAndFeel (nullptr);
     midiOutButton.setLookAndFeel (nullptr);
+    manualButton.setLookAndFeel (nullptr);
 }
 
 std::vector<juce::Button*> EditorContent::monitorButtons() const
@@ -675,11 +689,10 @@ void EditorContent::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
-    // The two fold-out keys, side by side in the middle
-    // The fold-out keys and MIDI OUT, side by side, centred
-    constexpr int keyWidth = 200, outWidth = 100, gap = 12;
+    // The fold-out keys, MIDI OUT and MANUEL, side by side, centred
+    constexpr int keyWidth = 190, outWidth = 100, gap = 12;
     auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3)
-                       .withSizeKeepingCentre (keyWidth * 4 + outWidth + gap * 4, toggleHeight - 6);
+                       .withSizeKeepingCentre (keyWidth * 4 + outWidth * 2 + gap * 5, toggleHeight - 6);
 
     for (auto* b : { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle })
     {
@@ -688,6 +701,8 @@ void EditorContent::resized()
     }
 
     midiOutButton.setBounds (strip.removeFromLeft (outWidth));
+    strip.removeFromLeft (gap);
+    manualButton.setBounds (strip.removeFromLeft (outWidth));
 
     keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
     keyboard.setBounds (keyboardArea);

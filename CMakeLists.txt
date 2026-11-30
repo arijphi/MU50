@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MU50Emu VERSION 0.28.0)
+project(MU50Emu VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,7 +60,11 @@ target_sources(MU50Emu PRIVATE
     Source/FrontPanel.cpp
     Source/MasterKeyboard.cpp
     Source/ControlMixer.cpp
-    Source/RpnPanel.cpp)
+    Source/RpnPanel.cpp
+    Source/Mu50Manual.cpp)
+
+# The user manual, built into the plugin (MANUEL button)
+juce_add_binary_data(MU50Data SOURCES docs/MU50-Manuel.html)
 
 target_compile_definitions(MU50Emu PUBLIC
     JUCE_WEB_BROWSER=0
@@ -69,6 +73,7 @@ target_compile_definitions(MU50Emu PUBLIC
 
 target_link_libraries(MU50Emu
     PRIVATE
+        MU50Data
         juce::juce_audio_utils
         juce::juce_audio_devices
     PUBLIC

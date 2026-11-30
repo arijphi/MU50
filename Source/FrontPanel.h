@@ -50,7 +50,7 @@ public:
 
     class RoundButton;
 
-    // The instance's MIDI port, printed under the brand ("PORT MIDI : MU50 Emu 2").
+    // The instance's MIDI port, printed under the brand ("PORT MIDI : MU50 2").
     void setPortLabel (const juce::String& t) { if (t != portLabel) { portLabel = t; repaint(); } }
 
     // A text field in a small window of its own (it can take the keyboard,

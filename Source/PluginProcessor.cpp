@@ -132,13 +132,13 @@ void MU50EmuProcessor::openVirtualPorts (int wanted)
         portNumber = n;
     }
 
-    // A virtual MIDI input that appears in Logic's MIDI port lists as "MU50 Emu" (n)...
+    // A virtual MIDI input that appears in Logic's MIDI port lists as "MU50" (n)...
     virtualInput = juce::MidiInput::createNewDevice (getPortName(), this);
 
     if (virtualInput != nullptr)
         virtualInput->start();
 
-    // ... and a virtual MIDI output, "MU50 Emu Out" (n), for UTIL > DumpOut and MIDI OUT.
+    // ... and a virtual MIDI output, "MU50 Out" (n), for UTIL > DumpOut and MIDI OUT.
     virtualOutput = juce::MidiOutput::createNewDevice (getOutPortName());
 }
 
@@ -619,7 +619,7 @@ juce::String MU50EmuProcessor::sendBulkDump()
 {
     const auto dump = buildBulkDump();
 
-    // MIDI out: Logic can record it from "MU50 Emu Out" on a MIDI track.
+    // MIDI out: Logic can record it from "MU50 Out" on a MIDI track.
     const juce::ScopedLock sl (portLock);
 
     if (virtualOutput != nullptr)

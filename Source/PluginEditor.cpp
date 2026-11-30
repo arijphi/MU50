@@ -8,7 +8,7 @@ namespace
                                      "Pitch Bend", "Aftertouch (canal et polyphonique)",
                                      "Messages exclusifs F0 ... F7 (XG, GM, GS...)", "Messages systeme (horloge, Start/Stop...)" };
     const char* const sourceLabels[] = { "Logic", "Port", "Facade", "Clavier" };
-    const char* const sourceTips[] = { "Messages envoyes par la piste Logic", "Messages recus par un port MIDI (MU50 Emu, IAC...)",
+    const char* const sourceTips[] = { "Messages envoyes par la piste Logic", "Messages recus par un port MIDI (MU50, IAC...)",
                                        "Messages produits par les boutons de la facade",
                                        "Messages joues sur le clavier maitre" };
     const char* const sourceShort[] = { "LOG ", "PORT", "FAC ", "CLAV" };
@@ -151,7 +151,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (rpnToggle);
     addChildComponent (rpn);
 
-    // MIDI OUT: copies what our controls play to the "MU50 Emu Out" port
+    // MIDI OUT: copies what our controls play to the "MU50 Out" port
     midiOutButton.setLookAndFeel (look.get());
     midiOutButton.setButtonText ("MIDI OUT");
     midiOutButton.setClickingTogglesState (true);

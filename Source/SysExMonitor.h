@@ -9,7 +9,7 @@
 // on the audio thread or the MIDI thread. The editor drains it on a timer.
 //
 // Independent single-producer FIFOs: one fed by Logic (processBlock), one fed
-// by CoreMIDI ports (virtual "MU50 Emu" input and IAC buses), one fed by the
+// by CoreMIDI ports (virtual "MU50" input and IAC buses), one fed by the
 // emulated front panel and one by the master keyboard (message thread).
 class SysExMonitor
 {

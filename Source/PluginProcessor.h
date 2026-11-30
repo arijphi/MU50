@@ -12,9 +12,9 @@
 // The MU50 emulator plugin.
 //
 // MIDI arrives two ways: from Logic (the instrument track) and from a MIDI port
-// on the Mac (the plugin's own virtual "MU50 Emu" input, or the IAC bus).
+// on the Mac (the plugin's own virtual "MU50" input, or the IAC bus).
 // Logic does not pass region SysEx to instruments, so an External MIDI track
-// sending to "MU50 Emu" is the way to drive the emulator with XG SysEx.
+// sending to "MU50" is the way to drive the emulator with XG SysEx.
 class MU50EmuProcessor : public juce::AudioProcessor,
                          private juce::MidiInputCallback
 {
@@ -35,7 +35,7 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     // Infinite tail: Logic must never put the plugin to sleep, because MIDI and
-    // SysEx can arrive at any time through the "MU50 Emu" port, even when the
+    // SysEx can arrive at any time through the "MU50" port, even when the
     // plugin is silent and its own track receives nothing.
     double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }
 
@@ -61,7 +61,7 @@ public:
     {
         monitor.push (SysExMonitor::Source::keyboard, bytes, size);
 
-        // MIDI OUT: a copy to the "MU50 Emu Out" port, to play another plugin or synth
+        // MIDI OUT: a copy to the "MU50 Out" port, to play another plugin or synth
         if (midiOutOn.load() && size > 0)
         {
             const juce::ScopedLock sl (portLock);
@@ -86,12 +86,12 @@ public:
     std::atomic<bool> localOn { true };
 
     // MIDI OUT (off by default): what the on-screen controls play is also sent
-    // to the virtual port "MU50 Emu Out".
+    // to the virtual port "MU50 Out".
     std::atomic<bool> midiOutOn { false };
     juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
     bool hasMidiOut() const { const juce::ScopedLock sl (portLock); return virtualOutput != nullptr; }
-    juce::String getPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu") : "MU50 Emu " + juce::String (portNumber); }
-    juce::String getOutPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu Out") : "MU50 Emu Out " + juce::String (portNumber); }
+    juce::String getPortName() const { return portNumber <= 1 ? juce::String ("MU50") : "MU50 " + juce::String (portNumber); }
+    juce::String getOutPortName() const { return portNumber <= 1 ? juce::String ("MU50 Out") : "MU50 Out " + juce::String (portNumber); }
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }
 
@@ -136,8 +136,8 @@ public:
 private:
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     void openMidiPorts();
-    // The virtual ports of this instance: "MU50 Emu" / "MU50 Emu Out" for the
-    // first one, "MU50 Emu 2" / "MU50 Emu Out 2"... for the next ones, so that
+    // The virtual ports of this instance: "MU50" / "MU50 Out" for the
+    // first one, "MU50 2" / "MU50 Out 2"... for the next ones, so that
     // two MU50 in a project can be told apart. The number is kept with the project.
     void openVirtualPorts (int wanted);
     void closeVirtualPorts();
@@ -157,7 +157,7 @@ private:
     std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
 
     // UTIL > DumpOut: the whole setup as XG Bulk Dump blocks, sent to the
-    // virtual MIDI output "MU50 Emu Out" and saved as a .syx file.
+    // virtual MIDI output "MU50 Out" and saved as a .syx file.
     std::vector<std::vector<juce::uint8>> buildBulkDump() const;
     juce::String sendBulkDump();
     std::unique_ptr<juce::MidiOutput> virtualOutput;

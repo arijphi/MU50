@@ -1,4 +1,4 @@
-# MU50 Emu
+# MU50
 
 Plugin Audio Unit pour Logic qui émule le comportement et l'ergonomie du Yamaha MU50 (façade, écran, menus, SysEx XG). Projet pédagogique : les sons viennent d'une banque General MIDI libre, aucun échantillon Yamaha.
 
@@ -15,9 +15,13 @@ Banque conseillée : [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-
 
 Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régions. Pour piloter l'émulateur comme un vrai MU50 :
 
-1. Chargez MU50 Emu sur une piste d'instrument logiciel (c'est elle qui produit le son).
-2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
+1. Chargez MU50 sur une piste d'instrument logiciel (c'est elle qui produit le son).
+2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
+
+## Ports MIDI renommés « MU50 » (0.27.2)
+
+- Les ports virtuels s'appellent maintenant **« MU50 »** et **« MU50 Out »** (puis « MU50 2 », « MU50 Out 2 »… pour les instances suivantes). Dans les projets qui visaient « MU50 Emu », rechoisir le port une fois sur la piste MIDI externe. Les réglages enregistrés dans les projets ne changent pas.
 
 ## Ports plus sûrs à la réouverture (0.27.1)
 

@@ -172,10 +172,17 @@ namespace Mu50Pfm
     public:
         InternalMemory() { load(); }
 
-        const Performance& get (int i) const { return memory[(size_t) juce::jlimit (0, numPerformances - 1, i)]; }
+        const Performance& get (int i) const
+        {
+            refresh();
+            return memory[(size_t) juce::jlimit (0, numPerformances - 1, i)];
+        }
 
         void set (int i, const Performance& pf)
         {
+            // Read the file again first: another MU50 of the project may have
+            // stored a performance since (else this save would erase it).
+            load();
             memory[(size_t) juce::jlimit (0, numPerformances - 1, i)] = pf;
             save();
         }
@@ -189,7 +196,15 @@ namespace Mu50Pfm
         }
 
     private:
-        std::array<Performance, numPerformances> memory;
+        mutable std::array<Performance, numPerformances> memory;
+        mutable juce::Time loadedFileTime;
+
+        // The file was changed by another MU50: read it again.
+        void refresh() const
+        {
+            if (file().getLastModificationTime() != loadedFileTime)
+                load();
+        }
 
         static juce::String toHex (const juce::uint8* d, int n)
         {
@@ -205,8 +220,10 @@ namespace Mu50Pfm
                 d[i] = (juce::uint8) (static_cast<const juce::uint8*> (mb.getData())[i] & 0x7F);
         }
 
-        void load()
+        void load() const
         {
+            loadedFileTime = file().getLastModificationTime();
+
             for (auto& m : memory)
                 m = initPerformance();
 
@@ -251,6 +268,7 @@ namespace Mu50Pfm
 
             file().getParentDirectory().createDirectory();
             xml.writeTo (file());
+            loadedFileTime = file().getLastModificationTime();
         }
     };
 }

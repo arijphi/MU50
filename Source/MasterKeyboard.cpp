@@ -835,3 +835,15 @@ void MasterKeyboard::resized()
     polyButton.setBounds (row4.removeFromLeft (80));
 
 }
+
+// Folded away, the keyboard missed the note offs from outside: start clean
+// (else MEM could store a note that is no longer held).
+void MasterKeyboard::visibilityChanged()
+{
+    if (! isVisible())
+        return;
+
+    externalHeld.reset();
+    externalOffAt.fill (0.0);
+    keys->repaint();
+}

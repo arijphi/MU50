@@ -30,6 +30,7 @@ MU50EmuProcessor::MU50EmuProcessor()
     openMidiPorts();
 
     panel.dumpOut = [this] { return sendBulkDump(); };
+    panel.onFactorySet = [this] { localOn = true; };
     panel.runDemo = [this] (bool start) { demoRequest = start ? 1 : 2; };
     panel.demoPlaying = [this] { return demoActive.load() || demoRequest.load() == 1; };
 }
@@ -85,6 +86,7 @@ void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 MU50EmuProcessor::~MU50EmuProcessor()
 {
+    idleApply.stopTimer();
     closeVirtualPorts();
 
     for (auto& in : iacInputs)
@@ -148,6 +150,7 @@ void MU50EmuProcessor::openVirtualPorts (int wanted)
 void MU50EmuProcessor::openMidiPorts()
 {
     openPortsLater.startTimer (400);   // the virtual ports: see openPortsLater
+    idleApply.startTimer (100);
 
     // Every IAC bus ("Gestionnaire IAC" / "IAC Driver") that is enabled on the Mac.
     for (const auto& info : juce::MidiInput::getAvailableDevices())
@@ -242,11 +245,14 @@ void MU50EmuProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     buffer.clear();
 
+    // A restored project applies even while the unit is off (it is its memory).
+    applyPendingSetup();
+
     if (! powered.load())
     {
         // Switched off: no sound, and incoming MIDI is lost, like on the real unit.
-        // (The panel queue is kept: it holds a project's saved setup, applied at power on.)
-        portMidi.drain ([] (const juce::uint8*, int) {});
+        portMidi.drain  ([] (const juce::uint8*, int) {});
+        panelMidi.drain ([] (const juce::uint8*, int) {});
         return;
     }
 
@@ -323,8 +329,19 @@ void MU50EmuProcessor::applyWhileIdle()
     // Logic holds this lock while it calls processBlock: never both at once.
     const juce::ScopedLock sl (getCallbackLock());
 
-    if (! audioIdle() || ! powered.load() || engine.getSoundFontName().isEmpty())
+    if (! audioIdle() || engine.getSoundFontName().isEmpty())
         return;
+
+    applyPendingSetup();
+
+    if (! powered.load())
+    {
+        portMidi.drain  ([] (const juce::uint8*, int) {});
+        panelMidi.drain ([] (const juce::uint8*, int) {});
+        return;
+    }
+
+    engine.applyMutes();   // mutes, and the resets asked by MODE / UTIL > Init
 
     auto apply = [this] (const juce::uint8* data, int size, bool fromPanel)
     {
@@ -420,9 +437,23 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
         xg (0x08, p, 0x14, { pt.variationSend.load() });
         xg (0x08, p, 0x09, { engine.getPartRaw (p, 0x09), engine.getPartRaw (p, 0x0A) });
 
-        for (int ll : { 0x00, 0x0C, 0x0D, 0x0F, 0x10, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C,
-                        0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E })
-            xg (0x08, p, ll, { engine.getPartRaw (p, ll) });
+        // Every other part parameter, in one message per run of addresses
+        // (the bytes go to consecutive addresses): filter, EG, vibrato, MW,
+        // pitch bend, aftertouch, AC1 / AC2, portamento, pitch EG, limits...
+        auto rawRange = [&] (int first, int last)
+        {
+            Bytes b { 0xF0, 0x43, devByte, 0x4C, 0x08, (juce::uint8) p, (juce::uint8) first };
+            for (int ll = first; ll <= last; ++ll)
+                b.push_back ((juce::uint8) (engine.getPartRaw (p, ll) & 0x7F));
+            b.push_back (0xF7);
+            out.push_back (std::move (b));
+        };
+
+        rawRange (0x00, 0x00);
+        rawRange (0x06, 0x06);
+        rawRange (0x0C, 0x0D);
+        rawRange (0x0F, 0x10);
+        rawRange (0x15, 0x6E);
 
         // Expression is a controller of the part's MIDI channel
         const int ch = pt.receiveChannel.load();
@@ -443,6 +474,18 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
 
 void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
+    // A project just restored, not applied to the engine yet (no audio since,
+    // or powered off): save it as it was, not the engine's defaults.
+    {
+        const juce::SpinLock::ScopedLockType sl (setupLock);
+
+        if (setupPending.load() && restoredState.getSize() > 0)
+        {
+            dest = restoredState;
+            return;
+        }
+    }
+
     juce::XmlElement xml ("MU50Emu");
     xml.setAttribute ("version", JucePlugin_VersionString);
     xml.setAttribute ("outputGain", (double) outputGain.load());
@@ -519,15 +562,48 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     // Replay the setup through the engine, in order, on the audio thread.
     if (auto* setup = xml->getChildByName ("Setup"))
     {
+        std::vector<std::vector<juce::uint8>> messages;
+
         for (const auto& line : juce::StringArray::fromLines (setup->getAllSubText()))
         {
             juce::MemoryBlock bytes;
             bytes.loadFromHexString (line);
 
             if (bytes.getSize() > 0)
-                panelMidi.push (static_cast<const juce::uint8*> (bytes.getData()), (int) bytes.getSize());
+            {
+                const auto* b = static_cast<const juce::uint8*> (bytes.getData());
+                messages.emplace_back (b, b + bytes.getSize());
+            }
         }
+
+        const juce::SpinLock::ScopedLockType sl (setupLock);
+        pendingSetup.swap (messages);   // the replaced one is freed here, not on the audio thread
+        restoredState.replaceAll (data, (size_t) size);
+        setupPending = true;
     }
+}
+
+void MU50EmuProcessor::applyPendingSetup() noexcept
+{
+    if (! setupPending.load())
+        return;
+
+    {
+        const juce::SpinLock::ScopedTryLockType tl (setupLock);
+
+        if (! tl.isLocked())
+            return;   // setState is writing it: next block
+
+        applyingSetup.swap (pendingSetup);   // no allocation: the vectors trade their buffers
+        setupPending = false;
+    }
+
+    for (const auto& m : applyingSetup)
+        engine.handleMidi (m.data(), (int) m.size(), true);
+
+    // emptied later on the message thread (setState), never freed here
+    for (auto& m : applyingSetup)
+        m.resize (0);
 }
 
 //==============================================================================

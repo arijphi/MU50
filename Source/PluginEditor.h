@@ -58,6 +58,7 @@ private:
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
     juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
+    juce::String shownChords, shownQuick;   // the processor's values the panels show
     juce::TextButton monitorToggle, keyboardToggle, mixerToggle, rpnToggle, midiOutButton, manualButton;
     MasterKeyboard keyboard;
     ControlMixer mixer;

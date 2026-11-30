@@ -19,6 +19,18 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Chasse aux bugs (1.1.2)
+
+Tests automatiques (MIDI et SysEx aléatoires, tous les boutons, sauvegardes corrompues, détecteurs d'erreurs mémoire et d'accès simultanés), puis corrections :
+- **Sauvegarde du projet** : les pages AftTouch, AC1, AC2 (et les autres paramètres de partie) sont maintenant sauvegardées ; un gros réglage de batterie n'est plus tronqué au rechargement ; un projet rechargé deux fois avant que l'audio démarre, enregistré avant que l'audio démarre, ou enregistré MU50 éteint, garde ses réglages.
+- **PERFORM** : les menus Copy et Store ne débordent plus sur le curseur d'autres menus.
+- **Deux MU50 ouverts** : enregistrer une performance relit d'abord le fichier, pour ne pas effacer celle de l'autre.
+- **Part Mode** Drum / DrumS1 / DrumS2 réglé par SysEx sur une partie normale prend bien effet (banque 127).
+- Le menu EFFECT suit toujours le type d'effet (calcul qui débordait).
+- MU50 éteint : les mouvements de faders sont ignorés comme le MIDI (au lieu d'être gardés pour plus tard).
+- Audio en pause : les réglages s'appliquent même fenêtre fermée ; MODE et UTIL > Init aussi.
+- Un preset rechargé fenêtre ouverte met à jour la mémoire d'accords et le Quick SysEx ; FactSet remet Local On ; un clavier MIDI dont on a raté les relâchements pendant que le volet était fermé ne laisse plus de note fantôme pour MEM.
+
 ## Mémoire d'accords (1.1.0, 1.1.1)
 
 - Au-dessus des touches du CLAVIER MAITRE : MEM et huit touches d'accords. Maintenir = jouer l'accord ; avec HOLD, clic = tenir / relâcher. MEM puis une touche = mémoriser les notes tenues (à l'écran avec HOLD, ou sur un clavier MIDI) ; Alt-clic = vider. Le nom de l'accord est reconnu (C, Am7, G7/B…).

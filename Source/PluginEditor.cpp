@@ -227,11 +227,13 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addChildComponent (mixer);
 
     keyboard.setChordsState (processor.chordMemory);
-    keyboard.onChordsChanged = [this] { processor.chordMemory = keyboard.getChordsState(); };
+    shownChords = processor.chordMemory;
+    keyboard.onChordsChanged = [this] { processor.chordMemory = shownChords = keyboard.getChordsState(); };
 
     if (processor.quickSysexTemplate.isNotEmpty())
         mixer.setQuickState (processor.quickSysexTemplate);
-    mixer.onQuickStateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = t; };
+    shownQuick = processor.quickSysexTemplate;
+    mixer.onQuickStateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = shownQuick = t; };
 
     // Motorised faders: they follow the engine's values
     auto reader = [this] (int kind, int ch, int a, int b) { return readEngineValue (processor.getEngine(), kind, ch, a, b); };
@@ -452,8 +454,21 @@ void EditorContent::timerCallback()
     // apply the settings ourselves, and say why there is no sound.
     const bool idle = processor.audioIdle();
 
-    if (idle)
-        processor.applyWhileIdle();
+
+    // A preset or project recalled while the window is open: show its chords
+    // and Quick SysEx (else the next change would write the old ones back).
+    if (processor.chordMemory != shownChords)
+    {
+        shownChords = processor.chordMemory;
+        keyboard.setChordsState (shownChords);
+    }
+
+    if (processor.quickSysexTemplate != shownQuick)
+    {
+        shownQuick = processor.quickSysexTemplate;
+        if (shownQuick.isNotEmpty())
+            mixer.setQuickState (shownQuick);
+    }
 
     frontPanel.setWarning (idle ? "AUDIO EN PAUSE : SELECTIONNER LA PISTE"
                                 : ! processor.powered.load() ? juce::String()

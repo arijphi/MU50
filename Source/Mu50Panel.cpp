@@ -205,9 +205,9 @@ void Mu50Panel::runPerformanceJob (bool store)
     showInfo ("Copy", "Termine !");
 }
 
-int Mu50Panel::effectTypesKey() const
+juce::int64 Mu50Panel::effectTypesKey() const
 {
-    int key = 0;
+    juce::int64 key = 0;   // 6 x 7 bits: does not fit an int
 
     for (int ll : { 0x00, 0x01, 0x20, 0x21, 0x40, 0x41 })
         key = key * 128 + engine.getEffectRaw (ll);
@@ -712,7 +712,7 @@ const Mu50Panel::MenuItem& Mu50Panel::currentItem() const
 const Mu50Panel::EditParam& Mu50Panel::currentEditParam() const
 {
     const auto& params = currentItem().params;
-    const int index = paramIndex[(size_t) area][(size_t) menuPos()];
+    const int index = paramIndex[(size_t) area][(size_t) juce::jlimit (0, 15, menuPos())];
     return params[(size_t) juce::jlimit (0, (int) params.size() - 1, index)];
 }
 
@@ -1120,6 +1120,8 @@ void Mu50Panel::runInit()
             engine.muteMask = 0;
             muteMode = MuteMode::normal;
             engine.resetRequested = true;
+            if (onFactorySet)
+                onFactorySet();
             break;
         case 4:                                                    // C/M Init: C/M mode, initialised
             engine.soundMode = Mu50Engine::cmMode;
@@ -1219,7 +1221,7 @@ void Mu50Panel::pressSelect (int delta)
 
         case Page::params:
         {
-            auto& i = paramIndex[(size_t) area][(size_t) menuPos()];
+            auto& i = paramIndex[(size_t) area][(size_t) juce::jlimit (0, 15, menuPos())];
             i = juce::jlimit (0, (int) currentItem().params.size() - 1, i + delta);
             return;
         }

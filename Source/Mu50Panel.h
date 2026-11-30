@@ -102,6 +102,7 @@ public:
     // UTIL > DumpOut and Demo are carried out by the plugin (MIDI output, file,
     // playback). dumpOut returns a short text for the LCD.
     std::function<juce::String()> dumpOut;
+    std::function<void()> onFactorySet;   // UTIL > Init > FactSet: the plugin's own settings too (Local On)
     std::function<void (bool start)> runDemo;
     std::function<bool()> demoPlaying;
 
@@ -234,9 +235,9 @@ private:
     // EFFECT menu: the fixed entries, then the parameters of each block's
     // current effect type. Rebuilt (from the timer) when a type changes.
     std::vector<MenuItem> effectMenu;
-    int effectMenuKey = -1;
+    juce::int64 effectMenuKey = -1;
     void rebuildEffectMenu();
-    int effectTypesKey() const;
+    juce::int64 effectTypesKey() const;
     bool onDrumSetup() const;
     int menuPos() const;
     static juce::String areaName (Area);
@@ -253,7 +254,7 @@ private:
     Page page = Page::play;
     Area area = Area::edit;
     std::array<int, 3> menuIndex {};
-    std::array<std::array<int, 8>, 3> paramIndex {};
+    std::array<std::array<int, 16>, 3> paramIndex {};   // cursor in each menu item (PERFORM EDIT has 10 items)
     Page sysexReturnPage = Page::play;
     Page infoReturnPage = Page::play;
     juce::String infoTitle, infoText;

@@ -23,6 +23,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
 
     // Every note off, e.g. when the keyboard is folded away.
     void releaseAll();

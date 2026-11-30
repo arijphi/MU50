@@ -1001,7 +1001,23 @@ void Mu50Engine::setMultiPartParameter (int p, int ll, int value) noexcept
         case 0x03: part.program = value; applyVoice (p); break;
         case 0x04: part.receiveChannel = value; break;
         case 0x05: part.monoPoly = value; break;
-        case 0x07: part.partMode = value; applyVoice (p); break;
+        case 0x07:
+            part.partMode = value;
+
+            // XG: a drum part plays a kit (bank MSB 127), a normal part a voice.
+            // (Otherwise applyVoice would turn a "Drum" part back to Normal.)
+            if (soundMode.load() == xgMode)
+            {
+                if (value != 0 && part.bankMsb.load() < 126)
+                    part.bankMsb = 127;
+                else if (value == 0 && part.bankMsb.load() >= 126)
+                    part.bankMsb = 0;
+
+                partRaw[(size_t) p][0x01] = part.bankMsb.load();
+            }
+
+            applyVoice (p);
+            break;
         case 0x08: part.noteShift = juce::jlimit (0x28, 0x58, value); break;
         case 0x0B: part.volume = value; applyVolume (p); break;
         case 0x0E: part.pan = value; applyPan (p); break;

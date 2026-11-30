@@ -237,6 +237,18 @@ void Mu50Panel::rebuildEffectMenu()
     }
 }
 
+std::vector<Mu50Panel::EffectTypeEntry> Mu50Panel::effectTypesAt (int ll)
+{
+    const auto* list = ll == 0x00 ? &reverbTypes : ll == 0x20 ? &chorusTypes : ll == 0x40 ? &variationTypes : nullptr;
+    std::vector<EffectTypeEntry> out;
+
+    if (list != nullptr)
+        for (const auto& t : *list)
+            out.push_back ({ t.msb, t.lsb, t.name });
+
+    return out;
+}
+
 bool Mu50Panel::onDrumSetup() const
 {
     return (page == Page::params || page == Page::menu || (page == Page::sysex && sysexReturnPage == Page::params))

@@ -25,12 +25,19 @@ public:
 
     static constexpr int preferredHeight = 230;
 
-    // Quick SysEx: a SysEx template where "xx" is the slider's value.
-    void setQuickTemplate (const juce::String&);
-    const juce::String& getQuickTemplate() const noexcept { return quickTemplate; }
-    std::function<void (const juce::String&)> onQuickTemplateChanged;
+    // Quick SysEx: a SysEx template where "xx" is the slider's value. In 14 bits,
+    // two xx: the first gets the MSB, the second the LSB (0..16383). On an
+    // effect type address (02 01 00 / 20 / 40) with two xx, the slider steps
+    // through the effect types. Saved as "14|template" when 14 bits is on.
+    void setQuickState (const juce::String&);
+    juce::String getQuickState() const;
+    std::function<void (const juce::String&)> onQuickStateChanged;
 
     void mouseDown (const juce::MouseEvent&) override;
+
+    // Motorised faders: kind 0 = CC; returns -1 when the value is not known.
+    std::function<int (int kind, int channel, int a, int b)> readValue;
+    void followEngine();   // called about 20 times a second
 
 private:
     class AssignSlider;
@@ -59,6 +66,10 @@ private:
     // the template's bytes, -1 for xx; empty if it isn't a valid SysEx
     std::vector<int> parseQuickTemplate() const;
     void sendQuickSysEx();
+    void updateQuickMode();
+    std::vector<std::pair<int, int>> quickTypes;   // effect types mode: (MSB, LSB) of each step
+    juce::StringArray quickTypeNames;
+    juce::TextButton quick14Button;
 
     juce::String quickTemplate { "F0 43 10 4C 08 00 0B xx F7" };   // part 1 volume
     std::unique_ptr<AssignSlider> quickSlider;

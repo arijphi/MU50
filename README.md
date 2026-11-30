@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Faders motorisés, Quick SysEx en 14 bits et types d'effet (0.28.0)
+
+- **Faders motorisés** : dans le MIXEUR et le volet RPN / NRPN, les faders se placent tout seuls sur la valeur actuelle du MU50 (première partie qui reçoit sur le canal choisi), et la suivent quand elle change : façade, Logic, SysEx, autre contrôle. Ils glissent jusqu'à la valeur, comme des faders motorisés. Valeurs suivies : CC 0, 1, 5, 7, 10, 11, 32, 65, 71 à 74, 91, 93, 94, AC1 / AC2 ; RPN PB Sens ; tous les NRPN de partie et de batterie. Un fader qu'on tient à la souris n'est pas déplacé ; en Local Off, les faders restent où on les met.
+- **Quick SysEx 14 bits** : bouton 14 BITS à gauche du slider. Le modèle a alors deux xx : le premier reçoit le MSB, le second le LSB (0 à 16383).
+- **Types d'effet** : avec un modèle sur l'adresse d'un type d'effet (`F0 43 10 4C 02 01 00 xx xx F7` pour la reverb, 20 pour le chorus, 40 pour la variation), le slider passe d'un type au suivant (Hall1, Hall2, Room1…) et affiche son nom : les deux octets MSB / LSB d'un type ne sont pas un nombre de 14 bits.
+
 ## Ports MIDI renommés « MU50 » (0.27.2)
 
 - Les ports virtuels s'appellent maintenant **« MU50 »** et **« MU50 Out »** (puis « MU50 2 », « MU50 Out 2 »… pour les instances suivantes). Dans les projets qui visaient « MU50 Emu », rechoisir le port une fois sur la piste MIDI externe. Les réglages enregistrés dans les projets ne changent pas.

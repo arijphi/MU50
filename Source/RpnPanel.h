@@ -26,6 +26,11 @@ public:
 
     static constexpr int preferredHeight = 250;
 
+    // Motorised faders: kind 1 = RPN, 2 = NRPN, 3 = drum NRPN (a = parameter,
+    // b = note); returns -1 when the value is not known.
+    std::function<int (int kind, int channel, int a, int b)> readValue;
+    void followEngine();   // called about 20 times a second
+
 private:
     class Fader;
     struct Control

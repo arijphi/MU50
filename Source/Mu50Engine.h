@@ -70,6 +70,12 @@ public:
     void resetAll() noexcept;
 
     const Part& getPart (int index) const noexcept { return parts[(size_t) index]; }
+
+    // Controller values of a part, for the faders that follow the engine
+    // (read from the message thread: only for display).
+    int getModWheel (int p) const noexcept { return modWheel[(size_t) (p & 15)]; }
+    int getAc1 (int p) const noexcept      { return ac1Value[(size_t) (p & 15)]; }
+    int getAc2 (int p) const noexcept      { return ac2Value[(size_t) (p & 15)]; }
     int getMasterVolume() const noexcept { return masterVolume.load(); }
     int getMasterTranspose() const noexcept { return masterTranspose.load(); }
     int getReverbReturn() const noexcept { return reverbReturn.load(); }

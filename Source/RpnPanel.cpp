@@ -1,5 +1,6 @@
 #include "RpnPanel.h"
 #include "FrontPanel.h"
+#include "MotorFader.h"
 
 namespace
 {
@@ -188,6 +189,18 @@ void RpnPanel::addDrumStrip (int param, int note)
     };
     addAndMakeVisible (*d->fader);
     drums.push_back (std::move (d));
+}
+
+void RpnPanel::followEngine()
+{
+    if (! readValue)
+        return;
+
+    for (auto& c : controls)
+        moveFaderTowards (*c->fader, readValue (c->nrpn ? 2 : 1, channel, c->msb, c->lsb));
+
+    for (auto& d : drums)
+        moveFaderTowards (*d->fader, readValue (3, drumChannel, drumParams()[(size_t) d->param].msb, d->note));
 }
 
 void RpnPanel::sendSequence (int ch, bool nrpn, int msb, int lsb, int value)

@@ -1,5 +1,7 @@
 #include "ControlMixer.h"
 #include "FrontPanel.h"
+#include "MotorFader.h"
+#include "Mu50Panel.h"
 
 namespace
 {
@@ -263,7 +265,25 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     quickSlider->setTooltip ("La valeur de xx dans le SysEx (0-127). Alt-clic ou double-clic : 64");
     quickSlider->setLookAndFeel (look.get());
     quickSlider->onValueChange = [this] { sendQuickSysEx(); };
+    quickSlider->textFromValueFunction = [this] (double v)
+    {
+        const int i = (int) v;
+        return ! quickTypes.empty() && i >= 0 && i < quickTypeNames.size() ? quickTypeNames[i] : juce::String (i);
+    };
     addAndMakeVisible (*quickSlider);
+
+    quick14Button.setButtonText ("14 BITS");
+    quick14Button.setClickingTogglesState (true);
+    quick14Button.setTooltip ("14 bits : deux xx dans le modele, le premier recoit le MSB, le second le LSB (0-16383)");
+    quick14Button.setLookAndFeel (look.get());
+    quick14Button.onClick = [this]
+    {
+        updateQuickMode();
+        if (onQuickStateChanged)
+            onQuickStateChanged (getQuickState());
+    };
+    addAndMakeVisible (quick14Button);
+    updateQuickMode();
 
     updateLabels();
 }
@@ -272,6 +292,7 @@ ControlMixer::~ControlMixer()
 {
     channelButton.setLookAndFeel (nullptr);
     quickSlider->setLookAndFeel (nullptr);
+    quick14Button.setLookAndFeel (nullptr);
 
     if (quickEntry != nullptr)
         quickEntry->dismiss();
@@ -306,9 +327,11 @@ std::vector<int> ControlMixer::parseQuickTemplate() const
         bytes.push_back (t.getHexValue32());
     }
 
-    // F0 ... F7, data bytes under 80, and at least one xx
-    if (bytes.size() < 3 || bytes.front() != 0xF0 || bytes.back() != 0xF7
-        || std::find (bytes.begin(), bytes.end(), -1) == bytes.end())
+    // F0 ... F7, data bytes under 80, and at least one xx (exactly two in 14 bits)
+    const auto placeholders = std::count (bytes.begin(), bytes.end(), -1);
+
+    if (bytes.size() < 3 || bytes.front() != 0xF0 || bytes.back() != 0xF7 || placeholders == 0
+        || (quick14Button.getToggleState() && placeholders != 2))
         return {};
 
     for (size_t i = 1; i + 1 < bytes.size(); ++i)
@@ -327,17 +350,71 @@ void ControlMixer::sendQuickSysEx()
     const int value = (int) quickSlider->getValue();
     std::vector<juce::uint8> data;
 
+    // what goes in the first xx and in the second one
+    int first = value, second = value;
+
+    if (! quickTypes.empty())
+    {
+        const auto& t = quickTypes[(size_t) juce::jlimit (0, (int) quickTypes.size() - 1, value)];
+        first = t.first;
+        second = t.second;
+    }
+    else if (quick14Button.getToggleState())
+    {
+        first = (value >> 7) & 0x7F;
+        second = value & 0x7F;
+    }
+
+    int placeholder = 0;
+
     for (auto b : bytes)
-        data.push_back ((juce::uint8) (b < 0 ? value : b));
+        data.push_back ((juce::uint8) (b >= 0 ? b : (placeholder++ == 0 ? first : second)));
 
     if (send)
         send (data.data(), (int) data.size());
 }
 
-void ControlMixer::setQuickTemplate (const juce::String& t)
+void ControlMixer::setQuickState (const juce::String& state)
 {
-    quickTemplate = t.trim();
-    quickSlider->setEnabled (! parseQuickTemplate().empty());
+    const bool is14 = state.startsWith ("14|");
+    quick14Button.setToggleState (is14, juce::dontSendNotification);
+    quickTemplate = (is14 ? state.substring (3) : state).trim();
+    updateQuickMode();
+}
+
+juce::String ControlMixer::getQuickState() const
+{
+    return (quick14Button.getToggleState() ? "14|" : "") + quickTemplate;
+}
+
+void ControlMixer::updateQuickMode()
+{
+    // An effect type (F0 43 1n 4C 02 01 00/20/40 xx xx F7): the slider steps
+    // through the types, and shows their names.
+    quickTypes.clear();
+    quickTypeNames.clear();
+
+    const auto bytes = parseQuickTemplate();
+    const bool twoPlaceholders = std::count (bytes.begin(), bytes.end(), -1) == 2;
+
+    if (twoPlaceholders && bytes.size() == 10 && bytes[1] == 0x43 && (bytes[2] & 0xF0) == 0x10 && bytes[3] == 0x4C
+        && bytes[4] == 0x02 && bytes[5] == 0x01 && bytes[7] == -1 && bytes[8] == -1)
+        for (const auto& t : Mu50Panel::effectTypesAt (bytes[6]))
+        {
+            quickTypes.push_back ({ t.msb, t.lsb });
+            quickTypeNames.add (t.name);
+        }
+
+    const int top = ! quickTypes.empty() ? (int) quickTypes.size() - 1 : quick14Button.getToggleState() ? 16383 : 127;
+    const int def = ! quickTypes.empty() ? 0 : quick14Button.getToggleState() ? 8192 : 64;
+    quickSlider->setRange (0, top, 1);
+    quickSlider->setDoubleClickReturnValue (true, def);
+    quickSlider->setTextBoxStyle (juce::Slider::TextBoxRight, false, ! quickTypes.empty() ? 70 : quick14Button.getToggleState() ? 48 : 36, 18);
+    quickSlider->setTooltip (! quickTypes.empty() ? juce::String ("Le type d'effet envoye (MSB et LSB des deux xx)")
+                             : quick14Button.getToggleState() ? juce::String ("La valeur 14 bits des deux xx (MSB, LSB), 0-16383")
+                                                              : juce::String ("La valeur de xx dans le SysEx (0-127)"));
+    quickSlider->setEnabled (! bytes.empty());
+    quickSlider->updateText();
     repaint();
 }
 
@@ -354,10 +431,31 @@ void ControlMixer::mouseDown (const juce::MouseEvent& e)
         if (safe == nullptr)
             return;
 
-        safe->setQuickTemplate (text);
-        if (safe->onQuickTemplateChanged)
-            safe->onQuickTemplateChanged (safe->quickTemplate);
+        safe->quickTemplate = text.trim();
+        safe->updateQuickMode();
+        if (safe->onQuickStateChanged)
+            safe->onQuickStateChanged (safe->getQuickState());
     });
+}
+
+void ControlMixer::followEngine()
+{
+    if (! readValue)
+        return;
+
+    for (auto& a : assignables)
+    {
+        const int v = readValue (0, channel, a->cc, 0);
+
+        if (a->slider != nullptr)
+            moveFaderTowards (*a->slider, v);
+        else if (a->toggle != nullptr && v >= 0 && ! a->toggle->isMouseButtonDown())
+            a->toggle->setToggleState (v >= 64, juce::dontSendNotification);
+    }
+
+    if (! modWheel->isMouseButtonDown())
+        if (const int v = readValue (0, channel, 1, 0); v >= 0)
+            modWheel->setValue (v, false);
 }
 
 void ControlMixer::sendCc (int cc, int value)
@@ -499,7 +597,7 @@ void ControlMixer::paint (juce::Graphics& g)
     const bool valid = ! parseQuickTemplate().empty();
     g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));
     g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold)));
-    g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String ("modele invalide : F0 ... xx ... F7"),
+    g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String (quick14Button.getToggleState() ? "14 bits : il faut deux xx" : "modele invalide : F0 ... xx ... F7"),
                       quickLcd.reduced (6, 2), juce::Justification::centredLeft, 1, 0.8f);
 }
 
@@ -513,7 +611,10 @@ void ControlMixer::resized()
     left.removeFromTop (70);   // the help lines, the Quick SysEx label
     quickLcd = left.removeFromTop (24).withTrimmedRight (6);
     left.removeFromTop (6);
-    quickSlider->setBounds (left.removeFromTop (22).withTrimmedRight (6));
+    auto quickRow = left.removeFromTop (22).withTrimmedRight (6);
+    quick14Button.setBounds (quickRow.removeFromLeft (54));
+    quickRow.removeFromLeft (4);
+    quickSlider->setBounds (quickRow);
     area.removeFromLeft (20);
 
     // one control: its CC button on top, the control below

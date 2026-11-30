@@ -16,6 +16,96 @@ namespace
     juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
 }
 
+// The current value of what a fader of the MIXEUR or RPN / NRPN fold-outs
+// sends, read back from the engine: kind 0 = CC (a), 1 = RPN (a, b),
+// 2 = NRPN (a, b), 3 = drum NRPN (a = parameter, b = note). -1: not known.
+static int readEngineValue (const Mu50Engine& engine, int kind, int ch, int a, int b)
+{
+    int p = -1;
+
+    for (int i = 0; i < Mu50Engine::numParts; ++i)
+        if (engine.getPart (i).receiveChannel.load() == ch && (kind != 3 || engine.getPart (i).isDrum()))
+        {
+            p = i;
+            break;
+        }
+
+    if (p < 0)
+        return -1;
+
+    const auto& part = engine.getPart (p);
+    auto raw = [&engine, p] (int ll) { return engine.getPartRaw (p, ll); };
+
+    switch (kind)
+    {
+        case 0:
+            if (a == raw (0x59)) return engine.getAc1 (p);
+            if (a == raw (0x60)) return engine.getAc2 (p);
+
+            switch (a)
+            {
+                case 0:  return part.bankMsb.load();
+                case 32: return part.bankLsb.load();
+                case 1:  return engine.getModWheel (p);
+                case 5:  return raw (0x68);
+                case 7:  return part.volume.load();
+                case 10: return part.pan.load();
+                case 11: return part.expression.load();
+                case 65: return raw (0x67) != 0 ? 127 : 0;
+                case 71: return raw (0x19);
+                case 72: return raw (0x1C);
+                case 73: return raw (0x1A);
+                case 74: return raw (0x18);
+                case 91: return part.reverbSend.load();
+                case 93: return part.chorusSend.load();
+                case 94: return part.variationSend.load();
+                default: return -1;
+            }
+
+        case 1:
+            return a == 0 && b == 0 ? juce::jlimit (0, 24, raw (0x23) - 0x40) : -1;
+
+        case 2:
+            if (a != 1) return -1;
+            switch (b)
+            {
+                case 0x08: return raw (0x15);
+                case 0x09: return raw (0x16);
+                case 0x0A: return raw (0x17);
+                case 0x20: return raw (0x18);
+                case 0x21: return raw (0x19);
+                case 0x63: return raw (0x1A);
+                case 0x64: return raw (0x1B);
+                case 0x66: return raw (0x1C);
+                default:   return -1;
+            }
+
+        case 3:
+        {
+            int ll = -1;
+            switch (a)
+            {
+                case 0x14: ll = 0x0B; break;
+                case 0x15: ll = 0x0C; break;
+                case 0x16: ll = 0x0D; break;
+                case 0x17: ll = 0x0E; break;
+                case 0x18: ll = 0x00; break;
+                case 0x19: ll = 0x01; break;
+                case 0x1A: ll = 0x02; break;
+                case 0x1C: ll = 0x04; break;
+                case 0x1D: ll = 0x05; break;
+                case 0x1E: ll = 0x06; break;
+                case 0x1F: ll = 0x07; break;
+                default: break;
+            }
+            return ll < 0 ? -1 : engine.getDrumRaw (engine.getDrumSetupOfPart (p), b, ll);
+        }
+
+        default:
+            return -1;
+    }
+}
+
 EditorContent::EditorContent (MU50EmuProcessor& p)
     : processor (p),
       frontPanel (p.getPanel(), p.getEngine(), p.outputGain, p.inputGain, p.inputConnected, p.powered),
@@ -136,8 +226,13 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addChildComponent (mixer);
 
     if (processor.quickSysexTemplate.isNotEmpty())
-        mixer.setQuickTemplate (processor.quickSysexTemplate);
-    mixer.onQuickTemplateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = t; };
+        mixer.setQuickState (processor.quickSysexTemplate);
+    mixer.onQuickStateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = t; };
+
+    // Motorised faders: they follow the engine's values
+    auto reader = [this] (int kind, int ch, int a, int b) { return readEngineValue (processor.getEngine(), kind, ch, a, b); };
+    mixer.readValue = reader;
+    rpn.readValue = reader;
 
     rpnToggle.setLookAndFeel (look.get());
     rpnToggle.setClickingTogglesState (true);
@@ -335,6 +430,13 @@ void EditorContent::timerCallback()
 {
     bool changed = false;
     keyboard.setLocalOff (! processor.localOn.load());
+
+    // (with Local Off, our faders no longer drive the MU50: they stay where they are put)
+    if (processor.localOn.load())
+    {
+        if (processor.mixerVisible) mixer.followEngine();
+        if (processor.rpnVisible)   rpn.followEngine();
+    }
     frontPanel.setPortLabel ("PORT MIDI : " + processor.getPortName());
     SysExMonitor::Entry incoming;
     const bool frozen = pauseButton.getToggleState() || scrollOffset > 0;

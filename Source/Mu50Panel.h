@@ -145,6 +145,11 @@ public:
     // values, menu items or modes; long ranges are thinned to about maxEntries
     ChoiceList getValueChoices (int maxEntries = 128) const;
 
+    // The XG effect types of an Effect 1 type address (02 01 00 reverb,
+    // 20 chorus, 40 variation): (MSB, LSB, name). Empty for another address.
+    struct EffectTypeEntry { int msb, lsb; juce::String name; };
+    static std::vector<EffectTypeEntry> effectTypesAt (int ll);
+
     // EDIT, per-part parameter: the 16 bars on the left of the LCD can be
     // pulled up or down with the mouse. fraction 0 = minimum, 1 = maximum.
     // The part becomes the selected one. Returns false if there are no bars.

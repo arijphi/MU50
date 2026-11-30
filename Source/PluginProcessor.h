@@ -61,6 +61,10 @@ public:
     {
         monitor.push (SysExMonitor::Source::keyboard, bytes, size);
 
+        // MIDI OUT: a copy to the "MU50 Emu Out" port, to play another plugin or synth
+        if (midiOutOn.load() && virtualOutput != nullptr && size > 0)
+            virtualOutput->sendMessageNow (juce::MidiMessage (bytes, size));
+
         if (size >= 3 && (bytes[0] & 0xF0) == 0xB0 && bytes[1] == 122)
         {
             localOn = bytes[2] >= 64;
@@ -76,6 +80,11 @@ public:
 
     // Local Control (CC122): the on-screen keyboard and controls play the MU50.
     std::atomic<bool> localOn { true };
+
+    // MIDI OUT (off by default): what the on-screen controls play is also sent
+    // to the virtual port "MU50 Emu Out".
+    std::atomic<bool> midiOutOn { false };
+    bool hasMidiOut() const noexcept { return virtualOutput != nullptr; }
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }
 

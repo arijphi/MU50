@@ -147,6 +147,18 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (rpnToggle);
     addChildComponent (rpn);
 
+    // MIDI OUT: copies what our controls play to the "MU50 Emu Out" port
+    midiOutButton.setLookAndFeel (look.get());
+    midiOutButton.setButtonText ("MIDI OUT");
+    midiOutButton.setClickingTogglesState (true);
+    midiOutButton.setToggleState (processor.midiOutOn.load(), juce::dontSendNotification);
+    midiOutButton.setTooltip (processor.hasMidiOut()
+        ? "Envoie aussi ce que jouent le clavier, le mixeur et le volet RPN / NRPN vers le port MIDI \"MU50 Emu Out\", "
+          "pour piloter un autre plugin ou un synthe. Attention : une piste armee dans Logic ecoute tous les ports."
+        : "Port MIDI \"MU50 Emu Out\" indisponible");
+    midiOutButton.onClick = [this] { processor.midiOutOn = midiOutButton.getToggleState(); };
+    addAndMakeVisible (midiOutButton);
+
     filtersChanged();
     updateSize();
     startTimerHz (20);
@@ -174,6 +186,7 @@ EditorContent::~EditorContent()
     keyboardToggle.setLookAndFeel (nullptr);
     mixerToggle.setLookAndFeel (nullptr);
     rpnToggle.setLookAndFeel (nullptr);
+    midiOutButton.setLookAndFeel (nullptr);
 }
 
 std::vector<juce::Button*> EditorContent::monitorButtons() const
@@ -556,7 +569,9 @@ void EditorContent::resized()
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
     // The two fold-out keys, side by side in the middle
-    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3).withSizeKeepingCentre (220 * 4 + 36, toggleHeight - 6);
+    auto stripRow = bounds.removeFromTop (toggleHeight).reduced (0, 3);
+    midiOutButton.setBounds (stripRow.withTrimmedRight (14).removeFromRight (90));
+    auto strip = stripRow.withSizeKeepingCentre (220 * 4 + 36, toggleHeight - 6);
     keyboardToggle.setBounds (strip.removeFromLeft (220));
     strip.removeFromLeft (12);
     mixerToggle.setBounds (strip.removeFromLeft (220));

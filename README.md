@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## MIDI OUT : piloter un autre plugin (0.25.0)
+
+- Nouveau bouton **MIDI OUT**, à droite des boutons des volets (éteint par défaut, mémorisé avec le projet). Allumé, tout ce que jouent le clavier maître, le mixeur (molettes comprises) et le volet RPN / NRPN part aussi vers le port MIDI virtuel **« MU50 Emu Out »**.
+- Dans Logic, une autre piste peut écouter ce port pour piloter un autre plugin, ou un synthé externe peut le recevoir. Avec un CC122 à 0 (Local Off), nos contrôles ne jouent plus le MU50 mais continuent de sortir : le plugin devient un clavier maître avec contrôleurs.
+- Attention : une piste d'instrument armée dans Logic écoute tous les ports d'entrée. Si la piste du MU50 est armée en même temps, elle reçoit ses propres notes une deuxième fois.
+
 ## Molettes dans le bon sens (0.24.2)
 
 - Le repère vert des molettes PITCH et MOD montait quand on tirait vers le bas : il suit maintenant le geste, comme les crans. Vers le haut = valeur plus haute.

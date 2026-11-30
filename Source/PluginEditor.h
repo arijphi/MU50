@@ -58,7 +58,7 @@ private:
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
     juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
-    juce::TextButton monitorToggle, keyboardToggle, mixerToggle, rpnToggle;
+    juce::TextButton monitorToggle, keyboardToggle, mixerToggle, rpnToggle, midiOutButton;
     MasterKeyboard keyboard;
     ControlMixer mixer;
     RpnPanel rpn;

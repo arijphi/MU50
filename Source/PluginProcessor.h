@@ -198,6 +198,7 @@ private:
     juce::SpinLock setupLock;
     std::vector<std::vector<juce::uint8>> pendingSetup, applyingSetup;
     std::atomic<int> setupGeneration { 0 }, appliedSetupGeneration { 0 };   // restored / applied
+    std::atomic<bool> applyingSetupNow { false };
     juce::String restoredSetupText;   // the restored <Setup>, saved as is until it is applied
     bool setupPending() const noexcept { return appliedSetupGeneration.load() != setupGeneration.load(); }
     void applyPendingSetup() noexcept;   // audio thread, or under the callback lock

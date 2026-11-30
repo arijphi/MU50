@@ -513,12 +513,33 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
 
     if (setupText.isEmpty())
     {
-        juce::StringArray lines;
+        auto build = [this]
+        {
+            juce::StringArray lines;
 
-        for (const auto& m : buildSetupMessages())
-            lines.add (Mu50Panel::toHex (m));
+            for (const auto& m : buildSetupMessages())
+                lines.add (Mu50Panel::toHex (m));
 
-        setupText = lines.joinIntoString ("\n");
+            return lines.joinIntoString ("\n");
+        };
+
+        // The engine must not be replaying a recall while it is read: check
+        // before and after, and as a last resort hold the audio a moment.
+        bool consistent = false;
+
+        for (int attempt = 0; attempt < 3 && ! consistent; ++attempt)
+        {
+            const int before = appliedSetupGeneration.load();
+            const bool busyBefore = applyingSetupNow.load();
+            setupText = build();
+            consistent = ! busyBefore && ! applyingSetupNow.load() && before == appliedSetupGeneration.load();
+        }
+
+        if (! consistent)
+        {
+            const juce::ScopedLock cl (getCallbackLock());
+            setupText = build();
+        }
     }
 
     xml.createNewChildElement ("Setup")->addTextElement (setupText);
@@ -581,6 +602,13 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
             }
         }
 
+        // Panel edits queued before this recall must not override it (the
+        // audio thread holds this lock while it reads the queue).
+        {
+            const juce::ScopedLock cl (getCallbackLock());
+            panelMidi.drain ([] (const juce::uint8*, int) {});
+        }
+
         const juce::SpinLock::ScopedLockType sl (setupLock);
         pendingSetup.swap (messages);   // the replaced one is freed here, not on the audio thread
         restoredSetupText = text;
@@ -602,15 +630,14 @@ void MU50EmuProcessor::applyPendingSetup() noexcept
 
         applyingSetup.swap (pendingSetup);   // no allocation: the vectors trade their buffers
         generation = setupGeneration.load();
+        applyingSetupNow = true;
     }
-
-    // Panel edits queued before the recall must not override it.
-    panelMidi.drain ([] (const juce::uint8*, int) {});
 
     for (const auto& m : applyingSetup)
         engine.handleMidi (m.data(), (int) m.size(), true);
 
     appliedSetupGeneration = generation;   // only now does a save read the engine
+    applyingSetupNow = false;
 
     // emptied later on the message thread (setState), never freed here
     for (auto& m : applyingSetup)

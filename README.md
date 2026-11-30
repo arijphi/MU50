@@ -19,7 +19,7 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
-## Chasse aux bugs (1.1.2, 1.1.3)
+## Chasse aux bugs (1.1.2 à 1.1.4)
 
 Tests automatiques (MIDI et SysEx aléatoires, tous les boutons, sauvegardes corrompues, détecteurs d'erreurs mémoire et d'accès simultanés), puis corrections :
 - **Sauvegarde du projet** : les pages AftTouch, AC1, AC2 (et les autres paramètres de partie) sont maintenant sauvegardées ; un gros réglage de batterie n'est plus tronqué au rechargement ; un projet rechargé deux fois avant que l'audio démarre, enregistré avant que l'audio démarre, ou enregistré MU50 éteint, garde ses réglages.
@@ -30,6 +30,7 @@ Tests automatiques (MIDI et SysEx aléatoires, tous les boutons, sauvegardes cor
 - MU50 éteint : les mouvements de faders sont ignorés comme le MIDI (au lieu d'être gardés pour plus tard).
 - Audio en pause : les réglages s'appliquent même fenêtre fermée ; MODE et UTIL > Init aussi.
 - 1.1.3 : un fichier de performances abîmé n'est plus écrasé par Store (copie de sécurité « Performances (damaged …).xml ») ; enregistrer pendant un rechargement ne mélange plus deux états et garde les réglages faits entre-temps ; un état sans réglages remplace bien le précédent ; une modification en attente ne passe plus par-dessus un rechargement ; un projet sans accords remet les accords d'origine.
+- 1.1.4 : une modification faite au panneau juste après un rechargement de projet est gardée ; un enregistrement pendant des rechargements répétés ne mélange plus jamais deux états.
 - Un preset rechargé fenêtre ouverte met à jour la mémoire d'accords et le Quick SysEx ; FactSet remet Local On ; un clavier MIDI dont on a raté les relâchements pendant que le volet était fermé ne laisse plus de note fantôme pour MEM.
 
 ## Mémoire d'accords (1.1.0, 1.1.1)

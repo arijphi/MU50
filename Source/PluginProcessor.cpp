@@ -1,3 +1,5 @@
+#include <set>
+#include <mutex>
 #include <algorithm>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -80,23 +82,66 @@ void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 MU50EmuProcessor::~MU50EmuProcessor()
 {
-    if (virtualInput != nullptr)
-        virtualInput->stop();
+    closeVirtualPorts();
 
     for (auto& in : iacInputs)
         in->stop();
 }
 
-void MU50EmuProcessor::openMidiPorts()
+namespace
 {
-    // A virtual MIDI input that appears in Logic's MIDI port lists as "MU50 Emu".
-    virtualInput = juce::MidiInput::createNewDevice ("MU50 Emu", this);
+    // The port numbers taken by the MU50 open in this process (Logic loads
+    // every instance in the same process, or in one per plugin type).
+    std::mutex portNumbersLock;
+    std::set<int> portNumbersInUse;
+}
+
+void MU50EmuProcessor::closeVirtualPorts()
+{
+    if (virtualInput != nullptr)
+        virtualInput->stop();
+
+    virtualInput.reset();
+    virtualOutput.reset();
+
+    if (portNumber > 0)
+    {
+        const std::lock_guard<std::mutex> lock (portNumbersLock);
+        portNumbersInUse.erase (portNumber);
+    }
+
+    portNumber = 0;
+}
+
+void MU50EmuProcessor::openVirtualPorts (int wanted)
+{
+    closeVirtualPorts();
+
+    {
+        // the number asked for if it is free, otherwise the first free one
+        const std::lock_guard<std::mutex> lock (portNumbersLock);
+        int n = wanted >= 1 && portNumbersInUse.count (wanted) == 0 ? wanted : 1;
+
+        while (portNumbersInUse.count (n) != 0)
+            ++n;
+
+        portNumbersInUse.insert (n);
+        portNumber = n;
+    }
+
+    // A virtual MIDI input that appears in Logic's MIDI port lists as "MU50 Emu" (n)...
+    virtualInput = juce::MidiInput::createNewDevice (getPortName(), this);
 
     if (virtualInput != nullptr)
         virtualInput->start();
 
-    // ... and a virtual MIDI output, "MU50 Emu Out", for UTIL > DumpOut.
-    virtualOutput = juce::MidiOutput::createNewDevice ("MU50 Emu Out");
+    // ... and a virtual MIDI output, "MU50 Emu Out" (n), for UTIL > DumpOut and MIDI OUT.
+    virtualOutput = juce::MidiOutput::createNewDevice (getOutPortName());
+}
+
+void MU50EmuProcessor::openMidiPorts()
+{
+    openVirtualPorts (1);
 
     // Every IAC bus ("Gestionnaire IAC" / "IAC Driver") that is enabled on the Mac.
     for (const auto& info : juce::MidiInput::getAvailableDevices())
@@ -363,6 +408,7 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("rpnVisible", rpnVisible);
     xml.setAttribute ("midiOut", midiOutOn.load());
     xml.setAttribute ("quickSysex", quickSysexTemplate);
+    xml.setAttribute ("portNumber", portNumber);
     xml.setAttribute ("uiScale", (double) uiScale);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
     xml.setAttribute ("muteMask", (int) engine.muteMask.load());
@@ -402,6 +448,10 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     rpnVisible = xml->getBoolAttribute ("rpnVisible", false);
     midiOutOn = xml->getBoolAttribute ("midiOut", false);
     quickSysexTemplate = xml->getStringAttribute ("quickSysex");
+
+    // the project's ports: the same name as when it was saved, if it is free
+    if (const int savedPort = xml->getIntAttribute ("portNumber", 0); savedPort > 0 && savedPort != portNumber)
+        openVirtualPorts (savedPort);
     uiScale = juce::jlimit (0.5f, 1.5f, (float) xml->getDoubleAttribute ("uiScale", 1.0));
     engine.deviceNumber = juce::jlimit (0, 16, xml->getIntAttribute ("deviceNumber", 16));
     engine.muteMask = (juce::uint32) xml->getIntAttribute ("muteMask", 0);
@@ -583,6 +633,6 @@ juce::String MU50EmuProcessor::sendBulkDump()
     if (! dump.empty())
         monitor.push (SysExMonitor::Source::panel, dump.front().data(), (int) dump.front().size());
 
-    return juce::String ((int) dump.size()) + " blocs -> " + (virtualOutput != nullptr ? "MU50 Emu Out" : "fichier") + "\n"
+    return juce::String ((int) dump.size()) + " blocs -> " + (virtualOutput != nullptr ? getOutPortName() : juce::String ("fichier")) + "\n"
          + "Documents/MU50 Dumps";
 }

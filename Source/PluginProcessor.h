@@ -86,6 +86,8 @@ public:
     std::atomic<bool> midiOutOn { false };
     juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
     bool hasMidiOut() const noexcept { return virtualOutput != nullptr; }
+    juce::String getPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu") : "MU50 Emu " + juce::String (portNumber); }
+    juce::String getOutPortName() const { return portNumber <= 1 ? juce::String ("MU50 Emu Out") : "MU50 Emu Out " + juce::String (portNumber); }
     const Mu50Engine& getEngine() const noexcept { return engine; }
     Mu50Panel& getPanel() noexcept { return panel; }
 
@@ -130,6 +132,12 @@ public:
 private:
     void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage&) override;
     void openMidiPorts();
+    // The virtual ports of this instance: "MU50 Emu" / "MU50 Emu Out" for the
+    // first one, "MU50 Emu 2" / "MU50 Emu Out 2"... for the next ones, so that
+    // two MU50 in a project can be told apart. The number is kept with the project.
+    void openVirtualPorts (int wanted);
+    void closeVirtualPorts();
+    int portNumber = 0;
     void loadSoundFont();
     std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
 

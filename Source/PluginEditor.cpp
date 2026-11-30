@@ -157,9 +157,9 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     midiOutButton.setClickingTogglesState (true);
     midiOutButton.setToggleState (processor.midiOutOn.load(), juce::dontSendNotification);
     midiOutButton.setTooltip (processor.hasMidiOut()
-        ? "Envoie aussi ce que jouent le clavier, le mixeur et le volet RPN / NRPN vers le port MIDI \"MU50 Emu Out\", "
+        ? "Envoie aussi ce que jouent le clavier, le mixeur et le volet RPN / NRPN vers le port MIDI \"" + processor.getOutPortName() + "\", "
           "pour piloter un autre plugin ou un synthe. Attention : une piste armee dans Logic ecoute tous les ports."
-        : "Port MIDI \"MU50 Emu Out\" indisponible");
+        : juce::String ("Port MIDI de sortie indisponible"));
     midiOutButton.onClick = [this] { processor.midiOutOn = midiOutButton.getToggleState(); };
     addAndMakeVisible (midiOutButton);
 
@@ -335,6 +335,7 @@ void EditorContent::timerCallback()
 {
     bool changed = false;
     keyboard.setLocalOff (! processor.localOn.load());
+    frontPanel.setPortLabel ("PORT MIDI : " + processor.getPortName());
     SysExMonitor::Entry incoming;
     const bool frozen = pauseButton.getToggleState() || scrollOffset > 0;
 

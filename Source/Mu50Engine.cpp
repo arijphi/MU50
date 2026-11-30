@@ -733,7 +733,7 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
         if (! currentFromPanel)
             soundMode = xgMode;
 
-        systemOnReceived();
+        systemOnReceived (resetGm);
         return;
     }
 
@@ -741,7 +741,7 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
     if (n >= 6 && d[1] == 0x43 && d[2] == 0x73 && d[3] == 0x01 && d[4] == 0x14)
     {
         soundMode = docMode;
-        systemOnReceived();
+        systemOnReceived (resetDoc);
         return;
     }
 
@@ -796,7 +796,7 @@ void Mu50Engine::handleSysEx (const juce::uint8* d, int n) noexcept
         if (! currentFromPanel)
             soundMode = tg300bMode;
 
-        systemOnReceived();
+        systemOnReceived (resetGs);
         return;
     }
 
@@ -918,7 +918,7 @@ void Mu50Engine::setXgParameter (int hh, int mm, int ll, int value) noexcept
                     soundMode = xgMode;                         // from a song: back to XG mode
                 systemOnReceived();
                 break;
-            case 0x7F: systemOnReceived(); break;  // All Parameter Reset
+            case 0x7F: systemOnReceived (resetAllParams); break;  // All Parameter Reset
             case 0x00: case 0x01: case 0x02: case 0x03:      // master tune nibbles
                 for (int p = 0; p < numParts; ++p)
                     applyTuning (p);
@@ -1054,8 +1054,11 @@ void Mu50Engine::handleDisplay (int hh, const juce::uint8* data, int count) noex
 
 // GM / XG System On, GS Reset received from MIDI. With Mute Lock off
 // (UTIL > System), it also clears the part mutes.
-void Mu50Engine::systemOnReceived() noexcept
+void Mu50Engine::systemOnReceived (int kind) noexcept
 {
+    lastResetKind = kind;
+    ++resetCount;
+
     if (! currentFromPanel && settings[muteLock].load() == 0)
         muteMask = 0;
 

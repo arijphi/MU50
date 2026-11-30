@@ -50,6 +50,9 @@ public:
 
     class RoundButton;
 
+    // The instance's MIDI port, printed under the brand ("PORT MIDI : MU50 Emu 2").
+    void setPortLabel (const juce::String& t) { if (t != portLabel) { portLabel = t; repaint(); } }
+
     // A text field in a small window of its own (it can take the keyboard,
     // which the plugin's window leaves to Logic), over `area` of `over`.
     static juce::Component::SafePointer<juce::CallOutBox> launchTextEntry (juce::Component& over, juce::Rectangle<int> area,
@@ -58,6 +61,7 @@ public:
                                                                           std::function<void (const juce::String&)> commit);
 
 private:
+    juce::String portLabel;
     void timerCallback() override;
 
     void paintBody (juce::Graphics&);

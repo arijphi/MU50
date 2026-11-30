@@ -134,6 +134,10 @@ public:
     std::array<std::atomic<int>, 48> displayBitmap {};
     std::atomic<int> displayLetterCount { 0 }, displayBitmapCount { 0 };
 
+    // Each GM / XG / GS On, All Parameter Reset...: the panel shows it on the LCD.
+    enum ResetKind { resetXg, resetGm, resetAllParams, resetGs, resetDoc };
+    std::atomic<int> resetCount { 0 }, lastResetKind { resetXg };
+
     // Device number (front panel "DevNo."): 0-15, or 16 = "all".
     // XG SysEx whose device number does not match is ignored, like the real unit.
     std::atomic<int> deviceNumber { 16 };
@@ -162,7 +166,7 @@ private:
     void handleSysEx (const juce::uint8* data, int size) noexcept;
     void handleGsParameter (int address, const juce::uint8* data, int count) noexcept;  // Roland DT1 (TG300B)
     void handleDisplay (int hh, const juce::uint8* data, int count) noexcept;
-    void systemOnReceived() noexcept;
+    void systemOnReceived (int kind = resetXg) noexcept;
     void loadEffectDefaults (int block) noexcept;    // 0 reverb, 1 chorus, 2 variation
     void applyEffectParams() noexcept;
     std::atomic<bool> effectParamsDirty { true };

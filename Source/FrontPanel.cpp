@@ -1168,6 +1168,11 @@ void FrontPanel::paintBody (juce::Graphics& g)
     engravedText (g, "TECHNOLOGY COLLEGE EDITION", { 25.0f, 34.0f, 190.0f, 12.0f }, juce::Justification::centredLeft,
                   bodyText.withAlpha (0.8f), true);
 
+    // The MIDI port of this instance, under the left section
+    if (portLabel.isNotEmpty())
+        engravedText (g, portLabel, { 24.0f, 221.0f, 188.0f, 12.0f }, juce::Justification::centredLeft,
+                      bodyText.withAlpha (0.7f), true);
+
     // The version, small, at the right of the brand: to see it at a glance
     engravedText (g, "v" JucePlugin_VersionString, { 24.0f, 22.0f, 188.0f, 14.0f }, juce::Justification::centredRight,
                   bodyText.withAlpha (0.7f), true);

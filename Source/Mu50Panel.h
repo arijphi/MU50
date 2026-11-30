@@ -290,6 +290,11 @@ private:
     // Display Letter / Bitmap: shown until this time, or until a button is pressed.
     int seenLetterCount = 0, seenBitmapCount = 0;
     juce::uint32 lettersUntil = 0, bitmapUntil = 0;
+
+    // A reset received (XG / GM / GS On...): a short animation on the LCD.
+    int seenResetCount = -1;
+    juce::uint32 resetShownAt = 0;
+    static constexpr juce::uint32 resetShowMs = 1600;
     void clearDisplayMessages() noexcept
     {
         lettersUntil = bitmapUntil = 0;

@@ -19,6 +19,11 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Un port MIDI par MU50, animation des resets (0.27.0)
+
+- **Plusieurs MU50 dans un projet** : chaque instance a maintenant ses propres ports virtuels. La première garde « MU50 Emu » / « MU50 Emu Out », les suivantes s'appellent « MU50 Emu 2 » / « MU50 Emu Out 2 », « MU50 Emu 3 »… Le nom est écrit en bas à gauche de la façade (PORT MIDI : …) et mémorisé avec le projet : à la réouverture, chaque MU50 reprend le même port s'il est libre. Une piste MIDI externe peut donc viser l'un ou l'autre.
+- **Resets à l'écran** : un XG System On, GM System On, GS Reset, All Parameter Reset ou DOC On affiche son nom sur l'écran avec une barre qui se remplit (1,6 s), pour voir que le message est bien arrivé.
+
 ## Listes de noms au clic (0.26.1)
 
 - Un clic sur une valeur qui est un nom (type de reverb, de chorus, de variation...) ouvre de nouveau la liste à choisir. Le champ de saisie au clavier reste pour les longues listes de nombres, de notes (C3, F#-1) et de pan (L63, C, R12).

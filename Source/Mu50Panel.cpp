@@ -277,6 +277,14 @@ void Mu50Panel::followPlayedNotes()
         seenBitmapCount = c;
         bitmapUntil = now + 4000;
     }
+
+    if (const int c = engine.resetCount.load(); c != seenResetCount)
+    {
+        if (seenResetCount >= 0)   // not the resets made while the plugin loads
+            resetShownAt = now == 0 ? 1 : now;
+
+        seenResetCount = c;
+    }
 }
 
 const std::vector<Mu50Panel::MenuItem>& Mu50Panel::menuTable (Area a, bool drumPart)
@@ -1826,5 +1834,23 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             break;
     }
 
+
+    // A reset received: its name, and a bar filling the second line, like a
+    // confirmation that the unit got it.
+    if (resetShownAt != 0)
+    {
+        const auto elapsed = juce::Time::getMillisecondCounter() - resetShownAt;
+
+        if (elapsed < resetShowMs)
+        {
+            static const char* names[] = { "XG System On", "GM System On", "All Param Reset", "GS Reset", "DOC On" };
+            const int kind = juce::jlimit (0, 4, engine.lastResetKind.load());
+            const int filled = juce::jlimit (1, 21, (int) (elapsed * 21 / (resetShowMs - 300)) + 1);
+
+            s.page = Page::info;
+            s.messageTitle = names[kind];
+            s.message = juce::String::repeatedString (juce::String::fromUTF8 ("\xe2\x96\xb6"), filled);
+        }
+    }
     return s;
 }

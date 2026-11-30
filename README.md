@@ -19,11 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
-## Corrections après le premier cours (1.0.1)
+## Corrections après le premier cours (1.0.1, 1.0.2)
 
 - Quand Logic arrête de faire tourner le MU50 (transport arrêté, piste non sélectionnée), les réglages faits au clavier, au mixeur et sur la façade s'appliquent quand même : le fader assigné à l'AC1 ne retombe plus à 0, et le type de reverb monte bien avec VALUE sur la page SysEx. Une alerte orange sous POWER l'indique : « AUDIO EN PAUSE : SELECTIONNER LA PISTE ». Les notes jouées pendant ce temps sont ignorées (pas de rafale au retour du son).
 - « LOCAL OFF (CC122) » s'affiche au même endroit quand la liaison locale est coupée.
 - Les paramètres d'effet reçus par SysEx sont maintenus dans leur plage (un octet MSB seul sur le Feedback du DelayLCR faisait s'emballer l'écho), et un son emballé est coupé et les effets vidés au lieu de rendre le plugin muet.
+- 1.0.2 : la même chose quand Logic n'a encore jamais fait tourner l'audio (projet ouvert à l'arrêt) ; un son emballé coupe aussi les voix.
 
 ## Version 1.0 : le manuel (1.0.0)
 

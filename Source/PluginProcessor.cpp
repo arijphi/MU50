@@ -76,6 +76,9 @@ juce::String MU50EmuProcessor::getSoundFontStatus() const
 void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine.prepare (sampleRate, samplesPerBlock);
+    // From now on, half a second without audio counts as "paused by the host"
+    // (also when Logic prepares the plugin but never runs it).
+    lastProcessMs = juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter());
     inputCopy.setSize (2, juce::jmax (samplesPerBlock, 4096));
     inputCopy.clear();
 }
@@ -320,7 +323,7 @@ void MU50EmuProcessor::applyWhileIdle()
     // Logic holds this lock while it calls processBlock: never both at once.
     const juce::ScopedLock sl (getCallbackLock());
 
-    if (! audioIdle() || ! powered.load())
+    if (! audioIdle() || ! powered.load() || engine.getSoundFontName().isEmpty())
         return;
 
     auto apply = [this] (const juce::uint8* data, int size, bool fromPanel)

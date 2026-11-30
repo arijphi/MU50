@@ -183,6 +183,10 @@ void Mu50Engine::clearEffects() noexcept
     reverbFx.reset();
     chorusFx.reset();
     variationFx.reset();
+
+    if (synth != nullptr)                 // and the voices, in case one went wild
+        for (int p = 0; p < numParts; ++p)
+            tsf_channel_sounds_off_all (synth, p);
 }
 
 void Mu50Engine::applyEffectParams() noexcept

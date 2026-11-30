@@ -122,7 +122,8 @@ public:
         g.setGradientFill (body);
         g.fillRoundedRectangle (wheel, 3.0f);
 
-        // the ridges, turning with the value: spaced by the cosine of their angle
+        // the ridges, turning with the value (up when the value goes up),
+        // spaced by the cosine of their angle
         const double travel = (double) value / (double) maximum();     // 0..1
         const double turn = (travel - 0.5) * juce::MathConstants<double>::pi * 0.9;
         const double radius = wheel.getHeight() * 0.5, centreY = wheel.getCentreY();
@@ -146,7 +147,7 @@ public:
         const double markA = turn;
         if (std::cos (markA) > 0.1)
         {
-            const float y = (float) (centreY + radius * std::sin (markA));
+            const float y = (float) (centreY - radius * std::sin (markA));
             g.setColour (juce::Colour (0xffc4ec5a).withAlpha (0.9f * (float) std::cos (markA)));
             g.fillRect (wheel.getX() + 3.0f, y - 1.5f, wheel.getWidth() - 6.0f, 3.0f);
         }

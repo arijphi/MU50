@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Molettes dans le bon sens (0.24.2)
+
+- Le repère vert des molettes PITCH et MOD montait quand on tirait vers le bas : il suit maintenant le geste, comme les crans. Vers le haut = valeur plus haute.
+
 ## Messages de mode 124 à 127 (0.24.1)
 
 - Omni Off (124), Omni On (125), Mono (126) et Poly (127) coupent maintenant les notes en cours, comme le demande la norme MIDI pour tout message de mode. Mono et Poly changent aussi le mode de la partie (comme EDIT > Mono/Poly). Omni On / Off ne changent pas la réception : en XG, chaque partie garde son Rcv CH.

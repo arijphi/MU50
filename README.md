@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50 Emu** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Listes de noms au clic (0.26.1)
+
+- Un clic sur une valeur qui est un nom (type de reverb, de chorus, de variation...) ouvre de nouveau la liste à choisir. Le champ de saisie au clavier reste pour les longues listes de nombres, de notes (C3, F#-1) et de pan (L63, C, R12).
+
 ## Quick SysEx, boutons centrés (0.26.0)
 
 - **Quick SysEx**, en bas à gauche du MIXEUR : un petit écran avec un modèle de SysEx où `xx` est la valeur d'un slider (0 à 127). Clic sur l'écran pour taper le modèle (en hexa, espaces ou virgules), par exemple `F0 43 10 4C 08 00 0B xx F7` (volume de la partie 1, le modèle par défaut). Chaque mouvement du slider envoie le SysEx au MU50 ; le moniteur le montre, et MIDI OUT le recopie si le bouton est allumé.

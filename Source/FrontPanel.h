@@ -83,6 +83,7 @@ private:
     // Long lists of values (0-127...): a click on the LCD lets you type the
     // value instead (Return = OK, Esc = cancel). Right-click still shows the list.
     void showValueEntry();
+    static bool valuesAreTypable (const Mu50Panel::ChoiceList&);
     void commitValueEntry (const juce::String& text);
     void closeValueEntry();
     juce::Component::SafePointer<juce::CallOutBox> entryBox;

@@ -732,7 +732,8 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
     if (dotBounds.contains (e.getPosition()))
     {
         if (! e.mods.isPopupMenu() && panel.getClickKind() == Mu50Panel::ClickKind::values
-            && (int) panel.getValueChoices().items.size() > typedEntryThreshold)
+            && (int) panel.getValueChoices().items.size() > typedEntryThreshold
+            && valuesAreTypable (panel.getValueChoices()))
             showValueEntry();
         else
             showLcdMenu (e.getScreenPosition());
@@ -832,6 +833,28 @@ juce::Component::SafePointer<juce::CallOutBox> FrontPanel::launchTextEntry (juce
     auto content = std::make_unique<ValueEntryBox> (current, title, hint, width);
     content->onCommit = std::move (commit);
     return &juce::CallOutBox::launchAsynchronously (std::move (content), over.localAreaToGlobal (area), nullptr);
+}
+
+// Values that are typed rather than picked: numbers (0..127, +12, 001 GrandPno),
+// note names (C3, F#-1) and pans (L63, C, R12). Named lists, such as the
+// effect types, open as a list to choose from.
+bool FrontPanel::valuesAreTypable (const Mu50Panel::ChoiceList& choices)
+{
+    int typable = 0;
+
+    for (const auto& c : choices.items)
+    {
+        const auto t = c.label.trim();
+        const juce::juce_wchar a = t[0], b = t.length() > 1 ? t[1] : 0;
+        const bool digit = juce::CharacterFunctions::isDigit (a) || ((a == '+' || a == '-') && juce::CharacterFunctions::isDigit (b));
+        const bool note = a >= 'A' && a <= 'G' && (juce::CharacterFunctions::isDigit (b) || b == '#' || b == '-');
+        const bool pan = t == "C" || ((a == 'L' || a == 'R') && juce::CharacterFunctions::isDigit (b));
+
+        if (digit || note || pan)
+            ++typable;
+    }
+
+    return typable * 2 >= (int) choices.items.size();
 }
 
 void FrontPanel::showValueEntry()

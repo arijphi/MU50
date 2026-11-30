@@ -139,6 +139,11 @@ public:
         int current = -1;          // value of the current choice
     };
 
+    // The value on the LCD can be dragged with the mouse (a PLAY / EDIT /
+    // EFFECT / UTIL parameter, also from its SysEx page): its range, else 0.
+    // (Not on menus or MODE, where VALUE moves the cursor or changes the mode.)
+    int draggableValueSpan() const;
+
     enum class ClickKind { none, values, voices };
     ClickKind getClickKind() const;
 

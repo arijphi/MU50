@@ -1239,6 +1239,25 @@ void Mu50Panel::pressSelect (int delta)
     }
 }
 
+int Mu50Panel::draggableValueSpan() const
+{
+    const auto shown = page == Page::sysex ? sysexReturnPage : page;
+
+    if (shown == Page::play)
+    {
+        const auto p = currentParam();
+        return maxValue (p) - minValue (p);
+    }
+
+    if (shown == Page::params)
+    {
+        const auto& p = currentEditParam();
+        return p.max - p.min;
+    }
+
+    return 0;
+}
+
 void Mu50Panel::pressValue (int delta)
 {
     clearDisplayMessages();

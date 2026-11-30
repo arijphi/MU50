@@ -691,6 +691,7 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
 {
     dragIcon.clear();
     draggingBars = false;
+    lcdClickPending = draggingValue = false;
 
     closeValueEntry();
 
@@ -729,14 +730,39 @@ void FrontPanel::mouseDown (const juce::MouseEvent& e)
 
     // A click on the text of the LCD: list of everything that can be chosen
     // there, or for a long range of values, a field to type the value in.
+    // On a parameter's value, wait for the mouse up: dragging up / down
+    // changes the value instead, like the icons.
     if (dotBounds.contains (e.getPosition()))
     {
-        if (! e.mods.isPopupMenu() && panel.getClickKind() == Mu50Panel::ClickKind::values
-            && (int) panel.getValueChoices().items.size() > typedEntryThreshold
-            && valuesAreTypable (panel.getValueChoices()))
-            showValueEntry();
-        else
-            showLcdMenu (e.getScreenPosition());
+        if (! e.mods.isPopupMenu() && panel.draggableValueSpan() > 0)
+        {
+            lcdClickPending = true;
+            valueAnchorY = e.position.y;
+            return;
+        }
+
+        openLcdClick (e);
+    }
+}
+
+void FrontPanel::openLcdClick (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() && panel.getClickKind() == Mu50Panel::ClickKind::values
+        && (int) panel.getValueChoices().items.size() > typedEntryThreshold
+        && valuesAreTypable (panel.getValueChoices()))
+        showValueEntry();
+    else
+        showLcdMenu (e.getScreenPosition());
+}
+
+namespace
+{
+    // Pixels for one step when dragging the LCD value: short lists (on / off,
+    // effect types, +/-24) move slowly enough to stop on each value.
+    float pixelsPerValueStep (int span, bool fine)
+    {
+        const float base = span <= 4 ? 18.0f : span <= 16 ? 10.0f : span <= 60 ? 5.0f : 2.0f;
+        return fine ? base * 3.0f : base;
     }
 }
 
@@ -963,6 +989,39 @@ float FrontPanel::barFractionAt (juce::Point<float> pos) const
 
 void FrontPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    if ((lcdClickPending || draggingValue) && e.eventComponent == this)
+    {
+        const int span = panel.draggableValueSpan();
+
+        if (! power.load() || span <= 0)
+        {
+            lcdClickPending = draggingValue = false;   // the page changed under the mouse
+            return;
+        }
+
+        if (lcdClickPending)
+        {
+            if (std::abs (e.getDistanceFromDragStartY()) < 4)
+                return;
+
+            lcdClickPending = false;
+            draggingValue = true;
+            valueAnchorY = e.position.y;
+        }
+
+        // Up = more (Shift = finer)
+        const float pixels = pixelsPerValueStep (span, e.mods.isShiftDown());
+        const int steps = (int) ((valueAnchorY - e.position.y) / pixels);
+
+        if (steps != 0)
+        {
+            valueAnchorY -= (float) steps * pixels;   // keep the remainder for slow moves
+            panel.pressValue (steps);
+            repaint();
+        }
+        return;
+    }
+
     if (draggingBars && e.eventComponent == this)
     {
         // Sweep across the bars like a row of faders.
@@ -1013,6 +1072,13 @@ void FrontPanel::mouseUp (const juce::MouseEvent& e)
 {
     dragIcon.clear();
     draggingBars = false;
+
+    // A click (no drag) on the LCD value: the list or the field, as before.
+    const bool clicked = lcdClickPending && e.eventComponent == this && power.load();
+    lcdClickPending = draggingValue = false;
+
+    if (clicked && dotBounds.contains (e.getPosition()))
+        openLcdClick (e);
 
     // POWER/VOL: a click (without turning it) switches the unit on or off.
     if (e.eventComponent == &volumeKnob && ! e.mouseWasDraggedSinceMouseDown() && ! e.mods.isAltDown())
@@ -1125,7 +1191,24 @@ void FrontPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
     const auto icon = iconAt (e.position);
 
     if (icon.isEmpty())
+    {
+        // The wheel over the LCD value changes it too.
+        const int span = panel.draggableValueSpan();
+
+        if (span > 0 && dotBounds.contains (e.getPosition()))
+        {
+            wheelAccumulator += (w.isReversed ? -w.deltaY : w.deltaY) * (span <= 16 ? 8.0f : span <= 60 ? 20.0f : 60.0f);
+            const int steps = (int) wheelAccumulator;
+
+            if (steps != 0)
+            {
+                wheelAccumulator -= (float) steps;
+                panel.pressValue (steps);
+                repaint();
+            }
+        }
         return;
+    }
 
     wheelAccumulator += (w.isReversed ? -w.deltaY : w.deltaY) * 60.0f;
     const int steps = (int) wheelAccumulator;

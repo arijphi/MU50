@@ -99,6 +99,10 @@ private:
     int barPartAt (juce::Point<float>) const;
     float barFractionAt (juce::Point<float>) const;
     bool draggingBars = false;
+    bool lcdClickPending = false;   // pressed on the LCD value: a click (list / field) or a drag
+    bool draggingValue = false;     // dragging the LCD value up / down
+    float valueAnchorY = 0.0f;
+    void openLcdClick (const juce::MouseEvent& e);
     Mu50Panel::ChoiceList entryList;
     static constexpr int typedEntryThreshold = 24;
     bool inputPlugged = false;

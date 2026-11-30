@@ -191,8 +191,8 @@ namespace Mu50Pfm
             {
                 // A damaged file: keep a copy of it before writing ours.
                 const auto f = file();
-                f.copyFileTo (f.getSiblingFile ("Performances (damaged "
-                                                + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ").xml"));
+                f.copyFileTo (f.getParentDirectory().getNonexistentChildFile ("Performances (damaged "
+                                                + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ")", ".xml", false));
             }
 
             memory[(size_t) juce::jlimit (0, numPerformances - 1, i)] = pf;

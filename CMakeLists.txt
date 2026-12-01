@@ -43,7 +43,10 @@ juce_add_plugin(MU50Emu
     BUNDLE_ID "org.mu50emu.plugin"
     PLUGIN_MANUFACTURER_CODE Mu5e
     PLUGIN_CODE Mu50
-    FORMATS AU Standalone
+    FORMATS AU VST3 AAX Standalone
+    VST3_CATEGORIES Instrument Synth
+    AAX_IDENTIFIER org.mu50emu.plugin
+    AAX_CATEGORY AAX_ePlugInCategory_SWGenerators
     PRODUCT_NAME "MU50"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE

@@ -6,14 +6,14 @@ namespace
 {
     // Colours taken from photos of the real unit.
     const juce::Colour bodyText     { 0xffe9dfc8 };   // warm ivory printing
-    const juce::Colour caseBase     { 0xff2b2926 };   // near-black brushed metal
+    const juce::Colour caseBase     { 0xff2a2a29 };   // near-black brushed metal
     const juce::Colour plateBase    { 0xffdcc086 };   // champagne gold plate
     const juce::Colour bronzeHi     { 0xffe2c38a };
     const juce::Colour bronzeMid    { 0xffa67f4a };
     const juce::Colour bronzeLo     { 0xff4e3519 };
     const juce::Colour plateText    { 0xff2a2620 };
     const juce::Colour lcdGlow      { 0xffd2f54a };
-    const juce::Colour lcdEdge      { 0xff7aa51c };
+    const juce::Colour lcdEdge      { 0xff96c626 };
     const juce::Colour ink          { 0xff15210a };
 
     juce::Font sans (float h, bool bold = true)
@@ -93,7 +93,7 @@ namespace
 
         for (auto& r : rowShade)
         {
-            walk = walk * 0.85f + (rnd.nextFloat() - 0.5f) * 0.6f;
+            walk = walk * 0.5f + (rnd.nextFloat() - 0.5f) * 0.6f;
             r = walk;
         }
 
@@ -103,7 +103,7 @@ namespace
 
             for (int x = 0; x < w; ++x)
             {
-                streak = streak * 0.97f + (rnd.nextFloat() - 0.5f) * 0.25f;
+                streak = streak * 0.995f + (rnd.nextFloat() - 0.5f) * 0.08f;
                 const float n = (rowShade[(size_t) y] + streak + (rnd.nextFloat() - 0.5f) * 0.5f) * streakAmount;
                 data.setPixelColour (x, y, n >= 0 ? base.brighter (n) : base.darker (-n));
             }
@@ -429,6 +429,22 @@ namespace
             g.drawEllipse (c.x - r, c.y - r, 2 * r, 2 * r, 0.7f);
         }
 
+        void drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bool down) override
+        {
+            // Toggles: the text starts after the LED
+            if (! b.getClickingTogglesState())
+            {
+                LookAndFeel_V4::drawButtonText (g, b, over, down);
+                return;
+            }
+
+            g.setFont (getTextButtonFont (b, b.getHeight()));
+            g.setColour (b.findColour (b.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId)
+                          .withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
+            g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (18).withTrimmedRight (4),
+                              juce::Justification::centred, 1, 0.75f);
+        }
+
         juce::Font getPopupMenuFont() override
         {
             return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f, juce::Font::bold));
@@ -472,14 +488,14 @@ public:
         auto cap = r.translated (0.0f, down ? 1.0f : 0.0f);
 
         // Side of the cap
-        g.setColour (grey ? juce::Colour (0xff1a1816) : juce::Colour (0xff050506));
+        g.setColour (grey ? juce::Colour (0xff6c6a64) : juce::Colour (0xff050506));
         g.fillEllipse (cap.translated (0.0f, 1.2f));
 
         // Top of the cap: soft rubber with a dome-shaped light
-        // (plate buttons: dark gunmetal on the champagne plate)
-        juce::Colour hi  = grey ? juce::Colour (0xff6a6660) : juce::Colour (0xff4a4a50);
-        juce::Colour mid = grey ? juce::Colour (0xff34312d) : juce::Colour (0xff26262a);
-        juce::Colour lo  = grey ? juce::Colour (0xff141210) : juce::Colour (0xff101012);
+        // (plate buttons: pearl)
+        juce::Colour hi  = grey ? juce::Colour (0xfff4f2ec) : juce::Colour (0xff4a4a50);
+        juce::Colour mid = grey ? juce::Colour (0xffc8c4ba) : juce::Colour (0xff26262a);
+        juce::Colour lo  = grey ? juce::Colour (0xff8a857a) : juce::Colour (0xff101012);
 
         if (down)
         {
@@ -1477,7 +1493,7 @@ void FrontPanel::paintPlate (juce::Graphics& g)
 
     // Mode list with the current mode marked
     const auto screen = panel.getScreen();
-    const float mx = (float) lcdBounds.getRight() + 8.0f;
+    const float mx = (float) lcdBounds.getRight() + 11.0f;
 
     // "GM" and "XG" badges (our own drawing, not the official logos)
     auto badge = [&g] (juce::Rectangle<float> r, const juce::String& big, const juce::String& small)
@@ -1500,8 +1516,8 @@ void FrontPanel::paintPlate (juce::Graphics& g)
         }
     };
 
-    badge ({ mx, 46.0f, 42.0f, 28.0f }, "GM", "GENERAL MIDI");
-    badge ({ mx, 80.0f, 42.0f, 28.0f }, "XG", "TONE GEN.");
+    badge ({ mx, 46.0f, 40.0f, 28.0f }, "GM", "GENERAL MIDI");
+    badge ({ mx, 80.0f, 40.0f, 28.0f }, "XG", "TONE GEN.");
 
     g.setFont (sans (8.5f));
     const char* modes[] = { "XG", "TG300B", "C/M", "DOC", "PERFORM" };

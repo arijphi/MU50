@@ -22,6 +22,7 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 ## Nouveau graphisme (1.3.0)
 
 Boîtier en métal brossé presque noir, chaque volet dans son propre panneau avec un biseau et des vis bronze, plaque champagne, écrans LCD plus vifs avec un cadre bronze, titres en italique embossés, boutons noirs brillants à liseré bronze et LED ronde, curseurs à piste verte lumineuse et bille nacrée. La disposition et les commandes ne changent pas.
+- 1.3.1 : métal brossé plus régulier et plus neutre, boutons de la plaque nacrés, LCD vert jusqu'aux bords, touches ivoire, LED qui ne touchent plus le texte, libellés éteints plus lisibles, petits chevauchements corrigés (Quick SysEx, GM/XG, onglets).
 
 ## Accords par degrés (1.2.0)
 

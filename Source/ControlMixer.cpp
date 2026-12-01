@@ -182,7 +182,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
     {
         a->toggle = std::make_unique<juce::TextButton> ("ON");
         a->toggle->setClickingTogglesState (true);
-        a->toggle->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        a->toggle->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
         a->toggle->setTooltip ("Interrupteur : envoie 127 (allume) ou 0 (eteint)");
         a->toggle->onClick = [this, raw] { sendCc (raw->cc, raw->toggle->getToggleState() ? 127 : 0); };
         a->toggle->setLookAndFeel (look.get());
@@ -588,7 +588,7 @@ void ControlMixer::paint (juce::Graphics& g)
     g.setFont (FrontPanel::panelFont (8.5f, false));
     FrontPanel::paintEngraved (g, "QUICK SYSEX  (clic : modele, xx = slider)", quickLcd.withHeight (11).translated (0, -16).toFloat(),
                                juce::Justification::centredLeft, text.withAlpha (0.8f));
-    FrontPanel::paintLcdWindow (g, quickLcd.toFloat());
+    FrontPanel::paintLcdWindow (g, quickLcd.toFloat().reduced (5.0f, 4.0f));
 
     const bool valid = ! parseQuickTemplate().empty();
     g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));

@@ -124,7 +124,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
         b.setClickingTogglesState (true);
         b.setToggleState (true, juce::dontSendNotification);
         b.setTooltip (tip);
-        b.setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        b.setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
         b.onClick = [this] { filtersChanged(); };
     };
 
@@ -704,8 +704,8 @@ void EditorContent::resized()
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
     // The fold-out keys, MIDI OUT and MANUEL, side by side, centred
     constexpr int keyWidth = 190, outWidth = 100, gap = 12;
-    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 3)
-                       .withSizeKeepingCentre (keyWidth * 4 + outWidth * 2 + gap * 5, toggleHeight - 6);
+    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 4)
+                       .withSizeKeepingCentre (keyWidth * 4 + outWidth * 2 + gap * 5, toggleHeight - 8);
 
     for (auto* b : { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle })
     {

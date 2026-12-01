@@ -43,8 +43,8 @@ public:
             auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.5f, 0.0f);
             const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note] || owner.chordCount[(size_t) note] > 0;
 
-            g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff4f0e4), 0, r.getY(),
-                                                     on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd8d2c2), 0, r.getBottom(), false));
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff2ead4), 0, r.getY(),
+                                                     on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd6c9a8), 0, r.getBottom(), false));
             g.fillRoundedRectangle (r, 3.0f);
             g.setColour (juce::Colours::black.withAlpha (0.55f));
             g.drawRoundedRectangle (r, 3.0f, 0.8f);
@@ -417,7 +417,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     for (auto* b : { &holdButton, &polyButton })
     {
         b->setClickingTogglesState (true);
-        b->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.45f));
+        b->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
     }
 
     holdButton.setTooltip ("HOLD : un clic tient la note, un second clic la relache (pour jouer avec l'aftertouch)");

@@ -45,6 +45,9 @@ public:
     static void paintLcdWindow (juce::Graphics&, juce::Rectangle<float> glass);
     static juce::Colour lcdInk();
     static juce::Colour caseText();
+    static juce::Colour bronze();
+    // A section's italic embossed title and its "VENUS AUDIO" line; consumes them from area.
+    static void paintSectionTitle (juce::Graphics&, const juce::String& title, juce::Rectangle<int>& area);
     static void paintEngraved (juce::Graphics&, const juce::String& text, juce::Rectangle<float> r,
                                juce::Justification, juce::Colour);
 

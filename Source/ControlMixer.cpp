@@ -228,8 +228,8 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
     look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
     look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
-    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff141416));
-    look->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black);
+    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
+    look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
     channelButton.setTooltip ("Canal MIDI des controles");
     channelButton.onClick = [this] { showChannelMenu(); };
@@ -563,11 +563,7 @@ void ControlMixer::paint (juce::Graphics& g)
     const auto text = FrontPanel::caseText();
     auto area = getLocalBounds().reduced (24, 8);
 
-    g.setFont (FrontPanel::panelFont (17.0f));
-    FrontPanel::paintEngraved (g, "MIXEUR", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, text);
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
-                               juce::Justification::centredLeft, text.withAlpha (0.8f));
+    FrontPanel::paintSectionTitle (g, "MIXEUR", area);
 
     g.setFont (FrontPanel::panelFont (8.5f, false));
     auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> over)

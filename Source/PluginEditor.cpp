@@ -545,35 +545,23 @@ void EditorContent::timerCallback()
 
 void EditorContent::paint (juce::Graphics& g)
 {
-    // Below the front panel: a second unit in the same case.
-    g.fillAll (juce::Colour (0xff0c0c0d));
+    // Below the front panel: the fold-out tab strip and each open section,
+    // as separate panels of the same case, with a black gap between them.
+    g.fillAll (juce::Colour (0xff050505));
     auto below = getLocalBounds().withTrimmedTop (FrontPanel::preferredHeight);
 
     if (caseTexture.getWidth() != below.getWidth() || caseTexture.getHeight() != below.getHeight())
         caseTexture = FrontPanel::makeCaseTexture (below.getWidth(), below.getHeight());
 
-    FrontPanel::paintCase (g, below, caseTexture);
-
-    // Grooves between the sections that are open
-    auto groove = [&g, this] (int bottom)
+    // The tab strip: a recessed bronze-edged rail
     {
-        const float y = (float) bottom - 0.5f;
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.drawLine (14.0f, y, (float) getWidth() - 14.0f, y, 1.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.08f));
-        g.drawLine (14.0f, y + 1.0f, (float) getWidth() - 14.0f, y + 1.0f, 1.0f);
-    };
-
-    // a groove under each open section that has another open section below it
-    {
-        const bool open[] = { processor.keyboardVisible, processor.mixerVisible, processor.rpnVisible, processor.monitorVisible };
-        const int bottoms[] = { keyboardArea.getBottom(), mixerArea.getBottom(), rpnArea.getBottom() };
-
-        for (int i = 0; i < 3; ++i)
-            if (open[i])
-                for (int j = i + 1; j < 4; ++j)
-                    if (open[j]) { groove (bottoms[i]); break; }
+        auto strip = below.withHeight (toggleHeight).reduced (0, 1);
+        FrontPanel::paintCase (g, strip, caseTexture);
     }
+
+    for (auto area : { keyboardArea, mixerArea, rpnArea, monitorArea })
+        if (area.getHeight() > 40)
+            FrontPanel::paintCase (g, area.withTrimmedTop (2), caseTexture);
 
     if (! processor.monitorVisible)
         return;
@@ -581,11 +569,7 @@ void EditorContent::paint (juce::Graphics& g)
     auto area = monitorArea.reduced (24, 8);
     const auto caseText = FrontPanel::caseText();
 
-    g.setFont (FrontPanel::panelFont (17.0f));
-    FrontPanel::paintEngraved (g, "MONITEUR MIDI", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, caseText);
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
-                               juce::Justification::centredLeft, caseText.withAlpha (0.8f));
+    FrontPanel::paintSectionTitle (g, "MONITEUR MIDI", area);
     area.removeFromTop (4);
 
     // Status lines, printed like the panel labels

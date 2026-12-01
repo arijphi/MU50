@@ -264,15 +264,25 @@ public:
     {
         auto button = [&g] (juce::Rectangle<float> r, const juce::String& text, bool lit, bool lcd)
         {
+            // Glossy black keys with a bronze outline; the tonic and mode in green, like a small LCD
             r = r.reduced (lcd ? 1.0f : 2.0f, 0.0f);
-            if (lcd)
-                g.setColour (juce::Colour (0xff141416));
+            if (lit)
+                g.setGradientFill (juce::ColourGradient (lcdGreen, 0, r.getY(), lcdGreen.darker (0.3f), 0, r.getBottom(), false));
             else
-                g.setGradientFill (juce::ColourGradient (lit ? lcdGreen : juce::Colour (0xff3c3e44), 0, r.getY(),
-                                                         lit ? lcdGreen.darker (0.3f) : juce::Colour (0xff1c1d21), 0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 3.0f);
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2e2d2a), 0, r.getY(), juce::Colour (0xff080808), 0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 4.0f);
+
+            if (! lit)
+            {
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), 0, r.getY(),
+                                                         juce::Colours::white.withAlpha (0.0f), 0, r.getCentreY(), false));
+                g.fillRoundedRectangle (r.reduced (1.5f, 1.0f).withHeight (r.getHeight() * 0.45f), 3.0f);
+            }
+
             g.setColour (juce::Colours::black);
-            g.drawRoundedRectangle (r, 3.0f, 1.0f);
+            g.drawRoundedRectangle (r.expanded (0.5f), 4.5f, 1.0f);
+            g.setColour (FrontPanel::bronze().withAlpha (0.85f));
+            g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
             g.setColour (lit ? FrontPanel::lcdInk() : lcd ? lcdGreen : FrontPanel::caseText().withAlpha (0.95f));
             g.setFont (FrontPanel::panelFont (10.0f));
             g.drawFittedText (text, r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
@@ -370,8 +380,8 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
     look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
     look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
-    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff141416));
-    look->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black);
+    look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
+    look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
     keys = std::make_unique<Keys> (*this);
     addAndMakeVisible (*keys);
@@ -788,21 +798,17 @@ void MasterKeyboard::paint (juce::Graphics& g)
     const auto text = FrontPanel::caseText();
     auto area = getLocalBounds().reduced (24, 8);
 
-    g.setFont (FrontPanel::panelFont (17.0f));
-    FrontPanel::paintEngraved (g, "CLAVIER MAITRE", area.removeFromTop (24).toFloat(), juce::Justification::centredLeft, text);
+    FrontPanel::paintSectionTitle (g, "CLAVIER MAITRE", area);
 
     if (localOff)
     {
         // Like a warning LED: the keys no longer play the MU50
-        auto badge = juce::Rectangle<float> (190.0f, 10.0f, 210.0f, 18.0f);
+        auto badge = juce::Rectangle<float> (224.0f, 10.0f, 210.0f, 18.0f);
         g.setColour (juce::Colour (0xffe0503c));
         g.fillEllipse (badge.getX(), badge.getCentreY() - 4.0f, 8.0f, 8.0f);
         g.setFont (FrontPanel::panelFont (11.0f));
         g.drawText ("LOCAL OFF (CC122)", badge.withTrimmedLeft (14.0f), juce::Justification::centredLeft);
     }
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    FrontPanel::paintEngraved (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat(),
-                               juce::Justification::centredLeft, text.withAlpha (0.8f));
 
     // Labels over the controls
     g.setFont (FrontPanel::panelFont (8.5f, false));

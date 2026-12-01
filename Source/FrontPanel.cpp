@@ -5,10 +5,15 @@
 namespace
 {
     // Colours taken from photos of the real unit.
-    const juce::Colour bodyText     { 0xffe8e8e8 };
+    const juce::Colour bodyText     { 0xffe9dfc8 };   // warm ivory printing
+    const juce::Colour caseBase     { 0xff2b2926 };   // near-black brushed metal
+    const juce::Colour plateBase    { 0xffdcc086 };   // champagne gold plate
+    const juce::Colour bronzeHi     { 0xffe2c38a };
+    const juce::Colour bronzeMid    { 0xffa67f4a };
+    const juce::Colour bronzeLo     { 0xff4e3519 };
     const juce::Colour plateText    { 0xff2a2620 };
-    const juce::Colour lcdGlow      { 0xffc4ec5a };
-    const juce::Colour lcdEdge      { 0xff86b32c };
+    const juce::Colour lcdGlow      { 0xffd2f54a };
+    const juce::Colour lcdEdge      { 0xff7aa51c };
     const juce::Colour ink          { 0xff15210a };
 
     juce::Font sans (float h, bool bold = true)
@@ -131,10 +136,12 @@ namespace
     {
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.fillEllipse (cx - r - 1.0f, cy - r, 2 * r + 2.0f, 2 * r + 2.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb8b8bc), cx - r * 0.5f, cy - r,
-                                                 juce::Colour (0xff3c3c40), cx + r * 0.5f, cy + r, false));
+        g.setGradientFill (juce::ColourGradient (bronzeHi, cx - r * 0.5f, cy - r,
+                                                 bronzeLo, cx + r * 0.5f, cy + r, false));
         g.fillEllipse (cx - r, cy - r, 2 * r, 2 * r);
-        g.setColour (juce::Colour (0xff1a1a1c));
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.drawEllipse (cx - r + 0.8f, cy - r + 0.8f, 2 * r - 1.6f, 2 * r - 1.6f, 0.6f);
+        g.setColour (juce::Colour (0xff22180c));
         const auto t = juce::AffineTransform::rotation (angle, cx, cy);
         juce::Path slot;
         slot.addRectangle (cx - r * 0.7f, cy - 0.8f, r * 1.4f, 1.6f);
@@ -326,37 +333,100 @@ namespace
 
         void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) override
         {
+            // Glossy black key with a thin bronze outline
             auto r = b.getLocalBounds().toFloat().reduced (1.5f);
-            softShadow (g, r, 4.0f, 2.0f, 0.8f, 1.0f);
+            softShadow (g, r, 4.0f, 2.0f, 0.9f, 1.5f);
             const bool latched = b.getClickingTogglesState() && b.getToggleState();
             const bool in = down || latched;   // a latched toggle stays pushed in
-            g.setGradientFill (juce::ColourGradient (in ? juce::Colour (0xff141416) : juce::Colour (over ? 0xff3a3a40 : 0xff303035),
-                                                     0, r.getY(), in ? juce::Colour (0xff26262a) : juce::Colour (0xff121214),
-                                                     0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 4.0f);
-            g.setColour (juce::Colours::white.withAlpha (in ? 0.05f : 0.12f));
-            g.drawLine (r.getX() + 4, r.getY() + 0.8f, r.getRight() - 4, r.getY() + 0.8f, 1.0f);
-            g.setColour (juce::Colours::black);
-            g.drawRoundedRectangle (r, 4.0f, 1.0f);
 
-            // Toggles carry a small LED, lit in the LCD's green when ON.
+            g.setGradientFill (juce::ColourGradient (in ? juce::Colour (0xff121212) : juce::Colour (over ? 0xff3a3936 : 0xff2e2d2a),
+                                                     0, r.getY(), in ? juce::Colour (0xff1e1d1b) : juce::Colour (0xff080808),
+                                                     0, r.getBottom(), false));
+            g.fillRoundedRectangle (r, 5.0f);
+
+            // gloss on the upper half
+            if (! in)
+            {
+                auto gloss = r.reduced (2.0f, 1.5f).withHeight (r.getHeight() * 0.45f);
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.20f), 0, gloss.getY(),
+                                                         juce::Colours::white.withAlpha (0.02f), 0, gloss.getBottom(), false));
+                g.fillRoundedRectangle (gloss, 4.0f);
+            }
+
+            g.setColour (juce::Colours::black);
+            g.drawRoundedRectangle (r.expanded (0.6f), 5.5f, 1.0f);
+            g.setGradientFill (juce::ColourGradient (bronzeHi.withAlpha (in ? 0.5f : 0.85f), 0, r.getY(),
+                                                     bronzeLo.withAlpha (0.9f), 0, r.getBottom(), false));
+            g.drawRoundedRectangle (r.reduced (0.4f), 5.0f, 0.9f);
+
+            // Toggles carry a round LED, lit lime with a halo when ON.
             if (b.getClickingTogglesState())
             {
-                const juce::Rectangle<float> led (r.getX() + 6.0f, r.getCentreY() - 2.5f, 5.0f, 5.0f);
+                const juce::Rectangle<float> led (r.getX() + 7.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.8f));
+                g.fillEllipse (led.expanded (1.2f));
+
                 if (latched)
                 {
-                    g.setColour (juce::Colour (0xffa8d84a).withAlpha (0.35f));
-                    g.fillEllipse (led.expanded (2.5f));
-                    g.setColour (juce::Colour (0xffc8f060));
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc8f040).withAlpha (0.55f), led.getCentreX(), led.getCentreY(),
+                                                             juce::Colour (0x00c8f040), led.getCentreX() + 8.0f, led.getCentreY(), true));
+                    g.fillEllipse (led.expanded (5.0f));
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4ffc0), led.getCentreX() - 1.0f, led.getCentreY() - 1.5f,
+                                                             juce::Colour (0xff8cc81e), led.getCentreX(), led.getBottom(), true));
                 }
                 else
                 {
-                    g.setColour (juce::Colour (0xff1e2a14));
+                    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a4628), led.getCentreX() - 1.0f, led.getCentreY() - 1.5f,
+                                                             juce::Colour (0xff141a0c), led.getCentreX(), led.getBottom(), true));
                 }
                 g.fillEllipse (led);
-                g.setColour (juce::Colours::black.withAlpha (0.6f));
-                g.drawEllipse (led, 0.6f);
+                g.setColour (juce::Colours::white.withAlpha (latched ? 0.7f : 0.15f));
+                g.fillEllipse (led.getX() + 1.8f, led.getY() + 1.2f, 2.2f, 1.6f);
             }
+        }
+
+        void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float minPos, float maxPos,
+                               juce::Slider::SliderStyle style, juce::Slider& s) override
+        {
+            if (style != juce::Slider::LinearHorizontal && style != juce::Slider::LinearVertical)
+            {
+                LookAndFeel_V4::drawLinearSlider (g, x, y, w, h, pos, minPos, maxPos, style, s);
+                return;
+            }
+
+            // Black slot, glowing lime track, small pearl ball
+            const bool horizontal = style == juce::Slider::LinearHorizontal;
+            const auto area = juce::Rectangle<int> (x, y, w, h).toFloat();
+            const float thick = 5.0f;
+            const auto slot = horizontal ? juce::Rectangle<float> (area.getX(), area.getCentreY() - thick * 0.5f, area.getWidth(), thick)
+                                         : juce::Rectangle<float> (area.getCentreX() - thick * 0.5f, area.getY(), thick, area.getHeight());
+
+            g.setColour (juce::Colours::black);
+            g.fillRoundedRectangle (slot.expanded (1.0f), thick * 0.5f + 1.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            g.drawRoundedRectangle (slot.expanded (1.5f).translated (0.0f, 0.5f), thick * 0.5f + 1.5f, 0.6f);
+
+            const auto fill = horizontal ? slot.withRight (pos) : slot.withTop (pos);
+            const auto lime = s.findColour (juce::Slider::trackColourId).withAlpha (1.0f);
+
+            if (fill.getWidth() > 0.5f && fill.getHeight() > 0.5f)
+            {
+                g.setColour (lime.withAlpha (0.18f));
+                g.fillRoundedRectangle (fill.expanded (3.0f), thick);
+                g.setGradientFill (horizontal ? juce::ColourGradient (lime.brighter (0.3f), 0, fill.getY(), lime.darker (0.3f), 0, fill.getBottom(), false)
+                                              : juce::ColourGradient (lime.brighter (0.3f), fill.getX(), 0, lime.darker (0.3f), fill.getRight(), 0, false));
+                g.fillRoundedRectangle (fill.reduced (0.5f), thick * 0.5f);
+            }
+
+            const float r = 7.0f;
+            const auto c = horizontal ? juce::Point<float> (pos, slot.getCentreY()) : juce::Point<float> (slot.getCentreX(), pos);
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillEllipse (c.x - r + 0.5f, c.y - r + 1.8f, 2 * r, 2 * r);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffffffff), c.x - r * 0.35f, c.y - r * 0.45f,
+                                                     juce::Colour (0xff9a968c), c.x + r * 0.6f, c.y + r, true));
+            g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.drawEllipse (c.x - r, c.y - r, 2 * r, 2 * r, 0.7f);
         }
 
         juce::Font getPopupMenuFont() override
@@ -402,13 +472,14 @@ public:
         auto cap = r.translated (0.0f, down ? 1.0f : 0.0f);
 
         // Side of the cap
-        g.setColour (grey ? juce::Colour (0xff6c6a64) : juce::Colour (0xff050506));
+        g.setColour (grey ? juce::Colour (0xff1a1816) : juce::Colour (0xff050506));
         g.fillEllipse (cap.translated (0.0f, 1.2f));
 
         // Top of the cap: soft rubber with a dome-shaped light
-        juce::Colour hi  = grey ? juce::Colour (0xffd6d3cb) : juce::Colour (0xff4a4a50);
-        juce::Colour mid = grey ? juce::Colour (0xffa9a69e) : juce::Colour (0xff26262a);
-        juce::Colour lo  = grey ? juce::Colour (0xff85827a) : juce::Colour (0xff101012);
+        // (plate buttons: dark gunmetal on the champagne plate)
+        juce::Colour hi  = grey ? juce::Colour (0xff6a6660) : juce::Colour (0xff4a4a50);
+        juce::Colour mid = grey ? juce::Colour (0xff34312d) : juce::Colour (0xff26262a);
+        juce::Colour lo  = grey ? juce::Colour (0xff141210) : juce::Colour (0xff101012);
 
         if (down)
         {
@@ -626,8 +697,8 @@ void FrontPanel::resized()
 
     if (bodyTexture.getWidth() != getWidth() || bodyTexture.getHeight() != getHeight())
     {
-        bodyTexture  = makeBrushed (getWidth(), getHeight(), juce::Colour (0xff585a61), 0.055f, 1);
-        plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), juce::Colour (0xffeee5ca), 0.035f, 2);
+        bodyTexture  = makeBrushed (getWidth(), getHeight(), caseBase, 0.075f, 1);
+        plateTexture = makeBrushed (plateBounds.getWidth(), plateBounds.getHeight(), plateBase, 0.07f, 2);
     }
     lcdBounds   = { 244, 42, 420, 150 };
     dotBounds   = { lcdBounds.getX() + 12, lcdBounds.getY() + 10, dotsWide * 3, dotsHigh * 3 };
@@ -1362,15 +1433,24 @@ void FrontPanel::paintPlate (juce::Graphics& g)
         if (plateTexture.isValid())
             g.drawImageAt (plateTexture, plateBounds.getX(), plateBounds.getY());
 
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f), 0, plate.getY(),
-                                                 juce::Colour (0xff6a5a38).withAlpha (0.10f), 0, plate.getBottom(), false));
+        juce::ColourGradient sheen (juce::Colours::white.withAlpha (0.30f), 0, plate.getY(),
+                                    juce::Colour (0xff5a4220).withAlpha (0.28f), 0, plate.getBottom(), false);
+        sheen.addColour (0.35, juce::Colours::white.withAlpha (0.06f));
+        g.setGradientFill (sheen);
+        g.fillRect (plate);
+
+        // warm shading towards the ends
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, plate.getCentreX(), plate.getCentreY(),
+                                                 juce::Colour (0xff3a2810).withAlpha (0.25f), plate.getX(), plate.getCentreY(), true));
         g.fillRect (plate);
     }
 
     // bevel
-    g.setColour (juce::Colours::white.withAlpha (0.7f));
-    g.drawLine (plate.getX() + 3, plate.getY() + 0.8f, plate.getRight() - 3, plate.getY() + 0.8f, 1.0f);
-    g.setColour (juce::Colour (0xff4e4636));
+    g.setColour (juce::Colours::white.withAlpha (0.75f));
+    g.drawLine (plate.getX() + 3, plate.getY() + 1.0f, plate.getRight() - 3, plate.getY() + 1.0f, 1.2f);
+    g.setColour (juce::Colour (0xff7a5c30).withAlpha (0.8f));
+    g.drawLine (plate.getX() + 3, plate.getBottom() - 1.0f, plate.getRight() - 3, plate.getBottom() - 1.0f, 1.2f);
+    g.setColour (juce::Colour (0xff3a2a14));
     g.drawRoundedRectangle (plate, 3.0f, 1.0f);
 
     // "TONE GENERATOR  MU50" header, MU50 in slanted outline letters
@@ -1402,8 +1482,14 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     // "GM" and "XG" badges (our own drawing, not the official logos)
     auto badge = [&g] (juce::Rectangle<float> r, const juce::String& big, const juce::String& small)
     {
+        softShadow (g, r, 3.0f, 2.0f, 0.7f, 1.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff6ead0), 0, r.getY(), juce::Colour (0xffc9ad78), 0, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.8f));
+        g.drawLine (r.getX() + 3, r.getY() + 1.0f, r.getRight() - 3, r.getY() + 1.0f, 1.0f);
+        g.setColour (juce::Colour (0xff5a4224));
+        g.drawRoundedRectangle (r, 3.0f, 1.0f);
         g.setColour (plateText);
-        g.drawRoundedRectangle (r, 3.0f, 1.3f);
         g.setFont (sans (15.0f));
         g.drawText (big, r.withTrimmedBottom (small.isNotEmpty() ? 7.0f : 0.0f), juce::Justification::centred);
 
@@ -1634,8 +1720,8 @@ void FrontPanel::paintLcd (juce::Graphics& g)
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff050504), 0, bezel.getY() - 6.0f,
                                              juce::Colour (0xff2a2a26), 0, bezel.getBottom() + 6.0f, false));
     g.fillRoundedRectangle (bezel.expanded (6.0f), 5.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.5f));
-    g.drawLine (bezel.getX() - 4.0f, bezel.getBottom() + 6.6f, bezel.getRight() + 4.0f, bezel.getBottom() + 6.6f, 0.8f);
+    g.setGradientFill (juce::ColourGradient (bronzeLo, 0, bezel.getY() - 7.0f, bronzeHi, 0, bezel.getBottom() + 7.0f, false));
+    g.drawRoundedRectangle (bezel.expanded (6.5f), 5.5f, 1.2f);
 
     if (! shownPowered)
     {
@@ -1911,6 +1997,16 @@ void FrontPanel::paintCase (juce::Graphics& g, juce::Rectangle<int> bounds, cons
         g.drawLine (body.getX() + 8, body.getY() + 1.5f, body.getRight() - 8, body.getY() + 1.5f, 1.0f);
     }
 
+    // thin warm bronze bevel around each section
+    {
+        auto rim = body.reduced (1.2f);
+        juce::ColourGradient bronze (bronzeHi.withAlpha (0.95f), 0, rim.getY(), bronzeLo, 0, rim.getBottom(), false);
+        bronze.addColour (0.08, bronzeMid);
+        bronze.addColour (0.5, bronzeMid.darker (0.35f));
+        g.setGradientFill (bronze);
+        g.drawRoundedRectangle (rim, 6.0f, 2.2f);
+    }
+
     g.setColour (juce::Colours::black);
     g.drawRoundedRectangle (body, 6.0f, 1.5f);
 
@@ -1938,7 +2034,7 @@ juce::Font FrontPanel::panelFont (float height, bool bold) { return sans (height
 //==============================================================================
 juce::Image FrontPanel::makeCaseTexture (int width, int height)
 {
-    return makeBrushed (width, height, juce::Colour (0xff585a61), 0.055f, 1);
+    return makeBrushed (width, height, caseBase, 0.075f, 1);
 }
 
 void FrontPanel::paintCaseShading (juce::Graphics& g, juce::Rectangle<float> area)
@@ -1961,21 +2057,54 @@ void FrontPanel::paintLcdWindow (juce::Graphics& g, juce::Rectangle<float> glass
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff050504), 0, glass.getY() - 6.0f,
                                              juce::Colour (0xff2a2a26), 0, glass.getBottom() + 6.0f, false));
     g.fillRoundedRectangle (glass.expanded (6.0f), 5.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.25f));
-    g.drawLine (glass.getX() - 4.0f, glass.getBottom() + 6.6f, glass.getRight() - 4.0f, glass.getBottom() + 6.6f, 0.8f);
+    g.setGradientFill (juce::ColourGradient (bronzeLo, 0, glass.getY() - 7.0f, bronzeHi, 0, glass.getBottom() + 7.0f, false));
+    g.drawRoundedRectangle (glass.expanded (6.5f), 5.5f, 1.2f);
 
     g.setGradientFill (juce::ColourGradient (lcdGlow, glass.getCentreX(), glass.getCentreY(),
                                              lcdEdge, glass.getX(), glass.getY(), true));
     g.fillRect (glass);
 
-    // faint dot-matrix grain
-    g.setColour (ink.withAlpha (0.035f));
+    // faint dot-matrix grid
+    g.setColour (ink.withAlpha (0.045f));
 
     for (float y = glass.getY() + 1.0f; y < glass.getBottom(); y += 3.0f)
         g.fillRect (glass.getX(), y, glass.getWidth(), 0.6f);
+    for (float x = glass.getX() + 1.0f; x < glass.getRight(); x += 3.0f)
+        g.fillRect (x, glass.getY(), 0.6f, glass.getHeight());
+
+    // inner shadow along the top edge of the glass
+    g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.3f), 0, glass.getY(),
+                                             juce::Colours::transparentBlack, 0, glass.getY() + 10.0f, false));
+    g.fillRect (glass.withHeight (10.0f));
 }
 
 juce::Colour FrontPanel::lcdInk()   { return ink; }
+juce::Colour FrontPanel::bronze()   { return bronzeMid; }
+
+void FrontPanel::paintSectionTitle (juce::Graphics& g, const juce::String& title, juce::Rectangle<int>& area)
+{
+    // Italic title, embossed: a dark shadow, then a silver-to-bronze fill.
+    auto row = area.removeFromTop (24).toFloat();
+    juce::GlyphArrangement ga;
+    ga.addLineOfText (juce::Font (juce::FontOptions (19.0f, juce::Font::bold | juce::Font::italic)), title,
+                      row.getX() + 2.0f, row.getCentreY() + 7.0f);
+    juce::Path p;
+    ga.createPath (p);
+
+    g.setColour (juce::Colours::black.withAlpha (0.85f));
+    g.fillPath (p, juce::AffineTransform::translation (0.0f, 1.5f));
+    const auto b = p.getBounds();
+    juce::ColourGradient fill (juce::Colour (0xfff6f2ea), 0, b.getY(), juce::Colour (0xffb08a58), 0, b.getBottom(), false);
+    fill.addColour (0.55, juce::Colour (0xffd8ccb8));
+    g.setGradientFill (fill);
+    g.fillPath (p);
+    g.setColour (juce::Colours::white.withAlpha (0.25f));
+    g.strokePath (p, juce::PathStrokeType (0.4f));
+
+    g.setFont (sans (8.5f, false));
+    engravedText (g, "VENUS AUDIO  -  TECHNOLOGY COLLEGE EDITION", area.removeFromTop (12).toFloat().withTrimmedLeft (2.0f),
+                  juce::Justification::centredLeft, bodyText.withAlpha (0.85f), true);
+}
 juce::Colour FrontPanel::caseText() { return bodyText; }
 
 void FrontPanel::paintEngraved (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> r,

@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Nouveau graphisme (1.3.0)
+
+Boîtier en métal brossé presque noir, chaque volet dans son propre panneau avec un biseau et des vis bronze, plaque champagne, écrans LCD plus vifs avec un cadre bronze, titres en italique embossés, boutons noirs brillants à liseré bronze et LED ronde, curseurs à piste verte lumineuse et bille nacrée. La disposition et les commandes ne changent pas.
+
 ## Accords par degrés (1.2.0)
 
 Au-dessus du clavier maître, la mémoire d'accords est remplacée par les sept accords d'une gamme : on choisit la tonalité et le mode (ionien, dorien, phrygien, lydien, mixolydien, éolien, locrien, mineur harmonique, mineur mélodique), en 3 sons ou 4 sons, et chaque touche joue l'accord du degré (I à VII) avec sa qualité et son nom (Do dorien, 4 sons : Cm7 Dm7 Ebmaj7 F7 Gm7 Am7b5 Bbmaj7).

@@ -594,7 +594,7 @@ void ControlMixer::paint (juce::Graphics& g)
     g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));
     g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold)));
     g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String (quick14Button.getToggleState() ? "14 bits : il faut deux xx" : "modele invalide : F0 ... xx ... F7"),
-                      quickLcd.reduced (6, 2), juce::Justification::centredLeft, 1, 0.8f);
+                      quickLcd.reduced (12, 2), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void ControlMixer::resized()

@@ -25,6 +25,7 @@ Boîtier en métal brossé presque noir, chaque volet dans son propre panneau av
 - 1.3.1 : métal brossé plus régulier et plus neutre, boutons de la plaque nacrés, LCD vert jusqu'aux bords, touches ivoire, LED qui ne touchent plus le texte, libellés éteints plus lisibles, petits chevauchements corrigés (Quick SysEx, GM/XG, onglets).
 - 1.3.2 : texte du Quick SysEx décollé du bord de l'écran.
 - 1.3.3 : les réglages des volets (affectations CC et canal du MIXEUR, canaux et batteries du volet RPN / NRPN, canal, vélocité, octave et POLY du clavier, filtres du moniteur) ne sont plus perdus quand on ferme la fenêtre, et sont gardés avec le projet ; lecture sûre de ces réglages quand Logic recharge un projet.
+- 1.3.4 : un projet enregistré avec une version plus ancienne, rechargé fenêtre ouverte, remet les volets à leurs réglages d'origine au lieu de garder ceux du projet précédent.
 
 ## Accords par degrés (1.2.0)
 

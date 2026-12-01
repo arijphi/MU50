@@ -228,15 +228,16 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
 
     using U = MU50EmuProcessor;
     uiLinks = {
-        { U::chordScale, [this] { return keyboard.getChordsState(); }, [this] (const juce::String& t) { keyboard.setChordsState (t); }, {} },
-        { U::quickSysex, [this] { return mixer.getQuickState(); },     [this] (const juce::String& t) { if (t.isNotEmpty()) mixer.setQuickState (t); }, {} },
-        { U::keyboardUi, [this] { return keyboard.getUiState(); },     [this] (const juce::String& t) { keyboard.setUiState (t); }, {} },
-        { U::mixerUi,    [this] { return mixer.getUiState(); },        [this] (const juce::String& t) { mixer.setUiState (t); }, {} },
-        { U::rpnUi,      [this] { return rpn.getUiState(); },          [this] (const juce::String& t) { rpn.setUiState (t); }, {} },
-        { U::monitorUi,  [this] { return getMonitorUiState(); },       [this] (const juce::String& t) { setMonitorUiState (t); }, {} } };
+        { U::chordScale, [this] { return keyboard.getChordsState(); }, [this] (const juce::String& t) { keyboard.setChordsState (t); }, {}, {} },
+        { U::quickSysex, [this] { return mixer.getQuickState(); },     [this] (const juce::String& t) { if (t.isNotEmpty()) mixer.setQuickState (t); }, {}, {} },
+        { U::keyboardUi, [this] { return keyboard.getUiState(); },     [this] (const juce::String& t) { keyboard.setUiState (t); }, {}, {} },
+        { U::mixerUi,    [this] { return mixer.getUiState(); },        [this] (const juce::String& t) { mixer.setUiState (t); }, {}, {} },
+        { U::rpnUi,      [this] { return rpn.getUiState(); },          [this] (const juce::String& t) { rpn.setUiState (t); }, {}, {} },
+        { U::monitorUi,  [this] { return getMonitorUiState(); },       [this] (const juce::String& t) { setMonitorUiState (t); }, {}, {} } };
 
     for (auto& l : uiLinks)
     {
+        l.defaults = l.get();
         l.shown = processor.getUiText (l.which);
         if (l.shown.isNotEmpty() || l.which == U::chordScale)
             l.set (l.shown);
@@ -314,7 +315,7 @@ void EditorContent::syncUi()
         if (saved != l.shown)
         {
             l.shown = saved;
-            l.set (saved);
+            l.set (saved.isNotEmpty() ? saved : l.defaults);   // an older project: the defaults
         }
 
         // A setting changed on screen: kept in the processor

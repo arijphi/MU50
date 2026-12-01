@@ -67,6 +67,7 @@ private:
         std::function<juce::String()> get;
         std::function<void (const juce::String&)> set;
         juce::String shown;
+        juce::String defaults;   // the panel's own settings, for a project saved without them
     };
     std::vector<UiLink> uiLinks;
     void syncUi();

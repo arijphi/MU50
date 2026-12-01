@@ -1,11 +1,14 @@
 cmake_minimum_required(VERSION 3.22)
 
+# Universal (Apple silicon and Intel): must be set before project(), and forced
+# so that an existing build folder with an empty value picks it up.
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
+
 project(MU50Emu VERSION 1.3.4)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
-set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 
 include(FetchContent)
 FetchContent_Declare(
@@ -48,7 +51,9 @@ juce_add_plugin(MU50Emu
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
-    COPY_PLUGIN_AFTER_BUILD TRUE)
+    # No automatic install: JUCE would delete the installed plugin for good.
+    # Install by hand (old copy to the Trash first).
+    COPY_PLUGIN_AFTER_BUILD FALSE)
 
 target_sources(MU50Emu PRIVATE
     Source/PluginProcessor.cpp

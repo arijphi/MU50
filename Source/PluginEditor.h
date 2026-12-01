@@ -58,7 +58,20 @@ private:
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
     juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
-    juce::String shownChords, shownQuick;   // the processor's values the panels show
+    // The panels' settings, kept in the processor (saved with the project, and
+    // still there when the window is reopened). shown: the processor's text
+    // the panel shows; a recall changes the processor's text, the panel follows.
+    struct UiLink
+    {
+        MU50EmuProcessor::UiText which;
+        std::function<juce::String()> get;
+        std::function<void (const juce::String&)> set;
+        juce::String shown;
+    };
+    std::vector<UiLink> uiLinks;
+    void syncUi();
+    juce::String getMonitorUiState() const;
+    void setMonitorUiState (const juce::String&);
     juce::TextButton monitorToggle, keyboardToggle, mixerToggle, rpnToggle, midiOutButton, manualButton;
     MasterKeyboard keyboard;
     ControlMixer mixer;

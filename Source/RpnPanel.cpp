@@ -231,6 +231,44 @@ void RpnPanel::sendSequence (int ch, bool nrpn, int msb, int lsb, int value)
     repaint();
 }
 
+juce::String RpnPanel::getUiState() const
+{
+    // "channel,drumChannel,rpnNull;param:note,param:note..."
+    juce::StringArray strips;
+    for (const auto& d : drums)
+        strips.add (juce::String (d->param) + ":" + juce::String (d->note));
+    return juce::String (channel) + "," + juce::String (drumChannel) + "," + (nullButton.getToggleState() ? "1" : "0")
+         + ";" + strips.joinIntoString (",");
+}
+
+void RpnPanel::setUiState (const juce::String& text)
+{
+    const auto parts = juce::StringArray::fromTokens (text, ";", "");
+    if (parts.size() != 2)
+        return;
+
+    const auto head = juce::StringArray::fromTokens (parts[0], ",", "");
+    if (head.size() == 3)
+    {
+        channel = juce::jlimit (0, 15, head[0].getIntValue());
+        drumChannel = juce::jlimit (0, 15, head[1].getIntValue());
+        nullButton.setToggleState (head[2].getIntValue() != 0, juce::dontSendNotification);
+    }
+
+    const auto strips = juce::StringArray::fromTokens (parts[1], ",", "");
+    for (size_t i = 0; i < drums.size() && (int) i < strips.size(); ++i)
+    {
+        const auto pn = juce::StringArray::fromTokens (strips[(int) i], ":", "");
+        if (pn.size() == 2)
+        {
+            drums[i]->param = juce::jlimit (0, (int) drumParams().size() - 1, pn[0].getIntValue());
+            drums[i]->note = juce::jlimit (0, 127, pn[1].getIntValue());
+        }
+    }
+
+    updateLabels();
+}
+
 void RpnPanel::updateLabels()
 {
     channelButton.setButtonText ("CANAL " + juce::String (channel + 1));

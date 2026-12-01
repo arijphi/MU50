@@ -382,6 +382,30 @@ void ControlMixer::setQuickState (const juce::String& state)
     updateQuickMode();
 }
 
+juce::String ControlMixer::getUiState() const
+{
+    // "channel;cc,cc,cc..." (the controls in their order)
+    juce::StringArray ccs;
+    for (const auto& a : assignables)
+        ccs.add (juce::String (a->cc));
+    return juce::String (channel) + ";" + ccs.joinIntoString (",");
+}
+
+void ControlMixer::setUiState (const juce::String& text)
+{
+    const auto parts = juce::StringArray::fromTokens (text, ";", "");
+    if (parts.size() != 2)
+        return;
+
+    channel = juce::jlimit (0, 15, parts[0].getIntValue());
+    const auto ccs = juce::StringArray::fromTokens (parts[1], ",", "");
+
+    for (size_t i = 0; i < assignables.size() && (int) i < ccs.size(); ++i)
+        assignables[i]->cc = juce::jlimit (0, 127, ccs[(int) i].getIntValue());
+
+    updateLabels();
+}
+
 juce::String ControlMixer::getQuickState() const
 {
     return (quick14Button.getToggleState() ? "14|" : "") + quickTemplate;

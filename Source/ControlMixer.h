@@ -31,6 +31,9 @@ public:
     // through the effect types. Saved as "14|template" when 14 bits is on.
     void setQuickState (const juce::String&);
     juce::String getQuickState() const;
+    // The panel's settings as text, saved with the project ("" = keep the current ones).
+    juce::String getUiState() const;
+    void setUiState (const juce::String&);
     std::function<void (const juce::String&)> onQuickStateChanged;
 
     void mouseDown (const juce::MouseEvent&) override;

@@ -46,6 +46,9 @@ public:
     juce::String getChordsState() const;
     void setChordsState (const juce::String&);
     std::function<void()> onChordsChanged;
+    // The panel's settings as text, saved with the project ("" = keep the current ones).
+    juce::String getUiState() const;
+    void setUiState (const juce::String&);
 
     // For tests: the notes of a degree (0-6) and its chord symbol ("Dm7").
     std::vector<int> degreeNotes (int degree) const;

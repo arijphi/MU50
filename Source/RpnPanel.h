@@ -25,6 +25,9 @@ public:
     void showIncoming (const SysExMonitor::Entry&);
 
     static constexpr int preferredHeight = 250;
+    // The panel's settings as text, saved with the project ("" = keep the current ones).
+    juce::String getUiState() const;
+    void setUiState (const juce::String&);
 
     // Motorised faders: kind 1 = RPN, 2 = NRPN, 3 = drum NRPN (a = parameter,
     // b = note); returns -1 when the value is not known.

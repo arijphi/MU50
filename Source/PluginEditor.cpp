@@ -226,14 +226,24 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     addAndMakeVisible (mixerToggle);
     addChildComponent (mixer);
 
-    keyboard.setChordsState (processor.chordScale);
-    shownChords = processor.chordScale;
-    keyboard.onChordsChanged = [this] { processor.chordScale = shownChords = keyboard.getChordsState(); };
+    using U = MU50EmuProcessor;
+    uiLinks = {
+        { U::chordScale, [this] { return keyboard.getChordsState(); }, [this] (const juce::String& t) { keyboard.setChordsState (t); }, {} },
+        { U::quickSysex, [this] { return mixer.getQuickState(); },     [this] (const juce::String& t) { if (t.isNotEmpty()) mixer.setQuickState (t); }, {} },
+        { U::keyboardUi, [this] { return keyboard.getUiState(); },     [this] (const juce::String& t) { keyboard.setUiState (t); }, {} },
+        { U::mixerUi,    [this] { return mixer.getUiState(); },        [this] (const juce::String& t) { mixer.setUiState (t); }, {} },
+        { U::rpnUi,      [this] { return rpn.getUiState(); },          [this] (const juce::String& t) { rpn.setUiState (t); }, {} },
+        { U::monitorUi,  [this] { return getMonitorUiState(); },       [this] (const juce::String& t) { setMonitorUiState (t); }, {} } };
 
-    if (processor.quickSysexTemplate.isNotEmpty())
-        mixer.setQuickState (processor.quickSysexTemplate);
-    shownQuick = processor.quickSysexTemplate;
-    mixer.onQuickStateChanged = [this] (const juce::String& t) { processor.quickSysexTemplate = shownQuick = t; };
+    for (auto& l : uiLinks)
+    {
+        l.shown = processor.getUiText (l.which);
+        if (l.shown.isNotEmpty() || l.which == U::chordScale)
+            l.set (l.shown);
+    }
+
+    keyboard.onChordsChanged = [this] { syncUi(); };
+    mixer.onQuickStateChanged = [this] (const juce::String&) { syncUi(); };
 
     // Motorised faders: they follow the engine's values
     auto reader = [this] (int kind, int ch, int a, int b) { return readEngineValue (processor.getEngine(), kind, ch, a, b); };
@@ -294,8 +304,57 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     noKeyboard (*this);
 }
 
+void EditorContent::syncUi()
+{
+    for (auto& l : uiLinks)
+    {
+        // A preset or project recalled while the window is open: the panel shows
+        // its settings (else the next change would write the old ones back).
+        const auto saved = processor.getUiText (l.which);
+        if (saved != l.shown)
+        {
+            l.shown = saved;
+            l.set (saved);
+        }
+
+        // A setting changed on screen: kept in the processor
+        const auto now = l.get();
+        if (now != l.shown)
+        {
+            l.shown = now;
+            processor.setUiText (l.which, now);
+        }
+    }
+}
+
+juce::String EditorContent::getMonitorUiState() const
+{
+    // "kinds;sources;channel": the filters, one 0/1 per button
+    juce::String kinds, sources;
+    for (auto* b : kindButtons)   kinds << (b->getToggleState() ? "1" : "0");
+    for (auto* b : sourceButtons) sources << (b->getToggleState() ? "1" : "0");
+    return kinds + ";" + sources + ";" + juce::String (channelFilter);
+}
+
+void EditorContent::setMonitorUiState (const juce::String& text)
+{
+    const auto t = juce::StringArray::fromTokens (text, ";", "");
+    if (t.size() != 3)
+        return;
+
+    for (int i = 0; i < kindButtons.size() && i < t[0].length(); ++i)
+        kindButtons[i]->setToggleState (t[0][i] == '1', juce::dontSendNotification);
+    for (int i = 0; i < sourceButtons.size() && i < t[1].length(); ++i)
+        sourceButtons[i]->setToggleState (t[1][i] == '1', juce::dontSendNotification);
+
+    channelFilter = juce::jlimit (-1, 15, t[2].getIntValue());
+    filtersChanged();
+}
+
 EditorContent::~EditorContent()
 {
+    syncUi();   // a setting changed just before the window closes is kept
+
     for (auto* b : monitorButtons())
         b->setLookAndFeel (nullptr);
 
@@ -455,20 +514,8 @@ void EditorContent::timerCallback()
     const bool idle = processor.audioIdle();
 
 
-    // A preset or project recalled while the window is open: show its chords
-    // and Quick SysEx (else the next change would write the old ones back).
-    if (processor.chordScale != shownChords)
-    {
-        shownChords = processor.chordScale;
-        keyboard.setChordsState (shownChords);
-    }
-
-    if (processor.quickSysexTemplate != shownQuick)
-    {
-        shownQuick = processor.quickSysexTemplate;
-        if (shownQuick.isNotEmpty())
-            mixer.setQuickState (shownQuick);
-    }
+    // The panels' settings to the processor, and a recalled project's to the panels
+    syncUi();
 
     frontPanel.setWarning (idle ? "AUDIO EN PAUSE : SELECTIONNER LA PISTE"
                                 : ! processor.powered.load() ? juce::String()

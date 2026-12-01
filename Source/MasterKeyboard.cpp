@@ -740,6 +740,33 @@ void MasterKeyboard::stopPad()
     pads->repaint();
 }
 
+juce::String MasterKeyboard::getUiState() const
+{
+    // "channel,velocity,lowestNote,poly"
+    return juce::String (channel) + "," + juce::String ((int) velocity.getValue()) + "," + juce::String (lowestNote)
+         + "," + (polyButton.getToggleState() ? "1" : "0");
+}
+
+void MasterKeyboard::setUiState (const juce::String& text)
+{
+    const auto t = juce::StringArray::fromTokens (text, ",", "");
+    if (t.size() != 4)
+        return;
+
+    const int newChannel = juce::jlimit (0, 15, t[0].getIntValue());
+    const int newLowest = juce::jlimit (0, 84, t[2].getIntValue() / 12 * 12);
+
+    if (newChannel != channel || newLowest != lowestNote)
+        releaseAll();   // the notes held end on their own channel and keys
+
+    channel = newChannel;
+    lowestNote = newLowest;
+    velocity.setValue (juce::jlimit (1, 127, t[1].getIntValue()), juce::dontSendNotification);
+    polyButton.setToggleState (t[3].getIntValue() != 0, juce::dontSendNotification);
+    updateLabels();
+    keys->repaint();
+}
+
 juce::String MasterKeyboard::getChordsState() const
 {
     return juce::String (tonic) + "," + juce::String (mode) + "," + (sevenths ? "1" : "0");

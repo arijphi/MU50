@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 
 #include "Mu50Demo.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -88,8 +89,32 @@ public:
     // MIDI OUT (off by default): what the on-screen controls play is also sent
     // to the virtual port "MU50 Out".
     std::atomic<bool> midiOutOn { false };
-    juce::String chordScale;           // CLAVIER MAITRE > degree chords "tonic,mode,sevenths" (empty: C ionian triads)
-    juce::String quickSysexTemplate;   // MIXEUR > Quick SysEx (empty: the default one)
+    // Settings of the window's panels, kept here so that closing the window
+    // or saving the project keeps them. Read and written under a lock: a host
+    // may restore a project from another thread while the window shows them.
+    // Empty text = the panel's defaults.
+    enum UiText { chordScale,      // CLAVIER MAITRE > degree chords "tonic,mode,sevenths"
+                  quickSysex,      // MIXEUR > Quick SysEx
+                  keyboardUi,      // CLAVIER MAITRE: channel, velocity, octave, POLY
+                  mixerUi,         // MIXEUR: channel, CC of each control
+                  rpnUi,           // RPN / NRPN: channels, RPN NUL, drum strips
+                  monitorUi,       // MONITEUR MIDI: filters
+                  numUiTexts };
+    juce::String getUiText (UiText which) const
+    {
+        const juce::SpinLock::ScopedLockType sl (uiTextLock);
+        return uiTexts[(size_t) which];
+    }
+    static const char* uiTextAttribute (int which);   // its attribute in the saved state
+    void setUiText (UiText which, const juce::String& text)
+    {
+        const juce::SpinLock::ScopedLockType sl (uiTextLock);
+        uiTexts[(size_t) which] = text;
+    }
+private:
+    mutable juce::SpinLock uiTextLock;
+    std::array<juce::String, numUiTexts> uiTexts;
+public:
     // Logic may stop calling processBlock (transport stopped, track not
     // selected): the panel, keyboard and mixer messages would then wait,
     // and the screen and the motorised faders would fall back to the old
@@ -128,10 +153,10 @@ public:
     std::atomic<bool> powered { true };
 
     // MIDI monitor under the front panel: folded by default.
-    bool monitorVisible = false;
-    bool keyboardVisible = false;   // master keyboard under the front panel
-    bool mixerVisible = false;      // assignable controls (MIXEUR)
-    bool rpnVisible = false;        // RPN / NRPN faders
+    std::atomic<bool> monitorVisible { false };
+    std::atomic<bool> keyboardVisible { false };   // master keyboard under the front panel
+    std::atomic<bool> mixerVisible { false };      // assignable controls (MIXEUR)
+    std::atomic<bool> rpnVisible { false };        // RPN / NRPN faders
 
     // Window zoom chosen from its corner (1 = native size).
     float uiScale = 1.0f;

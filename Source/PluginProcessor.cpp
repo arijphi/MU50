@@ -472,6 +472,12 @@ std::vector<std::vector<juce::uint8>> MU50EmuProcessor::buildSetupMessages() con
     return out;
 }
 
+const char* MU50EmuProcessor::uiTextAttribute (int i)
+{
+    static const char* const names[numUiTexts] = { "chordScale", "quickSysex", "keyboardUi", "mixerUi", "rpnUi", "monitorUi" };
+    return names[juce::jlimit (0, (int) numUiTexts - 1, i)];
+}
+
 void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     juce::XmlElement xml ("MU50Emu");
@@ -479,13 +485,13 @@ void MU50EmuProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("outputGain", (double) outputGain.load());
     xml.setAttribute ("inputGain", (double) inputGain.load());
     xml.setAttribute ("powered", powered.load());
-    xml.setAttribute ("monitorVisible", monitorVisible);
-    xml.setAttribute ("keyboardVisible", keyboardVisible);
-    xml.setAttribute ("mixerVisible", mixerVisible);
-    xml.setAttribute ("rpnVisible", rpnVisible);
+    xml.setAttribute ("monitorVisible", monitorVisible.load());
+    xml.setAttribute ("keyboardVisible", keyboardVisible.load());
+    xml.setAttribute ("mixerVisible", mixerVisible.load());
+    xml.setAttribute ("rpnVisible", rpnVisible.load());
     xml.setAttribute ("midiOut", midiOutOn.load());
-    xml.setAttribute ("quickSysex", quickSysexTemplate);
-    xml.setAttribute ("chordScale", chordScale);
+    for (int i = 0; i < numUiTexts; ++i)
+        xml.setAttribute (uiTextAttribute (i), getUiText ((UiText) i));
     xml.setAttribute ("portNumber", portNumber);
     xml.setAttribute ("uiScale", (double) uiScale);
     xml.setAttribute ("deviceNumber", engine.deviceNumber.load());
@@ -561,8 +567,9 @@ void MU50EmuProcessor::setStateInformation (const void* data, int size)
     mixerVisible = xml->getBoolAttribute ("mixerVisible", false);
     rpnVisible = xml->getBoolAttribute ("rpnVisible", false);
     midiOutOn = xml->getBoolAttribute ("midiOut", false);
-    quickSysexTemplate = xml->getStringAttribute ("quickSysex");
-    chordScale = xml->getStringAttribute ("chordScale");   // the older "chords" (chord memory) is gone
+    // (the older "chords" attribute, the chord memory, is gone)
+    for (int i = 0; i < numUiTexts; ++i)
+        setUiText ((UiText) i, xml->getStringAttribute (uiTextAttribute (i)));
 
     // the project's ports: the same name as when it was saved, if it is free
     if (const int savedPort = xml->getIntAttribute ("portNumber", 0); savedPort > 0 && savedPort != portNumber)

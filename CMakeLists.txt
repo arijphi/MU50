@@ -3,12 +3,12 @@ cmake_minimum_required(VERSION 3.22)
 # Universal (Apple silicon and Intel): must be set before project(), and forced
 # so that an existing build folder with an empty value picks it up.
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "" FORCE)
 
 project(MU50Emu VERSION 1.3.4)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 
 include(FetchContent)
 FetchContent_Declare(

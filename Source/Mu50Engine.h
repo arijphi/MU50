@@ -203,7 +203,7 @@ private:
     void updateEffectTypes() noexcept;
     void renderChunk (float* left, float* right, int n) noexcept;
 
-    tsf* synth = nullptr;      // the SoundFont playing now: mainSynth, or gsSynth in TG300B / C/M
+    std::atomic<tsf*> synth { nullptr };   // the SoundFont playing now (read by the UI too): mainSynth, or gsSynth in TG300B / C/M
     tsf* mainSynth = nullptr;
     tsf* gsSynth = nullptr;
     juce::String soundFontName, gsSoundFontName;

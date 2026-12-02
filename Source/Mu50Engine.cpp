@@ -120,8 +120,14 @@ void Mu50Engine::followModeSoundFont() noexcept
         return;
 
     // Cut what the old SoundFont plays, then set every part up again on the new one.
+    // Kill its voices outright: a fast release would leave them frozen in the
+    // old SoundFont, and they would burst out on the next switch back.
+    tsf* old = synth.load();
     for (int p = 0; p < numParts; ++p)
-        tsf_channel_sounds_off_all (synth, p);
+        tsf_channel_sounds_off_all (old, p);
+
+    for (int i = 0; i < old->voiceNum; ++i)
+        old->voices[i].playingPreset = -1;
 
     std::fill (voiceOrigin.begin(), voiceOrigin.end(), nullptr);
     synth = wanted;
@@ -185,7 +191,7 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     }
 
     voiceTemp.assign ((size_t) chunkSize * 2, 0.0f);
-    voiceSends.assign ((size_t) (synth != nullptr ? synth->voiceNum + maxPolyphony * 4 : maxPolyphony * 4), {});
+    voiceSends.assign ((size_t) (synth != nullptr ? synth.load()->voiceNum + maxPolyphony * 4 : maxPolyphony * 4), {});
     voiceRegionStore.assign (voiceSends.size() * sizeof (tsf_region), 0);
     voiceOrigin.assign (voiceSends.size(), nullptr);
     voiceGlideCents.assign (voiceSends.size(), 0.0f);
@@ -381,9 +387,9 @@ void Mu50Engine::renderChunk (float* left, float* right, int n) noexcept
 
     partHasSendCut.fill (false);
 
-    for (int i = 0; i < synth->voiceNum; ++i)
+    for (int i = 0; i < synth.load()->voiceNum; ++i)
     {
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset == -1 || v->playingChannel < 0 || v->playingChannel >= numParts)
             continue;
@@ -616,8 +622,8 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
 
                     // XG pan "random": each note gets its own place in the stereo image.
                     // (Only the channel's pan for new notes: notes already playing stay where they are.)
-                    if (part.pan.load() == 0 && synth->channels != nullptr && p < synth->channels->channelNum)
-                        synth->channels->channels[p].panOffset = randomPan.nextFloat() - 0.5f;
+                    if (part.pan.load() == 0 && synth.load()->channels != nullptr && p < synth.load()->channels->channelNum)
+                        synth.load()->channels->channels[p].panOffset = randomPan.nextFloat() - 0.5f;
 
                     // Remembered even for a muted drum note, so it can still be
                     // chosen on the Drum Setup page by playing it.
@@ -651,7 +657,7 @@ void Mu50Engine::handleChannelMessage (const juce::uint8* data, int size) noexce
                     keyHeld[(size_t) p].set ((size_t) d1);
                     sostenutoDeferred[(size_t) p].reset ((size_t) d1);
                     keyPressure[(size_t) p][(size_t) key] = 0;
-                    const unsigned int firstPlayIndex = synth->voicePlayIndex;
+                    const unsigned int firstPlayIndex = synth.load()->voicePlayIndex;
                     tsf_channel_note_on (synth, p, key, (float) velocity / 127.0f);
 
                     if (part.isDrum())
@@ -1327,20 +1333,20 @@ float Mu50Engine::aftertouchCents (int p, int key) const noexcept
 
 void Mu50Engine::reapplyExtraPitch (int p) noexcept
 {
-    if (synth == nullptr || synth->channels == nullptr || p >= synth->channels->channelNum)
+    if (synth == nullptr || synth.load()->channels == nullptr || p >= synth.load()->channels->channelNum)
         return;
 
-    const auto* c = synth->channels->channels + p;
+    const auto* c = synth.load()->channels->channels + p;
     const float shift = c->pitchWheel == 8192 ? c->tuning
                       : (c->pitchWheel / 16383.0f * c->pitchRange * 2.0f) - c->pitchRange + c->tuning;
 
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceExtraCents.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceExtraCents.size(); ++i)
     {
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p)
         {
-            tsf_voice_calcpitchratio (v, shift, synth->outSampleRate);
+            tsf_voice_calcpitchratio (v, shift, synth.load()->outSampleRate);
             v->pitchInputTimecents += voiceExtraCents[(size_t) i] + aftertouchCents (p, v->playingKey);
         }
     }
@@ -1512,7 +1518,7 @@ juce::String Mu50Engine::getVoiceName (int p) const
 std::vector<int> Mu50Engine::getSoundFontBanks (Bank which) const
 {
     std::vector<int> banks;
-    const auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth;
+    const auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth.load();
 
     if (sf == nullptr)
         return banks;
@@ -1531,7 +1537,7 @@ std::vector<int> Mu50Engine::getSoundFontBanks (Bank which) const
 
 juce::String Mu50Engine::getPresetName (int bank, int program, Bank which) const
 {
-    auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth;
+    auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth.load();
 
     if (sf == nullptr)
         return {};
@@ -1542,15 +1548,15 @@ juce::String Mu50Engine::getPresetName (int bank, int program, Bank which) const
 
 juce::String Mu50Engine::getDrumSoundName (int p, int key) const
 {
-    if (synth == nullptr || synth->channels == nullptr || p >= synth->channels->channelNum)
+    if (synth == nullptr || synth.load()->channels == nullptr || p >= synth.load()->channels->channelNum)
         return {};
 
-    const int index = synth->channels->channels[p].presetIndex;
+    const int index = synth.load()->channels->channels[p].presetIndex;
 
-    if (index < 0 || index >= synth->presetNum)
+    if (index < 0 || index >= synth.load()->presetNum)
         return {};
 
-    const auto& preset = synth->presets[index];
+    const auto& preset = synth.load()->presets[index];
     const auto& table = synth == gsSynth ? gsDrumNames : drumNames;
     const auto it = table.find (preset.bank * 128 + preset.preset);
     return it != table.end() ? it->second[(size_t) (key & 0x7F)] : juce::String();
@@ -1604,9 +1610,9 @@ namespace
 
 void Mu50Engine::startNewVoices (int p, unsigned int firstPlayIndex) noexcept
 {
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
     {
-        const auto* v = synth->voices + i;
+        const auto* v = synth.load()->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
             setupVoice (i, true);
@@ -1618,9 +1624,9 @@ void Mu50Engine::refreshPart (int p) noexcept
     if (synth == nullptr)
         return;
 
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceOrigin.size(); ++i)
     {
-        const auto* v = synth->voices + i;
+        const auto* v = synth.load()->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p && voiceOrigin[(size_t) i] != nullptr)
             setupVoice (i, false);
@@ -1629,7 +1635,7 @@ void Mu50Engine::refreshPart (int p) noexcept
 
 void Mu50Engine::setupVoice (int i, bool newNote) noexcept
 {
-    auto* v = synth->voices + i;
+    auto* v = synth.load()->voices + i;
     auto* copy = reinterpret_cast<tsf_region*> (voiceRegionStore.data()) + i;
 
     if (newNote)
@@ -1806,9 +1812,9 @@ void Mu50Engine::startPortamento (int p, int key, unsigned int firstPlayIndex, b
     const float cents = (float) (from - key) * 100.0f;
     const float step = std::abs (cents) / (seconds * (float) outputSampleRate);
 
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
     {
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
         {
@@ -1822,14 +1828,14 @@ void Mu50Engine::startPortamento (int p, int key, unsigned int firstPlayIndex, b
 
 void Mu50Engine::advancePortamento (int numSamples) noexcept
 {
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceGlideCents.size(); ++i)
     {
         auto& left = voiceGlideCents[(size_t) i];
 
         if (std::abs (left) <= 0.0f)
             continue;
 
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset == -1)
         {
@@ -1859,9 +1865,9 @@ void Mu50Engine::cutDrumNotes (int p, int key) noexcept
     if (group == 0 && ! single)
         return;
 
-    for (int i = 0; i < synth->voiceNum; ++i)
+    for (int i = 0; i < synth.load()->voiceNum; ++i)
     {
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset == -1 || v->playingChannel != p || v->ampenv.segment == TSF_SEGMENT_RELEASE)
             continue;
@@ -1921,9 +1927,9 @@ void Mu50Engine::handleNrpnData (int p, int value) noexcept
 // A voice slot used before by a drum note with its own sends: back to full sends.
 void Mu50Engine::clearVoiceSends (int p, unsigned int firstPlayIndex) noexcept
 {
-    for (int i = 0; i < synth->voiceNum && (size_t) i < voiceSends.size(); ++i)
+    for (int i = 0; i < synth.load()->voiceNum && (size_t) i < voiceSends.size(); ++i)
     {
-        const auto* v = synth->voices + i;
+        const auto* v = synth.load()->voices + i;
 
         if (v->playingPreset != -1 && v->playingChannel == p && v->playIndex >= firstPlayIndex)
         {
@@ -1945,9 +1951,9 @@ void Mu50Engine::applyDrumNote (int p, int key, unsigned int firstPlayIndex) noe
     const int pan = raw (0x04);
     const bool panChanged = pan != 0x40;
 
-    for (int i = 0; i < synth->voiceNum; ++i)
+    for (int i = 0; i < synth.load()->voiceNum; ++i)
     {
-        auto* v = synth->voices + i;
+        auto* v = synth.load()->voices + i;
 
         if (v->playingPreset == -1 || v->playingChannel != p || v->playIndex < firstPlayIndex)
             continue;

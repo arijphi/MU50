@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Changement de banque sans bruit (1.6.2)
+
+Quand on passe de XG à TG300B (ou l'inverse) pendant que des notes sonnent, elles sont maintenant coupées net. Avant, elles restaient figées dans l'autre banque et ressortaient d'un coup, en un petit bruit, au retour dans ce mode.
+
 ## Corrections (1.6.1)
 
 Le manuel liste maintenant les deux banques (XG et GS), même s'il est ouvert en mode TG300B ; avant, il pouvait afficher les sons GS sous le nom de la banque XG. En mode 14 bits, la bulle d'aide des curseurs horizontaux donne la bonne valeur par défaut (8192 au lieu de 64).

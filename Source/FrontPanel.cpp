@@ -489,10 +489,24 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     copyButton.setTooltip ("Copy the MIDI message of the parameter shown");
     copyButton.onClick = [this]
     {
-        const auto hex = panel.getCurrentMessageHex();
+        // Exactly what the screen shows after a double ENTER (the CC or the
+        // Program Change when there is one, else the SysEx); otherwise the
+        // message of the parameter shown.
+        const auto screen = panel.getScreen();
+        auto hex = screen.page == Mu50Panel::Page::sysex ? screen.message : panel.getCurrentMessageHex();
 
-        if (hex.isNotEmpty())
-            juce::SystemClipboard::copyTextToClipboard (hex);
+        if (hex.isEmpty() || hex.startsWith ("("))
+        {
+            copyButton.setButtonText ("None");
+        }
+        else
+        {
+            juce::SystemClipboard::copyTextToClipboard (hex.trim());
+            copyButton.setButtonText ("Copied");
+        }
+
+        juce::Component::SafePointer<FrontPanel> safe (this);
+        juce::Timer::callAfterDelay (1200, [safe] { if (safe != nullptr) safe->copyButton.setButtonText ("Copy"); });
     };
     addAndMakeVisible (copyButton);
 

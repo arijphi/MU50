@@ -11,7 +11,7 @@ namespace
     const char* const sourceLabels[] = { "Logic", "Port", "Panel", "Keys" };
     const char* const sourceTips[] = { "Messages sent by the Logic track", "Messages received on a MIDI port (MU50, IAC...)",
                                        "Messages made by the front panel buttons",
-                                       "Messages played on the master keyboard" };
+                                       "Messages played on the keyboard" };
     const char* const sourceShort[] = { "LOG ", "PORT", "PNL ", "KEYS" };
 
     juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
@@ -201,7 +201,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     keyboardToggle.setLookAndFeel (look.get());
     keyboardToggle.setClickingTogglesState (true);
     keyboardToggle.setToggleState (processor.keyboardVisible, juce::dontSendNotification);
-    keyboardToggle.setTooltip ("Open or close the master keyboard");
+    keyboardToggle.setTooltip ("Open or close the keyboard");
     keyboardToggle.onClick = [this]
     {
         processor.keyboardVisible = keyboardToggle.getToggleState();
@@ -217,7 +217,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     mixerToggle.setLookAndFeel (look.get());
     mixerToggle.setClickingTogglesState (true);
     mixerToggle.setToggleState (processor.mixerVisible, juce::dontSendNotification);
-    mixerToggle.setTooltip ("Open or close the controller mixer");
+    mixerToggle.setTooltip ("Open or close the controllers");
     mixerToggle.onClick = [this]
     {
         processor.mixerVisible = mixerToggle.getToggleState();
@@ -245,6 +245,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
 
     keyboard.onChordsChanged = [this] { syncUi(); };
     mixer.onQuickStateChanged = [this] (const juce::String&) { syncUi(); };
+    mixer.onUiStateChanged = [this] { syncUi(); };
 
     // Motorised faders: they follow the engine's values
     auto reader = [this] (int kind, int ch, int a, int b) { return readEngineValue (processor.getEngine(), kind, ch, a, b); };
@@ -269,7 +270,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     midiOutButton.setClickingTogglesState (true);
     midiOutButton.setToggleState (processor.midiOutOn.load(), juce::dontSendNotification);
     midiOutButton.setTooltip (processor.hasMidiOut()
-        ? "Also sends what the keyboard, the mixer and the RPN / NRPN panel play to the MIDI port \"" + processor.getOutPortName() + "\", "
+        ? "Also sends what the keyboard, the controllers and the RPN / NRPN panel play to the MIDI port \"" + processor.getOutPortName() + "\", "
           "to drive another plugin or a synth. Beware: an armed track in Logic listens to every port."
         : juce::String ("MIDI output port unavailable"));
     midiOutButton.onClick = [this] { processor.midiOutOn = midiOutButton.getToggleState(); };
@@ -392,11 +393,11 @@ void EditorContent::updateSize()
         b->setVisible (show);
 
     const bool showKeys = processor.keyboardVisible;
-    keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "MASTER KEYBOARD  \xe2\x96\xb4" : "MASTER KEYBOARD  \xe2\x96\xbe"));
+    keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "KEYBOARD  \xe2\x96\xb4" : "KEYBOARD  \xe2\x96\xbe"));
     keyboard.setVisible (showKeys);
 
     const bool showMixer = processor.mixerVisible;
-    mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "MIXER  \xe2\x96\xb4" : "MIXER  \xe2\x96\xbe"));
+    mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "CONTROLLERS  \xe2\x96\xb4" : "CONTROLLERS  \xe2\x96\xbe"));
     mixer.setVisible (showMixer);
 
     const bool showRpn = processor.rpnVisible;
@@ -626,9 +627,17 @@ void EditorContent::paint (juce::Graphics& g)
 
     // Status lines, printed like the panel labels
     g.setFont (Skin::font (13.8f, Skin::Weight::semiBold));
-    auto status = [&g, &area] (const juce::String& t)
+    // Two columns: the left one under the subtitle, aligned with it, the
+    // right one in the free space beside the title, at the same rows.
+    const auto statusTop = area.getY();
+    int statusLine = 0;
+    auto status = [&] (const juce::String& t)
     {
-        Skin::paintPrint (g, t, area.removeFromTop (13).toFloat().withTrimmedLeft (10.0f), juce::Justification::centredLeft);
+        const bool right = statusLine >= 2;
+        const auto row = juce::Rectangle<int> (area.getX(), statusTop + 13 * (statusLine % 2), area.getWidth(), 13).toFloat();
+        Skin::paintPrint (g, t, right ? row.withTrimmedLeft (530.0f) : row.withTrimmedLeft (15.0f).withWidth (510.0f),
+                          juce::Justification::centredLeft);
+        ++statusLine;
     };
 
     const auto ports = processor.getListeningPorts();

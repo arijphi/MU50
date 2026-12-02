@@ -6,7 +6,7 @@
 #include <memory>
 #include <vector>
 
-// The MIXEUR fold-out: assignable controls, each sending the CC chosen on its
+// The CONTROLLERS fold-out: assignable controls, each sending the CC chosen on its
 // button: two horizontal sliders (the first is pan, with a notch at the centre),
 // two vertical faders, two knobs and two switches; then a pitch bend wheel and a
 // modulation wheel. Bottom left, a Quick SysEx: a template with "xx" set by a slider. To show what each controller does.
@@ -37,6 +37,7 @@ public:
     juce::String getUiState() const;
     void setUiState (const juce::String&);
     std::function<void (const juce::String&)> onQuickStateChanged;
+    std::function<void()> onUiStateChanged;   // a setting saved with getUiState() changed
 
     void mouseDown (const juce::MouseEvent&) override;
 
@@ -55,6 +56,8 @@ private:
         std::unique_ptr<juce::Slider> slider;        // or
         std::unique_ptr<juce::TextButton> toggle;    // a switch (0 / 127)
         juce::TextButton ccButton;
+        std::unique_ptr<juce::TextButton> fineButton;   // horizontals: 14 bits (CC n + CC n+32)
+        bool fine = false;
     };
 
     void addAssignable (const juce::String& title, int cc, int defaultValue, int style);
@@ -62,6 +65,7 @@ private:
     void showChannelMenu();
     void updateLabels();
     void sendCc (int cc, int value);
+    void setFine (Assignable&, bool on, bool notify = true);
 
     std::function<void (const juce::uint8*, int)> send;
     std::unique_ptr<juce::LookAndFeel_V4> look;

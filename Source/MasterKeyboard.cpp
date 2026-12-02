@@ -866,7 +866,7 @@ void MasterKeyboard::paint (juce::Graphics& g)
     // The case is painted by the editor; here only the printing and the LCD.
     auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (4);
 
-    FrontPanel::paintSectionTitle (g, "MASTER KEYBOARD", area);
+    FrontPanel::paintSectionTitle (g, "KEYBOARD", area);
 
     if (localOff)
     {

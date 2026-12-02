@@ -19,9 +19,13 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Clavier, contrôleurs, CC 14 bits (1.5.1)
+
+Les volets s'appellent maintenant KEYBOARD et CONTROLLERS. Les curseurs HORIZONTAL 1 et 2 ont un bouton **14 BITS** (CC 0 à 31) : MSB sur le CC choisi, LSB sur CC + 32, l'étiquette affiche la paire (par exemple CC 1+33). Le bouton Copy de la façade copie ce que montre l'écran (le message MIDI après un double ENTER, le SysEx sur la page SysEx) et affiche « Copied ». Les lignes d'état du moniteur MIDI sont alignées sur deux colonnes.
+
 ## Interface en anglais, manuel bilingue (1.5.0)
 
-Toute l'interface est en anglais : onglets (MASTER KEYBOARD, MIXER, MIDI MONITOR, MANUAL), titres, boutons, bulles d'aide, moniteur MIDI et ses explications des SysEx, messages de l'écran. Les accords par degrés utilisent la notation anglaise (C, D, Eb…, Ionian, Dorian…, Triads / 7ths). Le bouton MANUAL ouvre le manuel en anglais, avec un lien vers la version française (les deux sont fournis). Les réglages enregistrés dans les projets ne changent pas.
+Toute l'interface est en anglais : onglets (KEYBOARD, CONTROLLERS, MIDI MONITOR, MANUAL), titres, boutons, bulles d'aide, moniteur MIDI et ses explications des SysEx, messages de l'écran. Les accords par degrés utilisent la notation anglaise (C, D, Eb…, Ionian, Dorian…, Triads / 7ths). Le bouton MANUAL ouvre le manuel en anglais, avec un lien vers la version française (les deux sont fournis). Les réglages enregistrés dans les projets ne changent pas.
 
 ## Graphisme fidèle à la maquette (1.4.0)
 

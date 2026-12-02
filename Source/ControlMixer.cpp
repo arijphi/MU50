@@ -17,6 +17,9 @@ class ControlMixer::AssignSlider : public juce::Slider
 public:
     AssignSlider (int defaultValue, bool notch) : def (defaultValue), centreNotch (notch) {}
 
+    // 14 bits: the same control over 0..16383 (scale 128), else 0..127
+    void setScale (int newScale, int defaultValue) { scale = newScale; def = defaultValue; }
+
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isAltDown())
@@ -31,8 +34,8 @@ public:
     double snapValue (double attempted, DragMode) override
     {
         // a notch at the centre: values close to 64 stick to it
-        if (centreNotch && std::abs (attempted - 64.0) <= 3.0)
-            return 64.0;
+        if (centreNotch && std::abs (attempted - 64.0 * scale) <= 3.0 * scale)
+            return 64.0 * scale;
 
         return attempted;
     }
@@ -44,7 +47,7 @@ public:
         if (centreNotch && isHorizontal())
         {
             // a mark at the centre
-            const float x = (float) getPositionOfValue (64.0);
+            const float x = (float) getPositionOfValue (64.0 * scale);
             g.setColour (juce::Colours::white.withAlpha (0.5f));
             g.drawLine (x, 1.0f, x, 5.0f, 1.0f);
             g.drawLine (x, (float) getHeight() - 5.0f, x, (float) getHeight() - 1.0f, 1.0f);
@@ -53,6 +56,7 @@ public:
 
 private:
     int def;
+    int scale = 1;
     bool centreNotch;
 };
 
@@ -209,16 +213,46 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
         slider->setDoubleClickReturnValue (true, defaultValue);
         slider->setTooltip ("Alt-click or double-click: default value (" + juce::String (defaultValue) + ")");
         slider->setLookAndFeel (look.get());
-        slider->onValueChange = [this, raw] { sendCc (raw->cc, (int) raw->slider->getValue()); };
+        slider->onValueChange = [this, raw]
+        {
+            const int v = (int) raw->slider->getValue();
+
+            if (raw->fine)
+            {
+                sendCc (raw->cc, v >> 7);          // MSB first: it resets the receiver's LSB
+                sendCc (raw->cc + 32, v & 0x7F);   // then the LSB, on the paired CC (MIDI spec: 0-31 + 32)
+            }
+            else
+            {
+                sendCc (raw->cc, v);
+            }
+        };
         addAndMakeVisible (*slider);
         a->slider = std::move (slider);
+
+        if (style == 0 || style == 4)
+        {
+            // Horizontals: a 14-bit option, MSB on CC n and LSB on CC n + 32
+            a->fineButton = std::make_unique<juce::TextButton> ("14 BITS");
+            a->fineButton->setClickingTogglesState (true);
+            a->fineButton->setTooltip ("14 bits: MSB on this CC, LSB on CC + 32 (0-16383). Only for CC 0-31, as in the MIDI spec.");
+            a->fineButton->setLookAndFeel (look.get());
+            a->fineButton->onClick = [this, raw] { setFine (*raw, raw->fineButton->getToggleState()); };
+            addAndMakeVisible (*a->fineButton);
+        }
     }
 
     a->ccButton.setTooltip ("Controller number (CC) sent by " + title);
     a->ccButton.setLookAndFeel (look.get());
     a->ccButton.onClick = [this, raw]
     {
-        showCcMenu (raw->ccButton, raw->cc, [raw] (int newCc) { raw->cc = newCc; });
+        showCcMenu (raw->ccButton, raw->cc, [this, raw] (int newCc)
+        {
+            raw->cc = newCc;
+            if (raw->fine && newCc >= 32)
+                setFine (*raw, false);   // no LSB pair above CC 31
+            updateLabels();
+        });
     };
     addAndMakeVisible (a->ccButton);
 
@@ -311,6 +345,7 @@ ControlMixer::~ControlMixer()
         a->ccButton.setLookAndFeel (nullptr);
         if (a->slider != nullptr) a->slider->setLookAndFeel (nullptr);
         if (a->toggle != nullptr) a->toggle->setLookAndFeel (nullptr);
+        if (a->fineButton != nullptr) a->fineButton->setLookAndFeel (nullptr);
     }
 }
 
@@ -393,17 +428,21 @@ void ControlMixer::setQuickState (const juce::String& state)
 
 juce::String ControlMixer::getUiState() const
 {
-    // "channel;cc,cc,cc..." (the controls in their order)
-    juce::StringArray ccs;
+    // "channel;cc,cc,cc...;fine,fine..." (the controls in their order; the
+    // third field, the 14-bit flags, since 1.5.1)
+    juce::StringArray ccs, fine;
     for (const auto& a : assignables)
+    {
         ccs.add (juce::String (a->cc));
-    return juce::String (channel) + ";" + ccs.joinIntoString (",");
+        fine.add (a->fine ? "1" : "0");
+    }
+    return juce::String (channel) + ";" + ccs.joinIntoString (",") + ";" + fine.joinIntoString (",");
 }
 
 void ControlMixer::setUiState (const juce::String& text)
 {
     const auto parts = juce::StringArray::fromTokens (text, ";", "");
-    if (parts.size() != 2)
+    if (parts.size() != 2 && parts.size() != 3)
         return;
 
     channel = juce::jlimit (0, 15, parts[0].getIntValue());
@@ -411,6 +450,11 @@ void ControlMixer::setUiState (const juce::String& text)
 
     for (size_t i = 0; i < assignables.size() && (int) i < ccs.size(); ++i)
         assignables[i]->cc = juce::jlimit (0, 127, ccs[(int) i].getIntValue());
+
+    const auto fine = juce::StringArray::fromTokens (parts[2], ",", "");
+    for (size_t i = 0; i < assignables.size(); ++i)
+        if (assignables[i]->fineButton != nullptr)
+            setFine (*assignables[i], (int) i < fine.size() && fine[(int) i] == "1" && assignables[i]->cc < 32, false);
 
     updateLabels();
 }
@@ -480,7 +524,14 @@ void ControlMixer::followEngine()
     {
         const int v = readValue (0, channel, a->cc, 0);
 
-        if (a->slider != nullptr)
+        if (a->slider != nullptr && a->fine)
+        {
+            // the engine knows the MSB only: move only when it differs
+            const int current = (int) a->slider->getValue();
+            if (v >= 0 && (current >> 7) != v)
+                moveFaderTowards (*a->slider, v << 7);
+        }
+        else if (a->slider != nullptr)
             moveFaderTowards (*a->slider, v);
         else if (a->toggle != nullptr && v >= 0 && ! a->toggle->isMouseButtonDown())
             a->toggle->setToggleState (v >= 64, juce::dontSendNotification);
@@ -489,6 +540,31 @@ void ControlMixer::followEngine()
     if (! modWheel->isMouseButtonDown())
         if (const int v = readValue (0, channel, 1, 0); v >= 0)
             modWheel->setValue (v, false);
+}
+
+void ControlMixer::setFine (Assignable& a, bool on, bool notify)
+{
+    on = on && a.cc < 32 && a.slider != nullptr;
+    if (a.fineButton != nullptr)
+        a.fineButton->setToggleState (on, juce::dontSendNotification);
+
+    if (on == a.fine)
+        return;
+
+    a.fine = on;
+    auto& slider = static_cast<AssignSlider&> (*a.slider);
+    const int v = (int) slider.getValue();
+    const int scale = on ? 128 : 1;
+    slider.setScale (scale, a.defaultValue * scale);
+    slider.setRange (0, on ? 16383 : 127, 1);
+    slider.setDoubleClickReturnValue (true, a.defaultValue * scale);
+    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, on ? 58 : 40, 20);
+    slider.setValue (on ? v << 7 : v >> 7, juce::dontSendNotification);
+    updateLabels();
+    resized();
+
+    if (notify && onUiStateChanged)
+        onUiStateChanged();
 }
 
 void ControlMixer::sendCc (int cc, int value)
@@ -504,7 +580,8 @@ void ControlMixer::updateLabels()
     channelButton.setButtonText ("CH " + juce::String (channel + 1));
 
     for (auto& a : assignables)
-        a->ccButton.setButtonText ("CC " + juce::String (a->cc));
+        a->ccButton.setButtonText (a->fine ? "CC " + juce::String (a->cc) + "+" + juce::String (a->cc + 32)
+                                           : "CC " + juce::String (a->cc));
 
     repaint();
 }
@@ -526,11 +603,17 @@ void ControlMixer::showIncoming (const SysExMonitor::Entry& e)
     const int cc = e.data[1] & 0x7F, value = e.data[2] & 0x7F;
 
     for (auto& a : assignables)
+    {
         if (a->cc == cc)
         {
-            if (a->slider != nullptr) a->slider->setValue (value, juce::dontSendNotification);
+            if (a->slider != nullptr) a->slider->setValue (a->fine ? value << 7 : value, juce::dontSendNotification);
             if (a->toggle != nullptr) a->toggle->setToggleState (value >= 64, juce::dontSendNotification);
         }
+        else if (a->fine && a->slider != nullptr && a->cc + 32 == cc)   // the LSB of a 14-bit pair
+        {
+            a->slider->setValue ((((int) a->slider->getValue()) & ~0x7F) | value, juce::dontSendNotification);
+        }
+    }
 }
 
 void ControlMixer::showChannelMenu()
@@ -595,7 +678,7 @@ void ControlMixer::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (-3);
 
-    FrontPanel::paintSectionTitle (g, "MIXER", area);
+    FrontPanel::paintSectionTitle (g, "CONTROLLERS", area);
 
     g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
     auto label = [&g] (const juce::String& t, juce::Rectangle<int> over)
@@ -657,6 +740,8 @@ void ControlMixer::resized()
         }
         else if (a.slider->isHorizontal())
         {
+            if (a.fineButton != nullptr)
+                a.fineButton->setBounds (cc.withTrimmedLeft (a.fine ? 120 : 84).withWidth (82).reduced (0, 1));
             cell.removeFromTop (5);
             a.slider->setBounds (cell.removeFromTop (46));
         }

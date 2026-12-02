@@ -63,8 +63,8 @@
   <a href="#mode"><b>8. MODE</b></a>
   <a class="l2" href="#mode-perform">PERFORM</a>
   <a href="#volets"><b>9. The panels</b></a>
-  <a class="l2" href="#v-clavier">Master keyboard</a>
-  <a class="l2" href="#v-mixeur">Mixer</a>
+  <a class="l2" href="#v-clavier">Keyboard</a>
+  <a class="l2" href="#v-mixeur">Controllers</a>
   <a class="l2" href="#v-quick">Quick SysEx</a>
   <a class="l2" href="#v-rpn">RPN / NRPN</a>
   <a class="l2" href="#v-moniteur">MIDI monitor</a>
@@ -160,7 +160,7 @@
 <tr><td><span class="key">VALUE − / +</span></td><td>Change the value. Held down: scrolls faster and faster.</td></tr>
 <tr><td><span class="key">ENTER</span></td><td>Open an item, confirm. <b>Twice in a row: shows the MIDI message</b> of the parameter (see below).</td></tr>
 <tr><td><span class="key">EXIT</span></td><td>Go back. In PLAY, toggles All Part.</td></tr>
-<tr><td><span class="key">Copy</span></td><td>Copies the message shown to the clipboard.</td></tr>
+<tr><td><span class="key">Copy</span></td><td>Copies to the clipboard the message shown on the display (after a double ENTER, the MIDI message of the parameter; on the SysEx page, the SysEx). The key briefly reads "Copied".</td></tr>
 </table>
 
 <h4>Double ENTER: see the MIDI message</h4>
@@ -251,9 +251,9 @@
 <p>Another way to layer two sounds, in XG: put two parts on the same channel (Rcv CH). For example part 2 on channel 1: <code>F0 43 10 4C 08 01 04 00 F7</code>.</p>
 
 <h2 id="volets">9. The panels</h2>
-<p>Under the front panel, a row of keys opens or closes panels in the same case: <b>MASTER KEYBOARD</b>, <b>MIXER</b>, <b>RPN / NRPN</b>, <b>MIDI MONITOR</b>, then <b>MIDI OUT</b> and <b>MANUAL</b>. Their state is saved with the project.</p>
+<p>Under the front panel, a row of keys opens or closes panels in the same case: <b>KEYBOARD</b>, <b>CONTROLLERS</b>, <b>RPN / NRPN</b>, <b>MIDI MONITOR</b>, then <b>MIDI OUT</b> and <b>MANUAL</b>. Their state is saved with the project.</p>
 
-<h3 id="v-clavier">Master keyboard</h3>
+<h3 id="v-clavier">Keyboard</h3>
 <ul>
   <li>Three octaves, with CHANNEL, OCTAVE − / +, VELOCITY.</li>
   <li><b>AFTERTOUCH</b>: with POLY off, the slider sends channel aftertouch (Dn); with POLY on, polyphonic aftertouch (An) for each held note.</li>
@@ -263,7 +263,7 @@
   <li>"LOCAL OFF (CC122)" appears next to the title when the local link is cut (see <a href="#v-midiout">MIDI OUT and Local Control</a>).</li>
 </ul>
 
-<h3 id="v-mixeur">Mixer</h3>
+<h3 id="v-mixeur">Controllers</h3>
 <p>Assignable controls, on the chosen channel (CHANNEL). Each has a <b>CC</b> button to choose the controller sent (list of common CCs, or all CCs from 0 to 127, with the names of the mode messages 120-127).</p>
 <table>
 <tr><th>Control</th><th>Default</th></tr>
@@ -276,9 +276,10 @@
 <tr><td>MOD</td><td>Modulation wheel (CC1)</td></tr>
 </table>
 <p>Alt-click or double-click restores the default value. <b>Motorised faders</b>: the faders move to the MU50's current value (first part receiving on that channel) and follow it when it changes elsewhere. Values followed: CC 0, 1, 5, 7, 10, 11, 32, 65, 71-74, 91, 93, 94, AC1 / AC2. A CC the MU50 does not store stays where you put it.</p>
+<p><b>14 BITS</b> (HORIZONTAL 1 and 2): when the CC is between 0 and 31, this switch makes the slider a 14-bit controller, as in the MIDI specification. The MSB goes on the chosen CC and the LSB on CC + 32 (0 + 32, 1 + 33, 7 + 39, 10 + 42…); the label shows the pair, for example <b>CC 1+33</b>, and the value runs from 0 to 16383. Choosing a CC from 32 up turns the option off. Note: the MU50 only uses the LSB of CC 32 (bank select); for the other CCs it keeps the MSB, so the 14-bit option is mainly useful to study the messages in the MIDI monitor or to drive another instrument through MIDI OUT.</p>
 
 <h3 id="v-quick">Quick SysEx</h3>
-<p>At the bottom left of the mixer: a SysEx template where <code>xx</code> is the value of a slider. Click the small display to type the template (in hex, with spaces or commas), for example <code>F0 43 10 4C 08 00 0B xx F7</code> (volume of part 1). Each move of the slider sends the SysEx.</p>
+<p>At the bottom left of the controllers panel: a SysEx template where <code>xx</code> is the value of a slider. Click the small display to type the template (in hex, with spaces or commas), for example <code>F0 43 10 4C 08 00 0B xx F7</code> (volume of part 1). Each move of the slider sends the SysEx.</p>
 <ul>
   <li><b>14 BITS</b>: with two <code>xx</code>, the first gets the MSB and the second the LSB (0-16383).</li>
   <li><b>Effect types</b>: on <code>F0 43 10 4C 02 01 00 xx xx F7</code> (20 for the chorus, 40 for the variation), the slider steps from one type to the next and shows its name.</li>
@@ -303,7 +304,7 @@
 </ul>
 
 <h3 id="v-midiout">MIDI OUT and Local Control</h3>
-<p><b>MIDI OUT</b> (off by default): what the keyboard, the mixer and the RPN / NRPN panel play also goes to the "MU50 Out" port. Another Logic track (another instrument) or an external synth can receive it:</p>
+<p><b>MIDI OUT</b> (off by default): what the keyboard, the controllers and the RPN / NRPN panel play also goes to the "MU50 Out" port. Another Logic track (another instrument) or an external synth can receive it:</p>
 <ol>
   <li>Turn MIDI OUT on.</li>
   <li>In the MU50 window, turn off the <b>Link</b> button (chain) so that it stays open when you change track.</li>
@@ -774,7 +775,7 @@
 <li><b>Stored but not heard</b>: Element Reserve, Pitch EG (69-6C), Drum Decay 2. They are shown, sent by DumpOut and come back with the project.</li>
 <li><b>Effects</b>: the algorithms are recreated; only the parameters listed in the effect tables act on the sound.</li>
 <li><b>No Dump Request</b>: the plugin does not answer dump requests; use UTIL &gt; DumpOut.</li>
-<li><b>Teaching additions</b> that do not exist on the original: master keyboard, mixer, Quick SysEx, RPN / NRPN panel, MIDI monitor, MIDI OUT, Local Control (CC122), double-ENTER (MIDI message of a setting), reset animation.</li>
+<li><b>Teaching additions</b> that do not exist on the original: keyboard, controllers, Quick SysEx, RPN / NRPN panel, MIDI monitor, MIDI OUT, Local Control (CC122), double-ENTER (MIDI message of a setting), reset animation.</li>
 <li><b>Demo</b>: the demo is an original composition, not Yamaha's.</li>
 </ul>
 

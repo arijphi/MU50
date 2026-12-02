@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Bouton 14 BITS fixe (1.5.2)
+
+Le bouton 14 BITS et l'afficheur de valeur ne bougent plus quand on active le mode 14 bits : leur place est réservée dès le départ.
+
 ## Clavier, contrôleurs, CC 14 bits (1.5.1)
 
 Les volets s'appellent maintenant KEYBOARD et CONTROLLERS. Les curseurs HORIZONTAL 1 et 2 ont un bouton **14 BITS** (CC 0 à 31) : MSB sur le CC choisi, LSB sur CC + 32, l'étiquette affiche la paire (par exemple CC 1+33). Le bouton Copy de la façade copie ce que montre l'écran (le message MIDI après un double ENTER, le SysEx sur la page SysEx) et affiche « Copied ». Les lignes d'état du moniteur MIDI sont alignées sur deux colonnes.

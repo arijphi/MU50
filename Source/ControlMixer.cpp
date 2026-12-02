@@ -239,6 +239,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
             a->fineButton->setLookAndFeel (look.get());
             a->fineButton->onClick = [this, raw] { setFine (*raw, raw->fineButton->getToggleState()); };
             addAndMakeVisible (*a->fineButton);
+            a->slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 58, 20);   // room for 16383 from the start
         }
     }
 
@@ -558,7 +559,6 @@ void ControlMixer::setFine (Assignable& a, bool on, bool notify)
     slider.setScale (scale, a.defaultValue * scale);
     slider.setRange (0, on ? 16383 : 127, 1);
     slider.setDoubleClickReturnValue (true, a.defaultValue * scale);
-    slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, on ? 58 : 40, 20);
     slider.setValue (on ? v << 7 : v >> 7, juce::dontSendNotification);
     updateLabels();
     resized();
@@ -731,7 +731,7 @@ void ControlMixer::resized()
                                                && ! a.slider->isHorizontal();
         const bool wide = a.toggle != nullptr || (a.slider != nullptr && a.slider->isHorizontal());
         const auto cc = cell.removeFromTop (25);
-        a.ccButton.setBounds (knob ? cc.withSizeKeepingCentre (68, 25) : cc.withWidth (wide ? 71 : 66));
+        a.ccButton.setBounds (knob ? cc.withSizeKeepingCentre (68, 25) : cc.withWidth (a.fineButton != nullptr ? 112 : wide ? 71 : 66));
 
         if (a.toggle != nullptr)
         {
@@ -741,7 +741,7 @@ void ControlMixer::resized()
         else if (a.slider->isHorizontal())
         {
             if (a.fineButton != nullptr)
-                a.fineButton->setBounds (cc.withTrimmedLeft (a.fine ? 120 : 84).withWidth (82).reduced (0, 1));
+                a.fineButton->setBounds (cc.withTrimmedLeft (120).withWidth (82).reduced (0, 1));
             cell.removeFromTop (5);
             a.slider->setBounds (cell.removeFromTop (46));
         }

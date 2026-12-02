@@ -4,15 +4,15 @@
 
 namespace
 {
-    const char* const kindLabels[] = { "Notes", "CC", "Prog", "Pitch", "AT", "SysEx", "Autres" };
-    const char* const kindTips[] = { "Note On / Note Off", "Controleurs (CC 0-127)", "Program Change",
-                                     "Pitch Bend", "Aftertouch (canal et polyphonique)",
-                                     "Messages exclusifs F0 ... F7 (XG, GM, GS...)", "Messages systeme (horloge, Start/Stop...)" };
-    const char* const sourceLabels[] = { "Logic", "Port", "Facade", "Clavier" };
-    const char* const sourceTips[] = { "Messages envoyes par la piste Logic", "Messages recus par un port MIDI (MU50, IAC...)",
-                                       "Messages produits par les boutons de la facade",
-                                       "Messages joues sur le clavier maitre" };
-    const char* const sourceShort[] = { "LOG ", "PORT", "FAC ", "CLAV" };
+    const char* const kindLabels[] = { "Notes", "CC", "Prog", "Pitch", "AT", "SysEx", "Other" };
+    const char* const kindTips[] = { "Note On / Note Off", "Controllers (CC 0-127)", "Program Change",
+                                     "Pitch Bend", "Aftertouch (channel and polyphonic)",
+                                     "System exclusive F0 ... F7 (XG, GM, GS...)", "System messages (clock, Start/Stop...)" };
+    const char* const sourceLabels[] = { "Logic", "Port", "Panel", "Keys" };
+    const char* const sourceTips[] = { "Messages sent by the Logic track", "Messages received on a MIDI port (MU50, IAC...)",
+                                       "Messages made by the front panel buttons",
+                                       "Messages played on the master keyboard" };
+    const char* const sourceShort[] = { "LOG ", "PORT", "PNL ", "KEYS" };
 
     juce::Font lcdFont() { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold)); }
 }
@@ -134,7 +134,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     for (int s = 0; s < SysExMonitor::numSources; ++s)
         makeToggle (*sourceButtons.add (new juce::TextButton (sourceLabels[s])), sourceTips[s]);
 
-    allButton.setTooltip ("Tout afficher : tous les types, toutes les sources, tous les canaux");
+    allButton.setTooltip ("Show everything: all types, all sources, all channels");
     allButton.onClick = [this]
     {
         for (auto* b : kindButtons)   b->setToggleState (true, juce::dontSendNotification);
@@ -143,11 +143,11 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
         filtersChanged();
     };
 
-    channelButton.setTooltip ("N'afficher qu'un canal MIDI");
+    channelButton.setTooltip ("Show one MIDI channel only");
     channelButton.onClick = [this] { showChannelMenu(); };
 
     pauseButton.setClickingTogglesState (true);
-    pauseButton.setTooltip ("Fige l'affichage. Les messages continuent d'etre enregistres.");
+    pauseButton.setTooltip ("Freezes the display. Messages are still being recorded.");
     pauseButton.onClick = [this]
     {
         if (! pauseButton.getToggleState())
@@ -155,7 +155,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
         repaint (monitorArea);
     };
 
-    copyButton.setTooltip ("Copie la ligne selectionnee (clic dans la liste), ou sinon toutes les lignes affichees");
+    copyButton.setTooltip ("Copies the selected line (click in the list), or else all the lines shown");
     copyButton.onClick = [this]
     {
         if (selected != nullptr)
@@ -190,7 +190,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     // A latching key, like the filters: its LED is lit while the monitor is open.
     monitorToggle.setClickingTogglesState (true);
     monitorToggle.setToggleState (processor.monitorVisible, juce::dontSendNotification);
-    monitorToggle.setTooltip ("Ouvrir ou fermer le moniteur MIDI");
+    monitorToggle.setTooltip ("Open or close the MIDI monitor");
     monitorToggle.onClick = [this]
     {
         processor.monitorVisible = monitorToggle.getToggleState();
@@ -201,7 +201,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     keyboardToggle.setLookAndFeel (look.get());
     keyboardToggle.setClickingTogglesState (true);
     keyboardToggle.setToggleState (processor.keyboardVisible, juce::dontSendNotification);
-    keyboardToggle.setTooltip ("Ouvrir ou fermer le clavier maitre");
+    keyboardToggle.setTooltip ("Open or close the master keyboard");
     keyboardToggle.onClick = [this]
     {
         processor.keyboardVisible = keyboardToggle.getToggleState();
@@ -217,7 +217,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     mixerToggle.setLookAndFeel (look.get());
     mixerToggle.setClickingTogglesState (true);
     mixerToggle.setToggleState (processor.mixerVisible, juce::dontSendNotification);
-    mixerToggle.setTooltip ("Ouvrir ou fermer le mixeur de controleurs");
+    mixerToggle.setTooltip ("Open or close the controller mixer");
     mixerToggle.onClick = [this]
     {
         processor.mixerVisible = mixerToggle.getToggleState();
@@ -254,7 +254,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     rpnToggle.setLookAndFeel (look.get());
     rpnToggle.setClickingTogglesState (true);
     rpnToggle.setToggleState (processor.rpnVisible, juce::dontSendNotification);
-    rpnToggle.setTooltip ("Ouvrir ou fermer le volet RPN / NRPN");
+    rpnToggle.setTooltip ("Open or close the RPN / NRPN panel");
     rpnToggle.onClick = [this]
     {
         processor.rpnVisible = rpnToggle.getToggleState();
@@ -269,21 +269,21 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
     midiOutButton.setClickingTogglesState (true);
     midiOutButton.setToggleState (processor.midiOutOn.load(), juce::dontSendNotification);
     midiOutButton.setTooltip (processor.hasMidiOut()
-        ? "Envoie aussi ce que jouent le clavier, le mixeur et le volet RPN / NRPN vers le port MIDI \"" + processor.getOutPortName() + "\", "
-          "pour piloter un autre plugin ou un synthe. Attention : une piste armee dans Logic ecoute tous les ports."
-        : juce::String ("Port MIDI de sortie indisponible"));
+        ? "Also sends what the keyboard, the mixer and the RPN / NRPN panel play to the MIDI port \"" + processor.getOutPortName() + "\", "
+          "to drive another plugin or a synth. Beware: an armed track in Logic listens to every port."
+        : juce::String ("MIDI output port unavailable"));
     midiOutButton.onClick = [this] { processor.midiOutOn = midiOutButton.getToggleState(); };
     addAndMakeVisible (midiOutButton);
 
     // MANUEL: the user manual, opened in the web browser
     manualButton.setLookAndFeel (look.get());
-    manualButton.setButtonText ("MANUEL");
-    manualButton.setTooltip ("Ouvrir le manuel du MU50 dans le navigateur (avec la liste des sons de la banque chargee)");
+    manualButton.setButtonText ("MANUAL");
+    manualButton.setTooltip ("Open the MU50 manual in the web browser (with the list of sounds of the loaded bank)");
     manualButton.onClick = [this]
     {
         if (! Mu50Manual::open (processor.getEngine()))
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MU50",
-                                                    "Le manuel n'a pas pu etre ouvert.");
+                                                    "The manual could not be opened.");
     };
     addAndMakeVisible (manualButton);
 
@@ -386,17 +386,17 @@ std::vector<juce::Button*> EditorContent::monitorButtons() const
 void EditorContent::updateSize()
 {
     const bool show = processor.monitorVisible;
-    monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "MONITEUR MIDI  \xe2\x96\xb4" : "MONITEUR MIDI  \xe2\x96\xbe"));
+    monitorToggle.setButtonText (juce::String::fromUTF8 (show ? "MIDI MONITOR  \xe2\x96\xb4" : "MIDI MONITOR  \xe2\x96\xbe"));
 
     for (auto* b : monitorButtons())
         b->setVisible (show);
 
     const bool showKeys = processor.keyboardVisible;
-    keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "CLAVIER MAITRE  \xe2\x96\xb4" : "CLAVIER MAITRE  \xe2\x96\xbe"));
+    keyboardToggle.setButtonText (juce::String::fromUTF8 (showKeys ? "MASTER KEYBOARD  \xe2\x96\xb4" : "MASTER KEYBOARD  \xe2\x96\xbe"));
     keyboard.setVisible (showKeys);
 
     const bool showMixer = processor.mixerVisible;
-    mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "MIXEUR  \xe2\x96\xb4" : "MIXEUR  \xe2\x96\xbe"));
+    mixerToggle.setButtonText (juce::String::fromUTF8 (showMixer ? "MIXER  \xe2\x96\xb4" : "MIXER  \xe2\x96\xbe"));
     mixer.setVisible (showMixer);
 
     const bool showRpn = processor.rpnVisible;
@@ -451,7 +451,7 @@ juce::String EditorContent::formatLine (const Line& line) const
 
 void EditorContent::filtersChanged()
 {
-    channelButton.setButtonText (channelFilter < 0 ? juce::String ("Canal : tous") : "Canal : " + juce::String (channelFilter + 1));
+    channelButton.setButtonText (channelFilter < 0 ? juce::String ("Channel: all") : "Channel: " + juce::String (channelFilter + 1));
     scrollOffset = 0;
     selected = nullptr;
     repaint (monitorArea);
@@ -461,11 +461,11 @@ void EditorContent::showChannelMenu()
 {
     juce::PopupMenu menu;
     menu.setLookAndFeel (look.get());
-    menu.addItem (1, "Tous les canaux", true, channelFilter < 0);
+    menu.addItem (1, "All channels", true, channelFilter < 0);
     menu.addSeparator();
 
     for (int ch = 0; ch < 16; ++ch)
-        menu.addItem (ch + 2, "Canal " + juce::String (ch + 1), true, channelFilter == ch);
+        menu.addItem (ch + 2, "Channel " + juce::String (ch + 1), true, channelFilter == ch);
 
     juce::Component::SafePointer<EditorContent> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
@@ -522,9 +522,9 @@ void EditorContent::timerCallback()
     // The panels' settings to the processor, and a recalled project's to the panels
     syncUi();
 
-    frontPanel.setWarning (idle ? "AUDIO EN PAUSE : SELECTIONNER LA PISTE"
+    frontPanel.setWarning (idle ? "AUDIO PAUSED: SELECT THE TRACK"
                                 : ! processor.powered.load() ? juce::String()
-                                : ! processor.localOn.load() ? "LOCAL OFF (CC122) : CLAVIER COUPE" : juce::String());
+                                : ! processor.localOn.load() ? "LOCAL OFF (CC122): KEYBOARD MUTED" : juce::String());
 
     // (with Local Off, our faders no longer drive the MU50: they stay where they are put)
     if (processor.localOn.load())
@@ -532,7 +532,7 @@ void EditorContent::timerCallback()
         if (processor.mixerVisible) mixer.followEngine();
         if (processor.rpnVisible)   rpn.followEngine();
     }
-    frontPanel.setPortLabel ("PORT MIDI : " + processor.getPortName());
+    frontPanel.setPortLabel ("MIDI PORT: " + processor.getPortName());
     SysExMonitor::Entry incoming;
     const bool frozen = pauseButton.getToggleState() || scrollOffset > 0;
 
@@ -621,7 +621,7 @@ void EditorContent::paint (juce::Graphics& g)
 
     auto area = monitorArea.reduced (monitorMargin, 10).withTrimmedTop (-8);
 
-    FrontPanel::paintSectionTitle (g, "MONITEUR MIDI", area);
+    FrontPanel::paintSectionTitle (g, "MIDI MONITOR", area);
     area = area.withTrimmedTop (-5);
 
     // Status lines, printed like the panel labels
@@ -632,15 +632,15 @@ void EditorContent::paint (juce::Graphics& g)
     };
 
     const auto ports = processor.getListeningPorts();
-    status ("Ecoute aussi : " + (ports.isEmpty() ? juce::String ("aucun port MIDI") : ports.joinIntoString (", ")));
+    status ("Also listening to: " + (ports.isEmpty() ? juce::String ("no MIDI port") : ports.joinIntoString (", ")));
 
-    status ("Evenements MIDI recus  -  depuis Logic : " + juce::String (processor.hostMidiEvents.load())
-                    + "   -  depuis un port MIDI : " + juce::String (processor.portMidiEvents.load()));
+    status ("MIDI events received  -  from Logic: " + juce::String (processor.hostMidiEvents.load())
+                    + "   -  from a MIDI port: " + juce::String (processor.portMidiEvents.load()));
 
     status (processor.getSoundFontStatus());
-    status ("Side Chain : relie = " + juce::String (processor.sideChainPullOk.load() ? "oui" : "non")
-                    + ", silence signalee = " + juce::String (processor.sideChainSilentFlag.load() ? "oui" : "non")
-                    + ", fiche INPUT = " + juce::String (processor.inputConnected.load() ? "branchee" : "debranchee"));
+    status ("Side Chain: linked = " + juce::String (processor.sideChainPullOk.load() ? "yes" : "no")
+                    + ", silence flagged = " + juce::String (processor.sideChainSilentFlag.load() ? "yes" : "no")
+                    + ", INPUT plug = " + juce::String (processor.inputConnected.load() ? "plugged" : "unplugged"));
 
     // Labels over the filter groups
     g.setFont (Skin::font (12.5f, Skin::Weight::extraBold));
@@ -665,8 +665,8 @@ void EditorContent::paint (juce::Graphics& g)
     scrollOffset = juce::jlimit (0, juce::jmax (0, (int) list.size() - 1), scrollOffset);
 
     g.setColour (ink);
-    const juce::String header = juce::String ("Temps").paddedLeft (' ', 8) + "  Src   " + juce::String ("Type").paddedRight (' ', 10)
-                              + " Ca  " + juce::String ("Donnees").paddedRight (' ', 24) + "Hex";
+    const juce::String header = juce::String ("Time").paddedLeft (' ', 8) + "  Src   " + juce::String ("Type").paddedRight (' ', 10)
+                              + " Ch  " + juce::String ("Data").paddedRight (' ', 24) + "Hex";
     g.drawText (header, lcd.removeFromTop (15), juce::Justification::centredLeft, false);
     g.setColour (ink.withAlpha (0.5f));
     g.fillRect (lcd.removeFromTop (2).withHeight (1));
@@ -674,7 +674,7 @@ void EditorContent::paint (juce::Graphics& g)
     if (list.empty())
     {
         g.setColour (ink);
-        g.drawText (history.empty() ? "En attente de MIDI..." : "Aucun message ne correspond aux filtres",
+        g.drawText (history.empty() ? "Waiting for MIDI..." : "No message matches the filters",
                     lcd, juce::Justification::centred);
     }
 
@@ -699,15 +699,15 @@ void EditorContent::paint (juce::Graphics& g)
 
     // Under the screens: what is shown, like a status bar
     juce::String foot;
-    foot << (int) list.size() << " / " << (int) history.size() << " messages affiches";
+    foot << (int) list.size() << " / " << (int) history.size() << " messages shown";
 
     if (pauseButton.getToggleState())
-        foot << "   -   EN PAUSE";
+        foot << "   -   PAUSED";
     else if (scrollOffset > 0)
-        foot << "   -   " << scrollOffset << " plus recents au-dessus (molette)";
+        foot << "   -   " << scrollOffset << " newest on top (wheel)";
 
     foot << "      Notes " << counts[0] << "  CC " << counts[1] << "  Prog " << counts[2] << "  Pitch " << counts[3]
-         << "  AT " << counts[4] << "  SysEx " << counts[5] << "  Autres " << counts[6];
+         << "  AT " << counts[4] << "  SysEx " << counts[5] << "  Other " << counts[6];
 
     g.setFont (Skin::font (12.5f, Skin::Weight::semiBold));
     Skin::paintPrint (g, foot, footerArea.toFloat(), juce::Justification::centredLeft, Skin::printDim);
@@ -723,7 +723,7 @@ void EditorContent::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
     g.setColour (FrontPanel::lcdInk());
     g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.0f, juce::Font::bold));
 
-    g.drawText ("Pt Ca Bnk Prg Vol Exp Pan Rev Son", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
+    g.drawText ("Pt Ch Bnk Prg Vol Exp Pan Rev Sound", inner.removeFromTop (rowHeight), juce::Justification::centredLeft);
 
     const auto& engine = processor.getEngine();
 

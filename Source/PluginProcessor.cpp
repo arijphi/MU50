@@ -69,9 +69,9 @@ void MU50EmuProcessor::loadSoundFont()
 juce::String MU50EmuProcessor::getSoundFontStatus() const
 {
     if (engine.isLoaded())
-        return "Banque de sons : " + engine.getSoundFontName();
+        return "Sound bank: " + engine.getSoundFontName();
 
-    return "Aucune banque de sons : placez un fichier .sf2 dans " + getSoundFontFolder().getFullPathName();
+    return "No sound bank: put a .sf2 file in " + getSoundFontFolder().getFullPathName();
 }
 
 void MU50EmuProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -172,7 +172,7 @@ juce::StringArray MU50EmuProcessor::getListeningPorts() const
     const juce::ScopedLock sl (portLock);
 
     if (virtualInput != nullptr)
-        names.add (virtualInput->getName() + " (entree virtuelle)");
+        names.add (virtualInput->getName() + " (virtual input)");
 
     for (const auto& in : iacInputs)
         names.add (in->getName());
@@ -807,6 +807,6 @@ juce::String MU50EmuProcessor::sendBulkDump()
     if (! dump.empty())
         monitor.push (SysExMonitor::Source::panel, dump.front().data(), (int) dump.front().size());
 
-    return juce::String ((int) dump.size()) + " blocs -> " + (virtualOutput != nullptr ? getOutPortName() : juce::String ("fichier")) + "\n"
+    return juce::String ((int) dump.size()) + " blocks -> " + (virtualOutput != nullptr ? getOutPortName() : juce::String ("file")) + "\n"
          + "Documents/MU50 Dumps";
 }

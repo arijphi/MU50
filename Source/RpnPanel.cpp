@@ -43,7 +43,7 @@ public:
         setRange (lo, hi, 1);
         setValue (defaultValue, juce::dontSendNotification);
         setDoubleClickReturnValue (true, defaultValue);
-        setTooltip ("Alt-clic ou double-clic : valeur par defaut (" + juce::String (defaultValue) + ")");
+        setTooltip ("Alt-click or double-click: default value (" + juce::String (defaultValue) + ")");
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -64,8 +64,8 @@ private:
 const std::vector<RpnPanel::DrumParam>& RpnPanel::drumParams()
 {
     static const std::vector<DrumParam> list { { 0x14, "Cutoff" }, { 0x15, "Resonance" }, { 0x16, "Attack" },
-                                               { 0x17, "Decay" }, { 0x18, "Hauteur" }, { 0x19, "Hauteur fine" },
-                                               { 0x1A, "Niveau" }, { 0x1C, "Pan" }, { 0x1D, "Reverb" },
+                                               { 0x17, "Decay" }, { 0x18, "Pitch" }, { 0x19, "Fine pitch" },
+                                               { 0x1A, "Level" }, { 0x1C, "Pan" }, { 0x1D, "Reverb" },
                                                { 0x1E, "Chorus" }, { 0x1F, "Variation" } };
     return list;
 }
@@ -90,15 +90,15 @@ RpnPanel::RpnPanel (std::function<void (const juce::uint8*, int)> s)
         addAndMakeVisible (b);
     };
 
-    setup (channelButton, "Canal MIDI des RPN et des NRPN de partie");
+    setup (channelButton, "MIDI channel of the RPNs and part NRPNs");
     channelButton.onClick = [this] { showChannelMenu (channelButton, [this] (int ch) { channel = ch; }); };
 
-    setup (nullButton, "Terminer chaque envoi par le RPN nul (CC101 = 127, CC100 = 127), pour qu'un CC6 envoye plus tard ne modifie plus le parametre");
-    nullButton.setButtonText ("RPN NUL");
+    setup (nullButton, "End each send with the null RPN (CC101 = 127, CC100 = 127), so that a later CC6 no longer changes the parameter");
+    nullButton.setButtonText ("RPN NULL");
     nullButton.setClickingTogglesState (true);
     nullButton.setToggleState (true, juce::dontSendNotification);
 
-    setup (drumChannelButton, "Canal MIDI de la partie de batterie");
+    setup (drumChannelButton, "MIDI channel of the drum part");
     drumChannelButton.onClick = [this] { showChannelMenu (drumChannelButton, [this] (int ch) { drumChannel = ch; }); };
 
     // four drum strips, e.g. the snare's tuning next to its reverb
@@ -171,14 +171,14 @@ void RpnPanel::addDrumStrip (int param, int note)
         addAndMakeVisible (b);
     };
 
-    setup (d->paramButton, "Parametre de l'instrument de batterie (MSB du NRPN)");
+    setup (d->paramButton, "Drum instrument parameter (NRPN MSB)");
     d->paramButton.onClick = [this, raw] { showDrumParamMenu (*raw); };
-    setup (d->noteButton, "Instrument de batterie : sa note (LSB du NRPN)");
+    setup (d->noteButton, "Drum instrument: its note (NRPN LSB)");
     d->noteButton.onClick = [this, raw] { showDrumNoteMenu (*raw); };
-    setup (d->noteDown, "Note precedente");
+    setup (d->noteDown, "Previous note");
     d->noteDown.setButtonText (juce::String::fromUTF8 ("\xe2\x88\x92"));   // a real minus sign, as wide as the plus
     d->noteDown.onClick = [this, raw] { raw->note = juce::jmax (0, raw->note - 1); updateLabels(); };
-    setup (d->noteUp, "Note suivante");
+    setup (d->noteUp, "Next note");
     d->noteUp.setButtonText ("+");
     d->noteUp.onClick = [this, raw] { raw->note = juce::jmin (127, raw->note + 1); updateLabels(); };
 
@@ -272,8 +272,8 @@ void RpnPanel::setUiState (const juce::String& text)
 
 void RpnPanel::updateLabels()
 {
-    channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
-    drumChannelButton.setButtonText ("CANAL " + juce::String (drumChannel + 1));
+    channelButton.setButtonText ("CH " + juce::String (channel + 1));
+    drumChannelButton.setButtonText ("CH " + juce::String (drumChannel + 1));
 
     for (auto& d : drums)
     {
@@ -282,7 +282,7 @@ void RpnPanel::updateLabels()
         d->noteButton.setButtonText (juce::String (d->note));
 
         const auto name = drumName (d->note);
-        d->noteButton.setTooltip ("Instrument de batterie : sa note (LSB du NRPN) - " + noteName (d->note)
+        d->noteButton.setTooltip ("Drum instrument: its note (NRPN LSB) - " + noteName (d->note)
                                   + (name.isNotEmpty() ? " " + name : juce::String()));
     }
 
@@ -295,7 +295,7 @@ void RpnPanel::showChannelMenu (juce::TextButton& target, std::function<void (in
     menu.setLookAndFeel (look.get());
 
     for (int ch = 0; ch < 16; ++ch)
-        menu.addItem (ch + 1, "Canal " + juce::String (ch + 1));
+        menu.addItem (ch + 1, "Channel " + juce::String (ch + 1));
 
     juce::Component::SafePointer<RpnPanel> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target), [safe, done] (int result)
@@ -411,8 +411,8 @@ void RpnPanel::paint (juce::Graphics& g)
     const auto rpnX = faderSlot (0).getX(), partX = faderSlot (3).getX();
     const int drumX = faderSlot (10).getRight() + groupGap;
     title ("RPN  (CC101 / 100)", rpnX, titleY, 3 * slot + groupGap);
-    title ("NRPN PARTIE  (CC99 = 01, CC98)", partX, titleY, 8 * slot);
-    title ("NRPN BATTERIE  (CC99 = parametre, CC98 = note)", drumX, drumTitleY, numDrums * (drumWidth + drumGap));
+    title ("PART NRPN  (CC99 = 01, CC98)", partX, titleY, 8 * slot);
+    title ("DRUM NRPN  (CC99 = parameter, CC98 = note)", drumX, drumTitleY, numDrums * (drumWidth + drumGap));
 
     // Fader labels
     auto label = [&g] (const juce::String& t, juce::Rectangle<int> r)
@@ -437,8 +437,8 @@ void RpnPanel::paint (juce::Graphics& g)
         Skin::paintPrint (g, t, over.withHeight (13).translated (2, -15).toFloat(), juce::Justification::centredLeft);
     };
 
-    leftLabel ("CANAL", channelButton.getBounds());
-    leftLabel ("CANAL BATTERIE", drumChannelButton.getBounds().withWidth (130));
+    leftLabel ("CHANNEL", channelButton.getBounds());
+    leftLabel ("DRUM CHANNEL", drumChannelButton.getBounds().withWidth (130));
 
     // each drum strip: its labels, and the instrument of its note in the GM drum map
     for (size_t i = 0; i < drums.size(); ++i)
@@ -446,7 +446,7 @@ void RpnPanel::paint (juce::Graphics& g)
         const auto& d = *drums[i];
         const auto x = d.paramButton.getX();
         g.setFont (Skin::font (10.8f, Skin::Weight::extraBold));
-        label ("BATTERIE " + juce::String ((int) i + 1), { x, drumLabelY, drumWidth, 12 });
+        label ("DRUM " + juce::String ((int) i + 1), { x, drumLabelY, drumWidth, 12 });
 
         g.setFont (Skin::font (11.5f, Skin::Weight::bold));
         const auto name = noteName (d.note) + (drumName (d.note).isNotEmpty() ? " " + drumName (d.note) : juce::String());
@@ -459,7 +459,7 @@ void RpnPanel::paint (juce::Graphics& g)
 
     if (lastSent.isNotEmpty())
     {
-        Skin::paintPrint (g, "Dernier envoi :", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
+        Skin::paintPrint (g, "Last sent:", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
         help.translate (0, 13);
         g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)));
         g.setColour (lcdGreen.withAlpha (0.9f));

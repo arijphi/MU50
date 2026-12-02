@@ -95,14 +95,14 @@ private:
 
     // Filters
     static constexpr int numKinds = (int) SysExMonitor::Kind::numKinds;
-    juce::TextButton allButton { "Tout" };
+    juce::TextButton allButton { "All" };
     juce::OwnedArray<juce::TextButton> kindButtons, sourceButtons;
     juce::TextButton channelButton;
     int channelFilter = -1;                // -1 = all channels
 
     juce::TextButton pauseButton { "Pause" };
-    juce::TextButton copyButton { "Copier" };
-    juce::TextButton clearButton { "Effacer" };
+    juce::TextButton copyButton { "Copy" };
+    juce::TextButton clearButton { "Clear" };
 
     std::vector<juce::Button*> monitorButtons() const;
 

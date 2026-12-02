@@ -66,7 +66,7 @@ public:
         : pitch (pitchBend), onChange (std::move (changed))
     {
         value = pitch ? 8192 : 0;
-        setTooltip (pitch ? "Pitch bend : revient au centre quand on lache" : "Modulation (CC1)");
+        setTooltip (pitch ? "Pitch bend: springs back to the centre when released" : "Modulation (CC1)");
     }
 
     // 0..16383 for the pitch wheel, 0..127 for the modulation wheel
@@ -192,7 +192,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
         a->toggle = std::make_unique<juce::TextButton> ("ON");
         a->toggle->setClickingTogglesState (true);
         a->toggle->setColour (juce::TextButton::textColourOffId, Skin::keyText.withAlpha (0.8f));
-        a->toggle->setTooltip ("Interrupteur : envoie 127 (allume) ou 0 (eteint)");
+        a->toggle->setTooltip ("Switch: sends 127 (on) or 0 (off)");
         a->toggle->onClick = [this, raw] { sendCc (raw->cc, raw->toggle->getToggleState() ? 127 : 0); };
         a->toggle->setLookAndFeel (look.get());
         addAndMakeVisible (*a->toggle);
@@ -207,14 +207,14 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
         slider->setRange (0, 127, 1);
         slider->setValue (defaultValue, juce::dontSendNotification);
         slider->setDoubleClickReturnValue (true, defaultValue);
-        slider->setTooltip ("Alt-clic ou double-clic : valeur par defaut (" + juce::String (defaultValue) + ")");
+        slider->setTooltip ("Alt-click or double-click: default value (" + juce::String (defaultValue) + ")");
         slider->setLookAndFeel (look.get());
         slider->onValueChange = [this, raw] { sendCc (raw->cc, (int) raw->slider->getValue()); };
         addAndMakeVisible (*slider);
         a->slider = std::move (slider);
     }
 
-    a->ccButton.setTooltip ("Numero de controleur (CC) envoye par " + title);
+    a->ccButton.setTooltip ("Controller number (CC) sent by " + title);
     a->ccButton.setLookAndFeel (look.get());
     a->ccButton.onClick = [this, raw]
     {
@@ -240,7 +240,7 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
     look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
-    channelButton.setTooltip ("Canal MIDI des controles");
+    channelButton.setTooltip ("MIDI channel of the controls");
     channelButton.onClick = [this] { showChannelMenu(); };
     channelButton.setLookAndFeel (look.get());
     addAndMakeVisible (channelButton);
@@ -251,8 +251,8 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     addAssignable ("HORIZONTAL 2",  1, 0, 4);    // modulation
     addAssignable ("VERTICAL 1",    7, 100, 1);  // volume
     addAssignable ("VERTICAL 2",   11, 127, 1);  // expression
-    addAssignable ("ROTATIF 1",  91, 40, 2);   // reverb send
-    addAssignable ("ROTATIF 2",  93, 0, 2);    // chorus send
+    addAssignable ("ROTARY 1",  91, 40, 2);   // reverb send
+    addAssignable ("ROTARY 2",  93, 0, 2);    // chorus send
     addAssignable ("SWITCH 1",   64, 0, 3);    // sustain
     addAssignable ("SWITCH 2",   65, 0, 3);    // portamento
 
@@ -271,7 +271,7 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     quickSlider->setRange (0, 127, 1);
     quickSlider->setValue (64, juce::dontSendNotification);
     quickSlider->setDoubleClickReturnValue (true, 64);
-    quickSlider->setTooltip ("La valeur de xx dans le SysEx (0-127). Alt-clic ou double-clic : 64");
+    quickSlider->setTooltip ("The value of xx in the SysEx (0-127). Alt-click or double-click: 64");
     quickSlider->setLookAndFeel (look.get());
     quickSlider->onValueChange = [this] { sendQuickSysEx(); };
     quickSlider->textFromValueFunction = [this] (double v)
@@ -283,7 +283,7 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
 
     quick14Button.setButtonText ("14 BITS");
     quick14Button.setClickingTogglesState (true);
-    quick14Button.setTooltip ("14 bits : deux xx dans le modele, le premier recoit le MSB, le second le LSB (0-16383)");
+    quick14Button.setTooltip ("14 bits: two xx in the template, the first gets the MSB, the second the LSB (0-16383)");
     quick14Button.setLookAndFeel (look.get());
     quick14Button.onClick = [this]
     {
@@ -443,9 +443,9 @@ void ControlMixer::updateQuickMode()
     quickSlider->setRange (0, top, 1);
     quickSlider->setDoubleClickReturnValue (true, def);
     quickSlider->setTextBoxStyle (juce::Slider::TextBoxRight, false, ! quickTypes.empty() ? 70 : quick14Button.getToggleState() ? 48 : 36, 18);
-    quickSlider->setTooltip (! quickTypes.empty() ? juce::String ("Le type d'effet envoye (MSB et LSB des deux xx)")
-                             : quick14Button.getToggleState() ? juce::String ("La valeur 14 bits des deux xx (MSB, LSB), 0-16383")
-                                                              : juce::String ("La valeur de xx dans le SysEx (0-127)"));
+    quickSlider->setTooltip (! quickTypes.empty() ? juce::String ("The effect type sent (MSB and LSB of the two xx)")
+                             : quick14Button.getToggleState() ? juce::String ("The 14-bit value of the two xx (MSB, LSB), 0-16383")
+                                                              : juce::String ("The value of xx in the SysEx (0-127)"));
     quickSlider->setEnabled (! bytes.empty());
     quickSlider->updateText();
     repaint();
@@ -458,7 +458,7 @@ void ControlMixer::mouseDown (const juce::MouseEvent& e)
 
     juce::Component::SafePointer<ControlMixer> safe (this);
     quickEntry = FrontPanel::launchTextEntry (*this, quickLcd, quickTemplate, "Quick SysEx",
-                                              "SysEx en hexa, xx = valeur du slider. Entree = OK, Echap = annuler", 480,
+                                              "SysEx in hex, xx = slider value. Return = OK, Esc = cancel", 480,
                                               [safe] (const juce::String& text)
     {
         if (safe == nullptr)
@@ -501,7 +501,7 @@ void ControlMixer::sendCc (int cc, int value)
 
 void ControlMixer::updateLabels()
 {
-    channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
+    channelButton.setButtonText ("CH " + juce::String (channel + 1));
 
     for (auto& a : assignables)
         a->ccButton.setButtonText ("CC " + juce::String (a->cc));
@@ -539,7 +539,7 @@ void ControlMixer::showChannelMenu()
     menu.setLookAndFeel (look.get());
 
     for (int ch = 0; ch < 16; ++ch)
-        menu.addItem (ch + 1, "Canal " + juce::String (ch + 1), true, ch == channel);
+        menu.addItem (ch + 1, "Channel " + juce::String (ch + 1), true, ch == channel);
 
     juce::Component::SafePointer<ControlMixer> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
@@ -555,12 +555,12 @@ void ControlMixer::showChannelMenu()
 void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::function<void (int)> done)
 {
     struct Cc { int number; const char* name; };
-    static const Cc list[] = { { 1, "Modulation" }, { 2, "Souffle (Breath)" }, { 4, "Pedale (Foot)" }, { 5, "Porta Time" },
-                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 16, "AC1 (defaut MU50)" },
+    static const Cc list[] = { { 1, "Modulation" }, { 2, "Breath" }, { 4, "Foot" }, { 5, "Porta Time" },
+                               { 7, "Volume" }, { 10, "Pan" }, { 11, "Expression" }, { 16, "AC1 (MU50 default)" },
                                { 64, "Sustain" }, { 65, "Portamento" }, { 66, "Sostenuto" }, { 67, "Soft" },
                                { 71, "Resonance" }, { 72, "Release" }, { 73, "Attack" }, { 74, "Cutoff" },
                                { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Variation" },
-                               { 122, "Local On/Off (clavier)" } };
+                               { 122, "Local On/Off (keyboard)" } };
 
     juce::PopupMenu menu;
     menu.setLookAndFeel (look.get());
@@ -577,7 +577,7 @@ void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::funct
                      true, n == current);
 
     menu.addSeparator();
-    menu.addSubMenu ("Tous les CC (0-127)", all);
+    menu.addSubMenu ("All CCs (0-127)", all);
 
     juce::Component::SafePointer<ControlMixer> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMinimumNumColumns (1),
@@ -595,7 +595,7 @@ void ControlMixer::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (-3);
 
-    FrontPanel::paintSectionTitle (g, "MIXEUR", area);
+    FrontPanel::paintSectionTitle (g, "MIXER", area);
 
     g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
     auto label = [&g] (const juce::String& t, juce::Rectangle<int> over)
@@ -603,7 +603,7 @@ void ControlMixer::paint (juce::Graphics& g)
         Skin::paintPrint (g, t, over.withHeight (13).translated (0, -15).toFloat(), juce::Justification::centredLeft);
     };
 
-    label ("CANAL", channelButton.getBounds().translated (4, 0));
+    label ("CHANNEL", channelButton.getBounds().translated (4, 0));
     label ("PITCH", pitchWheel->getBounds().translated (2, 0).withWidth (60).withY (controlsTop));
     label ("MOD (CC1)", modWheel->getBounds().translated (-6, 0).withWidth (80).withY (controlsTop));
 
@@ -612,20 +612,20 @@ void ControlMixer::paint (juce::Graphics& g)
 
     g.setFont (Skin::font (13.6f, Skin::Weight::semiBold));
     const auto help = juce::Rectangle<int> (margin + 10, 100, 230, 14);
-    Skin::paintPrint (g, "Bouton CC : choisir le controleur.", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
-    Skin::paintPrint (g, "Alt-clic ou double-clic : valeur par defaut.", help.translated (0, 14).toFloat(),
+    Skin::paintPrint (g, "CC button: choose the controller.", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
+    Skin::paintPrint (g, "Alt-click or double-click: default value.", help.translated (0, 14).toFloat(),
                       juce::Justification::centredLeft, Skin::printDim);
 
     // Quick SysEx: the template in a little LCD (click to edit), the slider below
     g.setFont (Skin::font (13.6f, Skin::Weight::extraBold));
-    Skin::paintPrint (g, "QUICK SYSEX  (clic : modele, xx = slider)", quickLcd.withHeight (13).translated (0, -17).toFloat(),
+    Skin::paintPrint (g, "QUICK SYSEX  (click: template, xx = slider)", quickLcd.withHeight (13).translated (0, -17).toFloat(),
                       juce::Justification::centredLeft);
     FrontPanel::paintLcdWindow (g, quickLcd.toFloat().reduced (5.0f, 4.0f));
 
     const bool valid = ! parseQuickTemplate().empty();
     g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));
     g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::bold)));
-    g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String (quick14Button.getToggleState() ? "14 bits : il faut deux xx" : "modele invalide : F0 ... xx ... F7"),
+    g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String (quick14Button.getToggleState() ? "14 bits: two xx needed" : "invalid template: F0 ... xx ... F7"),
                       quickLcd.reduced (12, 2), juce::Justification::centredLeft, 1, 0.8f);
 }
 

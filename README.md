@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Interface en anglais, manuel bilingue (1.5.0)
+
+Toute l'interface est en anglais : onglets (MASTER KEYBOARD, MIXER, MIDI MONITOR, MANUAL), titres, boutons, bulles d'aide, moniteur MIDI et ses explications des SysEx, messages de l'écran. Les accords par degrés utilisent la notation anglaise (C, D, Eb…, Ionian, Dorian…, Triads / 7ths). Le bouton MANUAL ouvre le manuel en anglais, avec un lien vers la version française (les deux sont fournis). Les réglages enregistrés dans les projets ne changent pas.
+
 ## Graphisme fidèle à la maquette (1.4.0)
 
 L'interface reprend au plus près la maquette « vieillie » : métal sombre patiné avec ses vis cruciformes, plaque dorée brossée du Tone Generator, écran LCD vert à cadre bronze, boutons ronds nacrés et noirs dans leur collerette, prises jack INPUT / PHONES et molettes à crans du bloc de gauche, inserts gravés, barre d'onglets en bronze avec ses touches à LED, et la police Nunito Sans partout. Les volets (clavier, mixeur, RPN / NRPN, moniteur) sont recalés sur la maquette. Les noms d'accords longs (septièmes en mineur harmonique) s'écrivent en abrégé (maj7 → M7) au lieu d'être coupés. La disposition des commandes et les réglages enregistrés ne changent pas.

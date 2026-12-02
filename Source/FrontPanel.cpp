@@ -482,11 +482,11 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     valueDown  = &addButton ("VALUE -",  [this, refresh] { panel.pressValue (-1); refresh(); }, true, false);
     valueUp    = &addButton ("VALUE +",  [this, refresh] { panel.pressValue (+1); refresh(); }, true, false);
 
-    partDown->setTooltip ("PART -   (Maj + clic : PART - et + ensemble = ALL)");
-    partUp->setTooltip ("PART +   (Maj + clic : PART - et + ensemble = ALL)");
-    enterButton->setTooltip ("ENTER   (double-clic : message MIDI du parametre)");
+    partDown->setTooltip ("PART -   (Shift + click: PART - and + together = ALL)");
+    partUp->setTooltip ("PART +   (Shift + click: PART - and + together = ALL)");
+    enterButton->setTooltip ("ENTER   (double-click: MIDI message of the parameter)");
 
-    copyButton.setTooltip ("Copier le message MIDI du parametre affiche");
+    copyButton.setTooltip ("Copy the MIDI message of the parameter shown");
     copyButton.onClick = [this]
     {
         const auto hex = panel.getCurrentMessageHex();
@@ -501,9 +501,9 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     volumeKnob.setRange (0.0, 1.0);
     volumeKnob.setValue (gain.load(), juce::dontSendNotification);
     volumeKnob.onValueChange = [this] { gain = (float) volumeKnob.getValue(); };
-    volumeKnob.setTooltip ("POWER/VOL : volume de sortie (Alt + clic : valeur par defaut)");
+    volumeKnob.setTooltip ("POWER/VOL: output volume (Alt + click: default value)");
     volumeKnob.setDoubleClickReturnValue (true, 0.8, juce::ModifierKeys::altModifier);
-    volumeKnob.setTooltip ("POWER/VOL : clic = allumer / eteindre, tourner = volume de sortie (Alt + clic : volume par defaut)");
+    volumeKnob.setTooltip ("POWER/VOL: click = power on / off, turn = output volume (Alt + click: default volume)");
     volumeKnob.addMouseListener (this, false);
     addAndMakeVisible (volumeKnob);
 
@@ -513,8 +513,8 @@ FrontPanel::FrontPanel (Mu50Panel& p, const Mu50Engine& e, std::atomic<float>& o
     inputKnob.setValue (inGain.load(), juce::dontSendNotification);
     inputKnob.onValueChange = [this] { inGain = (float) inputKnob.getValue(); };
     inputKnob.setDoubleClickReturnValue (true, 0.7, juce::ModifierKeys::altModifier);
-    inputKnob.setTooltip ("INPUT : volume de l'entree audio. Dans Logic, choisis la source dans le menu Side Chain "
-                          "en haut de la fenetre du plugin (Alt + clic : valeur par defaut)");
+    inputKnob.setTooltip ("INPUT: level of the audio input. In Logic, pick the source in the Side Chain menu "
+                          "at the top of the plugin window (Alt + click: default value)");
     addAndMakeVisible (inputKnob);
 
     startTimerHz (30);
@@ -768,7 +768,7 @@ namespace
             };
             editor.onEscapeKey = [this] { close(); };
 
-            hint.setText (hintText.isNotEmpty() ? hintText : title + " : tape la valeur, Entree = OK, Echap = annuler",
+            hint.setText (hintText.isNotEmpty() ? hintText : title + ": type the value, Return = OK, Esc = cancel",
                           juce::dontSendNotification);
             hint.setFont (juce::Font (juce::FontOptions (11.0f)));
             hint.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.75f));
@@ -1108,8 +1108,8 @@ void FrontPanel::showLcdMenu (juce::Point<int> screenPosition)
         if (others.getNumItems() > 0)
         {
             menu.addColumnBreak();
-            menu.addSectionHeader ("Autres banques");
-            menu.addSubMenu ("Choisir une banque", others);
+            menu.addSectionHeader ("Other banks");
+            menu.addSubMenu ("Choose a bank", others);
         }
 
         const int count = current != nullptr ? (int) current->programs.size() : 0;
@@ -1319,8 +1319,8 @@ void FrontPanel::paintBody (juce::Graphics& g)
 
     // Help, printed like "TECHNOLOGY COLLEGE EDITION"
     g.setFont (Skin::font (11.8f, Skin::Weight::bold));
-    print ("MAJ + CLIC PART", { 1048.0f, 50.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
-    print ("= ALL",           { 1048.0f, 63.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
+    print ("SHIFT + CLICK", { 1048.0f, 50.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
+    print ("PART = ALL",           { 1048.0f, 63.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
     print (juce::String::fromUTF8 ("2 \xc3\x97 ENTER"), { 1048.0f, 116.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
     print ("= SYSEX",         { 1048.0f, 129.0f, 80.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
 }

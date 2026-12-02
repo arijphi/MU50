@@ -206,15 +206,15 @@ namespace
         { 0, 2, 3, 5, 7, 9, 11 } }; // melodic minor (ascending)
 
     const char* const modeNames[MasterKeyboard::numModes] = {
-        "Ionien (majeur)", "Dorien", "Phrygien", "Lydien", "Mixolydien",
-        "Eolien (mineur)", "Locrien", "Mineur harmonique", "Mineur melodique" };
+        "Ionian (major)", "Dorian", "Phrygian", "Lydian", "Mixolydian",
+        "Aeolian (minor)", "Locrian", "Harmonic minor", "Melodic minor" };
 
     const char* const modeShort[MasterKeyboard::numModes] = {
-        "Ionien", "Dorien", "Phrygien", "Lydien", "Mixolyd.", "Eolien", "Locrien", "Min. harm.", "Min. mel." };
+        "Ionian", "Dorian", "Phrygian", "Lydian", "Mixolyd.", "Aeolian", "Locrian", "Harm. min.", "Mel. min." };
 
     const char* const letters = "CDEFGAB";
     const int naturalPc[7] = { 0, 2, 4, 5, 7, 9, 11 };
-    const char* const solfege[7] = { "Do", "Re", "Mi", "Fa", "Sol", "La", "Si" };
+    const char* const solfege[7] = { "C", "D", "E", "F", "G", "A", "B" };
     const char* const romans[7] = { "I", "II", "III", "IV", "V", "VI", "VII" };
 
     // Accidental of a pitch class written with a letter: -2..+2
@@ -332,13 +332,13 @@ public:
 
         button (boxBounds (tonicBox), tonicLabel(), false, true);
         button (boxBounds (modeBox), modeShort[owner.mode], false, true);
-        button (boxBounds (typeBox), owner.sevenths ? "4 sons" : "3 sons", owner.sevenths, false);
+        button (boxBounds (typeBox), owner.sevenths ? "7ths" : "Triads", owner.sevenths, false);
 
         for (int i = 0; i < numDegrees; ++i)
             button (padBounds (i), juce::String (romans[i]) + " " + owner.degreeChordName (i), owner.playingPad == i, false);
     }
 
-    // "Mib", "Fa#": the tonic in French, spelled like the scale
+    // "Eb", "F#": the tonic, spelled like the scale
     juce::String tonicLabel() const
     {
         const int l = owner.tonicLetter();
@@ -351,17 +351,17 @@ public:
         juce::String tip;
 
         if (pad == tonicBox)
-            tip = "Tonalite : la tonique de la gamme";
+            tip = "Key: the tonic of the scale";
         else if (pad == modeBox)
-            tip = "Mode : la gamme sur laquelle les accords sont construits (" + juce::String (modeNames[owner.mode]) + ")";
+            tip = "Mode: the scale the chords are built on (" + juce::String (modeNames[owner.mode]) + ")";
         else if (pad == typeBox)
-            tip = "3 sons : accords parfaits (triades). 4 sons : accords de septieme.";
+            tip = "Triads: three-note chords. 7ths: seventh chords.";
         else if (pad >= 0)
         {
             juce::StringArray names;
             for (int k = 0; k < (owner.sevenths ? 4 : 3); ++k)
                 names.add (owner.noteSpelling ((pad + 2 * k) % 7));
-            tip = "Degre " + juce::String (romans[pad]) + " de " + tonicLabel() + " " + juce::String (modeNames[owner.mode]).toLowerCase()
+            tip = "Degree " + juce::String (romans[pad]) + " of " + tonicLabel() + " " + juce::String (modeNames[owner.mode]).toLowerCase()
                 + " : " + owner.degreeChordName (pad) + " (" + names.joinIntoString (" ") + ")";
         }
 
@@ -377,7 +377,7 @@ public:
         if (pad == tonicBox)
         {
             juce::PopupMenu menu;
-            static const char* const names[12] = { "Do", "Do# / Reb", "Re", "Mib / Re#", "Mi", "Fa", "Fa# / Solb", "Sol", "Lab / Sol#", "La", "Sib / La#", "Si" };
+            static const char* const names[12] = { "C", "C# / Db", "D", "Eb / D#", "E", "F", "F# / Gb", "G", "Ab / G#", "A", "Bb / A#", "B" };
             for (int i = 0; i < 12; ++i)
                 menu.addItem (i + 1, names[i], true, owner.tonic == i);
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (boxBounds (tonicBox).toNearestInt())),
@@ -443,16 +443,16 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
         addAndMakeVisible (sl);
     };
 
-    setupSlider (velocity, 1, 100, "Velocite des notes jouees (double-clic : 100)");
-    setupSlider (aftertouch, 0, 0, "Aftertouch : pression sur les touches tenues (double-clic : 0)");
+    setupSlider (velocity, 1, 100, "Velocity of the notes played (double-click: 100)");
+    setupSlider (aftertouch, 0, 0, "Aftertouch: pressure on the held keys (double-click: 0)");
     aftertouch.onValueChange = [this] { sendAftertouch(); };
 
 
-    channelButton.setTooltip ("Canal MIDI du clavier");
+    channelButton.setTooltip ("MIDI channel of the keyboard");
     channelButton.onClick = [this] { showChannelMenu(); };
 
-    octaveDown.setTooltip ("Une octave plus bas");
-    octaveUp.setTooltip ("Une octave plus haut");
+    octaveDown.setTooltip ("One octave down");
+    octaveUp.setTooltip ("One octave up");
     octaveDown.onClick = [this] { releaseAll(); lowestNote = juce::jmax (0, lowestNote - 12);  updateLabels(); };
     octaveUp.onClick   = [this] { releaseAll(); lowestNote = juce::jmin (84, lowestNote + 12); updateLabels(); };
 
@@ -462,9 +462,9 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
         b->setColour (juce::TextButton::textColourOffId, Skin::keyText.withAlpha (0.8f));
     }
 
-    holdButton.setTooltip ("HOLD : un clic tient la note, un second clic la relache (pour jouer avec l'aftertouch)");
+    holdButton.setTooltip ("HOLD: one click holds the note, a second click releases it (to play with aftertouch)");
     holdButton.onClick = [this] { if (! holdButton.getToggleState()) releaseAll(); };
-    polyButton.setTooltip ("Eteint : aftertouch de canal (Dn). Allume : aftertouch polyphonique (An), envoye pour chaque note tenue.");
+    polyButton.setTooltip ("Off: channel aftertouch (Dn). On: polyphonic aftertouch (An), sent for each held note.");
 
     for (auto* b : { &channelButton, &octaveDown, &octaveUp, &holdButton, &polyButton })
     {
@@ -486,7 +486,7 @@ MasterKeyboard::~MasterKeyboard()
 
 void MasterKeyboard::updateLabels()
 {
-    channelButton.setButtonText ("CANAL " + juce::String (channel + 1));
+    channelButton.setButtonText ("CH " + juce::String (channel + 1));
 
     repaint();
 }
@@ -507,7 +507,7 @@ void MasterKeyboard::sendMessage (std::initializer_list<int> bytes)
     SysExMonitor::Entry e;
     std::copy (data, data + n, e.data.begin());
     e.size = e.originalSize = n;
-    addLine ("CLAV", e);
+    addLine ("KEYS", e);
 }
 
 void MasterKeyboard::addLine (const juce::String& source, const SysExMonitor::Entry& e)
@@ -752,7 +752,7 @@ void MasterKeyboard::padDown (int pad)
 
     // The little LCD: the degree and the chord, over its notes
     static const char* const romansText[7] = { "I", "II", "III", "IV", "V", "VI", "VII" };
-    sent.push_front ("Degre " + juce::String (romansText[pad]) + " : " + degreeChordName (pad));
+    sent.push_front ("Degree " + juce::String (romansText[pad]) + " : " + degreeChordName (pad));
     while ((int) sent.size() > maxSent)
         sent.pop_back();
 
@@ -847,7 +847,7 @@ void MasterKeyboard::showChannelMenu()
     menu.setLookAndFeel (look.get());
 
     for (int ch = 0; ch < 16; ++ch)
-        menu.addItem (ch + 1, "Canal " + juce::String (ch + 1), true, ch == channel);
+        menu.addItem (ch + 1, "Channel " + juce::String (ch + 1), true, ch == channel);
 
     juce::Component::SafePointer<MasterKeyboard> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&channelButton), [safe] (int result)
@@ -866,7 +866,7 @@ void MasterKeyboard::paint (juce::Graphics& g)
     // The case is painted by the editor; here only the printing and the LCD.
     auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (4);
 
-    FrontPanel::paintSectionTitle (g, "CLAVIER MAITRE", area);
+    FrontPanel::paintSectionTitle (g, "MASTER KEYBOARD", area);
 
     if (localOff)
     {
@@ -893,9 +893,9 @@ void MasterKeyboard::paint (juce::Graphics& g)
         Skin::paintPrint (g, t, over.withHeight (13).translated (0, -15).toFloat(), juce::Justification::centredLeft);
     };
 
-    label ("CANAL", channelButton.getBounds().translated (8, 0));
+    label ("CHANNEL", channelButton.getBounds().translated (8, 0));
     label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()).translated (4, 0));
-    label ("VELOCITE", velocity.getBounds().translated (0, 8));
+    label ("VELOCITY", velocity.getBounds().translated (0, 8));
     label ("AFTERTOUCH", aftertouch.getBounds().translated (0, 4));
 
     g.setFont (Skin::font (14.0f, Skin::Weight::extraBold));
@@ -911,7 +911,7 @@ void MasterKeyboard::paint (juce::Graphics& g)
 
     if (sent.empty())
     {
-        g.drawText ("Joue une note...", lcd, juce::Justification::centred);
+        g.drawText ("Play a note...", lcd, juce::Justification::centred);
         return;
     }
 

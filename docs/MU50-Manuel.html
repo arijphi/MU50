@@ -41,7 +41,7 @@
 <header>
   <span class="ver">v<!--VERSION--></span>
   <h1>MU50</h1>
-  <div class="sub">Venus Audio &middot; Technology College Edition &middot; Manuel d'utilisation</div>
+  <div class="sub">Venus Audio &middot; Technology College Edition &middot; Manuel d'utilisation &middot; <a href="MU50-Manual.html" style="color:inherit">English version</a></div>
 </header>
 <div class="wrap">
 <nav>
@@ -129,7 +129,7 @@
 <p>Le plugin écoute aussi les bus IAC activés sur le Mac (Configuration audio et MIDI). Le moniteur MIDI montre d'où vient chaque message.</p>
 
 <h3 id="install-multi">Plusieurs MU50 dans un projet</h3>
-<p>Chaque MU50 a ses propres ports : le premier s'appelle <b>« MU50 »</b> (entrée) et <b>« MU50 Out »</b> (sortie), le deuxième <b>« MU50 2 »</b> / <b>« MU50 Out 2 »</b>, etc. Le nom est écrit en bas à gauche de la façade (<span class="mono">PORT MIDI : …</span>) et gardé avec le projet : à la réouverture, chaque MU50 reprend son port. Une piste MIDI externe peut donc viser l'un ou l'autre.</p>
+<p>Chaque MU50 a ses propres ports : le premier s'appelle <b>« MU50 »</b> (entrée) et <b>« MU50 Out »</b> (sortie), le deuxième <b>« MU50 2 »</b> / <b>« MU50 Out 2 »</b>, etc. Le nom est écrit en bas à gauche de la façade (<span class="mono">MIDI PORT: …</span>) et gardé avec le projet : à la réouverture, chaque MU50 reprend son port. Une piste MIDI externe peut donc viser l'un ou l'autre.</p>
 <p>Comme sur le vrai, vous pouvez aussi distinguer plusieurs MU50 sur un même port par leur <b>numéro d'appareil</b> (UTIL &gt; System &gt; DevNo.) : le <code>n</code> de <code>F0 43 1n 4C</code> vaut numéro − 1. Avec DevNo. = all, le MU50 répond à tous les numéros.</p>
 
 <h2 id="facade">3. La façade</h2>
@@ -154,14 +154,14 @@
 <tr><td><span class="key">EFFECT</span></td><td>Menu des effets : Reverb, Chorus, Variation.</td></tr>
 <tr><td><span class="key">UTIL</span></td><td>Réglages de l'appareil, initialisation, DumpOut, démo.</td></tr>
 <tr><td><span class="key">MODE</span></td><td>Choix du mode : XG, TG300B, C/M, DOC, PERFORM.</td></tr>
-<tr><td><span class="key">GM</span> / <span class="key">XG</span></td><td>Badges qui s'allument selon le mode (dessinés pour le plugin, ce ne sont pas les logos officiels).</td></tr>
+<tr><td>GM / XG</td><td>Logos imprimés sur la plaque (dessinés pour le plugin, ce ne sont pas les logos officiels).</td></tr>
 <tr><td><span class="key">MUTE/SOLO</span></td><td>Chaque appui : partie muette, puis solo, puis normale.</td></tr>
 <tr><td><span class="key">PART − / +</span></td><td>Choisir la partie (1 à 16). Les deux ensemble (ou Maj + clic sur l'un) : <b>All Part</b>, les réglages communs à tout l'appareil. Dans EFFECT, passe d'un effet à l'autre ; dans Drum Setup, choisit la note.</td></tr>
 <tr><td><span class="key">SELECT ◀ / ▶</span></td><td>Choisir le paramètre (ou la rubrique d'un menu).</td></tr>
 <tr><td><span class="key">VALUE − / +</span></td><td>Changer la valeur. Maintenu : défile de plus en plus vite.</td></tr>
 <tr><td><span class="key">ENTER</span></td><td>Ouvrir une rubrique, confirmer. <b>Deux fois de suite : affiche le message MIDI</b> du paramètre (voir plus bas).</td></tr>
 <tr><td><span class="key">EXIT</span></td><td>Revenir en arrière. En PLAY, bascule All Part.</td></tr>
-<tr><td><span class="key">Copier</span></td><td>Copie dans le presse-papiers le message affiché.</td></tr>
+<tr><td><span class="key">Copy</span></td><td>Copie dans le presse-papiers le message affiché.</td></tr>
 </table>
 
 <h4>Double ENTER : voir le message MIDI</h4>
@@ -252,26 +252,26 @@
 <p>Autre façon de superposer deux sons, en XG : mettre deux parties sur le même canal (Rcv CH). Par exemple partie 2 sur le canal 1 : <code>F0 43 10 4C 08 01 04 00 F7</code>.</p>
 
 <h2 id="volets">9. Les volets</h2>
-<p>Sous la façade, une rangée de boutons ouvre ou ferme des volets dans le même boîtier : <b>CLAVIER MAITRE</b>, <b>MIXEUR</b>, <b>RPN / NRPN</b>, <b>MONITEUR MIDI</b>, puis <b>MIDI OUT</b> et <b>MANUEL</b>. Leur état est gardé avec le projet.</p>
+<p>Sous la façade, une rangée de boutons ouvre ou ferme des volets dans le même boîtier : <b>MASTER KEYBOARD</b> (clavier maître), <b>MIXER</b> (mixeur), <b>RPN / NRPN</b>, <b>MIDI MONITOR</b> (moniteur MIDI), puis <b>MIDI OUT</b> et <b>MANUAL</b> (manuel). Toute l'interface est en anglais. Leur état est gardé avec le projet.</p>
 
 <h3 id="v-clavier">Clavier maître</h3>
 <ul>
-  <li>Trois octaves, avec CANAL, OCTAVE − / +, VELOCITE.</li>
+  <li>Trois octaves, avec CHANNEL (canal), OCTAVE − / +, VELOCITY (vélocité).</li>
   <li><b>AFTERTOUCH</b> : POLY éteint, le curseur envoie de l'aftertouch de canal (Dn) ; POLY allumé, de l'aftertouch polyphonique (An) pour chaque note tenue.</li>
   <li><b>HOLD</b> : un clic tient la note, un second la relâche (pour tenir un accord et bouger l'aftertouch).</li>
-  <li><b>Accords par degrés</b> (au-dessus des touches) : les sept accords construits sur les degrés d'une gamme. À gauche, choisissez la <b>tonalité</b> (Do à Si) et le <b>mode</b> : ionien (majeur), dorien, phrygien, lydien, mixolydien, éolien (mineur naturel), locrien, mineur harmonique ou mineur mélodique ; <b>3 sons</b> / <b>4 sons</b> passe des accords parfaits aux accords de septième. Chaque touche affiche le degré en chiffres romains et l'accord obtenu : la qualité (majeur, mineur, diminué, augmenté, septième de dominante, maj7, m7b5…) découle de la gamme. Par exemple en Do dorien, 4 sons : I Cm7, II Dm7, III Ebmaj7, IV F7, V Gm7, VI Am7b5, VII Bbmaj7. Les notes sont nommées d'après la gamme (Eb en Do dorien, pas D#), et une tonalité noire prend l'orthographe qui a le moins d'altérations (Mib dorien plutôt que Ré# dorien). Maintenir une touche joue l'accord à l'état fondamental dans l'octave affichée, la relâcher l'arrête ; avec HOLD, un clic le tient et un second clic le relâche. Le petit écran affiche le degré et l'accord, puis les notes envoyées ; en survolant une touche, ses notes s'affichent. La tonalité, le mode et le type sont gardés avec le projet.</li>
+  <li><b>Accords par degrés</b> (au-dessus des touches) : les sept accords construits sur les degrés d'une gamme. À gauche, choisissez la <b>tonalité</b> (C à B, en notation anglaise : C = do, D = ré…) et le <b>mode</b> : ionien (majeur), dorien, phrygien, lydien, mixolydien, éolien (mineur naturel), locrien, mineur harmonique ou mineur mélodique ; <b>Triads</b> / <b>7ths</b> passe des accords parfaits aux accords de septième. Chaque touche affiche le degré en chiffres romains et l'accord obtenu : la qualité (majeur, mineur, diminué, augmenté, septième de dominante, maj7, m7b5…) découle de la gamme. Par exemple en do dorien (C, Dorian), 7ths : I Cm7, II Dm7, III Ebmaj7, IV F7, V Gm7, VI Am7b5, VII Bbmaj7. Les notes sont nommées d'après la gamme (Eb en Do dorien, pas D#), et une tonalité noire prend l'orthographe qui a le moins d'altérations (Eb dorien plutôt que D# dorien). Les noms longs sont abrégés sur les touches (maj7 → M7). Maintenir une touche joue l'accord à l'état fondamental dans l'octave affichée, la relâcher l'arrête ; avec HOLD, un clic le tient et un second clic le relâche. Le petit écran affiche le degré et l'accord, puis les notes envoyées ; en survolant une touche, ses notes s'affichent. La tonalité, le mode et le type sont gardés avec le projet.</li>
   <li>Le clavier suit aussi le MIDI reçu (Logic, port MIDI, clavier externe) : les touches s'allument. Un petit écran liste les messages.</li>
   <li>« LOCAL OFF (CC122) » s'affiche à côté du titre quand la liaison locale est coupée (voir <a href="#v-midiout">MIDI OUT et Local Control</a>).</li>
 </ul>
 
 <h3 id="v-mixeur">Mixeur</h3>
-<p>Des contrôles assignables, sur le canal choisi (CANAL). Chacun a un bouton <b>CC</b> pour choisir le contrôleur envoyé (liste des CC courants, ou tous les CC de 0 à 127, avec les noms des messages de mode 120-127).</p>
+<p>Des contrôles assignables, sur le canal choisi (CHANNEL). Chacun a un bouton <b>CC</b> pour choisir le contrôleur envoyé (liste des CC courants, ou tous les CC de 0 à 127, avec les noms des messages de mode 120-127).</p>
 <table>
 <tr><th>Contrôle</th><th>Par défaut</th></tr>
 <tr><td>HORIZONTAL 1</td><td>CC10 Pan, avec un cran au centre</td></tr>
 <tr><td>HORIZONTAL 2</td><td>CC1 Modulation</td></tr>
 <tr><td>VERTICAL 1 / 2</td><td>CC7 Volume / CC11 Expression</td></tr>
-<tr><td>ROTATIF 1 / 2</td><td>CC91 Reverb / CC93 Chorus</td></tr>
+<tr><td>ROTARY 1 / 2</td><td>CC91 Reverb / CC93 Chorus</td></tr>
 <tr><td>SWITCH 1 / 2</td><td>CC64 Sustain / CC65 Portamento (ON = 127, OFF = 0)</td></tr>
 <tr><td>PITCH</td><td>Molette de pitch bend (En ll mm, −8192 à +8191), revient au centre</td></tr>
 <tr><td>MOD</td><td>Molette de modulation (CC1)</td></tr>
@@ -287,19 +287,19 @@
 </ul>
 
 <h3 id="v-rpn">RPN / NRPN</h3>
-<p>Un fader par paramètre. Chaque mouvement envoie la séquence complète : CC101 / CC100 (RPN) ou CC99 / CC98 (NRPN), puis CC6 (Data Entry), et, si <b>RPN NUL</b> est allumé, le RPN nul (CC101 = 127, CC100 = 127).</p>
+<p>Un fader par paramètre. Chaque mouvement envoie la séquence complète : CC101 / CC100 (RPN) ou CC99 / CC98 (NRPN), puis CC6 (Data Entry), et, si <b>RPN NULL</b> est allumé, le RPN nul (CC101 = 127, CC100 = 127).</p>
 <ul>
   <li><b>RPN</b> : PB SENS, FINE, COARSE.</li>
   <li><b>NRPN de partie</b> (CC99 = 01) : VIB RATE, VIB DEPTH, VIB DELAY, CUTOFF, RESO, ATTACK, DECAY, RELEASE (64 = pas de changement).</li>
-  <li><b>NRPN de batterie</b> : quatre bandes, chacune avec son paramètre (CC99), sa note (CC98, avec le nom GM) et son fader, sur le CANAL BATTERIE (10 par défaut).</li>
+  <li><b>NRPN de batterie</b> : quatre bandes, chacune avec son paramètre (CC99), sa note (CC98, avec le nom GM) et son fader, sur le DRUM CHANNEL (canal de batterie, 10 par défaut).</li>
 </ul>
 <p>Les faders sont motorisés eux aussi, et bougent avec les RPN / NRPN reçus. Voir les tableaux <a href="#ref-rpn">RPN</a> et <a href="#ref-nrpn">NRPN</a>.</p>
 
 <h3 id="v-moniteur">Moniteur MIDI</h3>
 <ul>
-  <li>Tout le MIDI reçu et envoyé : temps, source (LOG = piste Logic, PORT = port MIDI, FAC = façade, CLAV = clavier et volets), type, canal, données lisibles, octets en hexadécimal. Les SysEx sont expliqués (XG, GM).</li>
-  <li>Filtres par type (Notes, CC, Prog, Pitch, AT, SysEx, Autres), par source et par canal ; « Tout » remet tout.</li>
-  <li>Pause, défilement à la molette (2000 messages), clic sur une ligne pour la sélectionner, Copier, Effacer.</li>
+  <li>Tout le MIDI reçu et envoyé : temps, source (LOG = piste Logic, PORT = port MIDI, PNL = façade, KEYS = clavier et volets), type, canal, données lisibles, octets en hexadécimal. Les SysEx sont expliqués (XG, GM).</li>
+  <li>Filtres par type (Notes, CC, Prog, Pitch, AT, SysEx, Other), par source (Logic, Port, Panel, Keys) et par canal ; « All » remet tout.</li>
+  <li>Pause, défilement à la molette (2000 messages), clic sur une ligne pour la sélectionner, Copy (copier), Clear (effacer).</li>
   <li>À droite, un tableau des 16 parties (canal, banque, programme, volume, expression, pan, reverb, son).</li>
 </ul>
 
@@ -318,8 +318,8 @@
   <li><b>Sauvegarde</b> : Logic garde tout l'état du MU50 avec le projet (parties, sons, effets, mode, Drum Setup, volets ouverts, taille de la fenêtre, Quick SysEx, port MIDI…). À la réouverture, le module est remis exactement comme avant.</li>
   <li><b>Fenêtre</b> : le coin en bas à droite agrandit ou réduit tout le plugin (50 % à 150 %).</li>
   <li><b>Version</b> : écrite en petit à droite de VENUS AUDIO.</li>
-  <li><b>Plus de son ?</b> Si « AUDIO EN PAUSE : SELECTIONNER LA PISTE » s'affiche en orange sous le bouton POWER, Logic a arrêté de faire tourner le MU50 (transport arrêté et piste non sélectionnée, par exemple). Les réglages continuent de s'appliquer, mais pour entendre le son, sélectionnez la piste du MU50 (ou lancez la lecture). « LOCAL OFF (CC122) » signale que le clavier à l'écran ne joue plus le MU50 : envoyez CC122 = 127 pour le rétablir.</li>
-  <li><b>Manuel</b> : le bouton <b>MANUEL</b> ouvre ce document dans le navigateur, avec la liste des sons de la banque chargée.</li>
+  <li><b>Plus de son ?</b> Si « AUDIO PAUSED: SELECT THE TRACK » s'affiche en orange sous le bouton POWER, Logic a arrêté de faire tourner le MU50 (transport arrêté et piste non sélectionnée, par exemple). Les réglages continuent de s'appliquer, mais pour entendre le son, sélectionnez la piste du MU50 (ou lancez la lecture). « LOCAL OFF (CC122) » signale que le clavier à l'écran ne joue plus le MU50 : envoyez CC122 = 127 pour le rétablir.</li>
+  <li><b>Manuel</b> : le bouton <b>MANUAL</b> ouvre ce document (en anglais ; lien vers la version française en haut) dans le navigateur, avec la liste des sons de la banque chargée.</li>
 </ul>
 
 <h2 id="ref">11. Référence MIDI</h2>

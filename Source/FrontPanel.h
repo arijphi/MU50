@@ -52,7 +52,7 @@ public:
 
     class RoundButton;
 
-    // The instance's MIDI port, printed under the brand ("PORT MIDI : MU50 2").
+    // The instance's MIDI port, printed under the brand ("MIDI PORT: MU50 2").
     void setPortLabel (const juce::String& t) { if (t != portLabel) { portLabel = t; repaint(); } }
     // A warning shown instead of the port label (amber), e.g. audio stopped by the host.
     void setWarning (const juce::String& t) { if (t != warning) { warning = t; repaint(); } }
@@ -125,7 +125,7 @@ private:
     RoundButton* valueDown = nullptr;
     RoundButton* valueUp = nullptr;
 
-    juce::TextButton copyButton { "Copier" };
+    juce::TextButton copyButton { "Copy" };
     juce::Slider volumeKnob, inputKnob;
 
     juce::Image plateTexture;   // brushed metal, made in resized()

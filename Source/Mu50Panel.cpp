@@ -202,7 +202,7 @@ void Mu50Panel::runPerformanceJob (bool store)
 
     const int srcBank = pfmJobValues[copySrcBank], src = pfmJobValues[copySrcNo], dest = pfmJobValues[copyDest];
     internalMemory.set (dest, srcBank == 0 ? Mu50Pfm::presets()[(size_t) src] : internalMemory.get (src));
-    showInfo ("Copy", "Termine !");
+    showInfo ("Copy", "Done!");
 }
 
 juce::int64 Mu50Panel::effectTypesKey() const
@@ -1046,7 +1046,7 @@ void Mu50Panel::pressEnter()
             if (item.kind == ItemKind::params)
                 page = Page::params;
             else if (item.kind == ItemKind::dumpOut)
-                showInfo ("DumpOut", dumpOut ? dumpOut() : juce::String ("Pas disponible"));
+                showInfo ("DumpOut", dumpOut ? dumpOut() : juce::String ("Not available"));
             else if (item.kind == ItemKind::demo && runDemo)
             {
                 runDemo (true);
@@ -1055,7 +1055,7 @@ void Mu50Panel::pressEnter()
             else if (item.kind == ItemKind::initialize)
                 page = Page::confirm;
             else
-                showInfo (item.name, "Pas emule ici");
+                showInfo (item.name, "Not emulated");
             return;
         }
 
@@ -1138,7 +1138,7 @@ void Mu50Panel::runInit()
     }
 
     page = Page::menu;
-    showInfo (initNames[initChoice], "Termine !");
+    showInfo (initNames[initChoice], "Done!");
 }
 
 void Mu50Panel::pressExit()
@@ -1561,7 +1561,7 @@ std::vector<Mu50Panel::VoiceGroup> Mu50Panel::getVoiceGroups() const
     {
         VoiceGroup g;
         g.bank = b;
-        g.title = drum ? (b == 126 ? juce::String ("Kits SFX") : juce::String ("Kits de batterie"))
+        g.title = drum ? (b == 126 ? juce::String ("Kits SFX") : juce::String ("Drum kits"))
                        : "Bank " + juce::String (b).paddedLeft ('0', 3) + (b == 64 ? " (SFX)" : "");
 
         for (int prg = 0; prg < 128; ++prg)
@@ -1782,7 +1782,7 @@ Mu50Panel::Screen Mu50Panel::getScreen() const
             s.messageTitle = sysexReturnPage == Page::params ? juce::String (currentEditParam().name) : nameOf (p);
             s.message = getCurrentMessageHex(); // live: follows VALUE
             if (s.message.isEmpty())
-                s.message = "(pas de message MIDI)";
+                s.message = "(no MIDI message)";
 
             // Our choice for teaching: when a channel message (CC or Program
             // Change) on the part's channel does the same thing, show only that

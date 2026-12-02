@@ -40,7 +40,7 @@ juce::String SysExMonitor::toHex (const Entry& e)
         s << juce::String::toHexString ((int) e.data[(size_t) i]).paddedLeft ('0', 2).toUpperCase() << ' ';
 
     if (e.originalSize > e.size)
-        s << "... (" << e.originalSize << " octets)";
+        s << "... (" << e.originalSize << " bytes)";
 
     return s.trimEnd();
 }
@@ -53,22 +53,22 @@ namespace
         {
             case 0x01: return "Bank MSB";
             case 0x02: return "Bank LSB";
-            case 0x03: return "Programme";
-            case 0x04: return "Canal de reception";
+            case 0x03: return "Program";
+            case 0x04: return "Receive channel";
             case 0x05: return "Mono/Poly";
             case 0x07: return "Part Mode";
             case 0x08: return "Transposition (Note Shift)";
             case 0x0B: return "Volume";
             case 0x0E: return "Pan";
             case 0x11: return "Dry Level";
-            case 0x12: return "Envoi Chorus";
-            case 0x13: return "Envoi Reverb";
-            case 0x14: return "Envoi Variation";
+            case 0x12: return "Chorus Send";
+            case 0x13: return "Reverb Send";
+            case 0x14: return "Variation Send";
             case 0x15: return "Vibrato Rate";
             case 0x16: return "Vibrato Depth";
             case 0x17: return "Vibrato Delay";
-            case 0x18: return "Filtre Cutoff";
-            case 0x19: return "Filtre Resonance";
+            case 0x18: return "Filter Cutoff";
+            case 0x19: return "Filter Resonance";
             case 0x1A: return "EG Attack";
             case 0x1B: return "EG Decay";
             case 0x1C: return "EG Release";
@@ -94,7 +94,7 @@ juce::String SysExMonitor::describe (const Entry& e)
     {
         const int hh = d[4], mm = d[5], ll = d[6];
         const int value = d[7];
-        const juce::String dev = "app. " + juce::String ((d[2] & 0x0F) + 1);
+        const juce::String dev = "dev. " + juce::String ((d[2] & 0x0F) + 1);
 
         if (hh == 0x00 && mm == 0x00 && ll == 0x7E)
             return "XG System On (" + dev + ")";
@@ -107,30 +107,30 @@ juce::String SysExMonitor::describe (const Entry& e)
 
         if (hh == 0x02 && mm == 0x01)
         {
-            if (ll == 0x00) return "Type de Reverb";
-            if (ll == 0x20) return "Type de Chorus";
-            if (ll == 0x40) return "Type de Variation";
-            return "Parametre d'effet";
+            if (ll == 0x00) return "Reverb type";
+            if (ll == 0x20) return "Chorus type";
+            if (ll == 0x40) return "Variation type";
+            return "Effect parameter";
         }
 
         if (hh == 0x08 && mm < 0x10)
         {
             const auto name = multiPartParamName (ll);
-            const juce::String part = "Partie " + juce::String (mm + 1);
-            return name.isEmpty() ? part + " : parametre " + juce::String::toHexString (ll).toUpperCase()
-                                  : part + " : " + name + " = " + juce::String (value);
+            const juce::String part = "Part " + juce::String (mm + 1);
+            return name.isEmpty() ? part + ": parameter " + juce::String::toHexString (ll).toUpperCase()
+                                  : part + ": " + name + " = " + juce::String (value);
         }
 
         if (hh == 0x30 || hh == 0x31)
             return "Drum Setup " + juce::String (hh - 0x2F) + ", note " + juce::String (mm);
 
-        return "Parametre XG " + juce::String::toHexString (hh).toUpperCase() + " "
+        return "XG parameter " + juce::String::toHexString (hh).toUpperCase() + " "
              + juce::String::toHexString (mm).toUpperCase() + " "
              + juce::String::toHexString (ll).toUpperCase();
     }
 
     if (d[1] == 0x43)
-        return "Message Yamaha";
+        return "Yamaha message";
 
     return {};
 }

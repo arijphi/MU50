@@ -9,26 +9,28 @@ namespace
     }
 
     // How a SoundFont bank is chosen with MIDI messages in XG mode.
-    juce::String bankTitle (int bank, bool hasXgKits)
+    juce::String bankTitle (int bank, bool hasXgKits, bool fr)
     {
-        if (bank == 127) return "Kits de batterie : Bank MSB 127";
-        if (bank == 126) return "Kits SFX : Bank MSB 126";
-        if (bank == 128) return hasXgKits ? "Kits GS de la banque (non utilisés en XG)"
-                                          : "Kits de batterie : Bank MSB 127 (kits GS de la banque)";
-        if (bank == 64)  return "Sons SFX : Bank MSB 64, LSB 0";
-        if (bank == 0)   return "Sons GM de base : Bank MSB 0, LSB 0";
-        if (bank < 64)   return "Variations XG : Bank MSB 0, LSB " + juce::String (bank);
-        return "Banque " + juce::String (bank) + " de la SoundFont (non utilisée en XG)";
+        if (bank == 127) return fr ? "Kits de batterie : Bank MSB 127" : "Drum kits: Bank MSB 127";
+        if (bank == 126) return fr ? "Kits SFX : Bank MSB 126" : "SFX kits: Bank MSB 126";
+        if (bank == 128) return hasXgKits ? (fr ? "Kits GS de la banque (non utilisés en XG)" : "GS kits of the bank (not used in XG)")
+                                          : (fr ? "Kits de batterie : Bank MSB 127 (kits GS de la banque)" : "Drum kits: Bank MSB 127 (GS kits of the bank)");
+        if (bank == 64)  return fr ? "Sons SFX : Bank MSB 64, LSB 0" : "SFX sounds: Bank MSB 64, LSB 0";
+        if (bank == 0)   return fr ? "Sons GM de base : Bank MSB 0, LSB 0" : "Basic GM sounds: Bank MSB 0, LSB 0";
+        if (bank < 64)   return (fr ? "Variations XG : Bank MSB 0, LSB " : "XG variations: Bank MSB 0, LSB ") + juce::String (bank);
+        return fr ? "Banque " + juce::String (bank) + " de la SoundFont (non utilisée en XG)"
+                  : "SoundFont bank " + juce::String (bank) + " (not used in XG)";
     }
 }
 
-juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine)
+juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine, bool fr)
 {
     juce::String html;
     const auto name = engine.getSoundFontName();
 
     if (name.isEmpty())
-        return "<p>Aucune banque de sons n'est chargée pour l'instant.</p>\n";
+        return fr ? "<p>Aucune banque de sons n'est chargée pour l'instant.</p>\n"
+                  : "<p>No sound bank is loaded at the moment.</p>\n";
 
     auto banks = engine.getSoundFontBanks();
     std::sort (banks.begin(), banks.end());
@@ -53,21 +55,27 @@ juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine)
             continue;
 
         total += items.size();
-        body << "<h4>" << esc (bankTitle (b, hasXgKits)) << " &middot; " << items.size() << " son"
+        body << "<h4>" << esc (bankTitle (b, hasXgKits, fr)) << " &middot; " << items.size() << (fr ? " son" : " sound")
              << (items.size() > 1 ? "s" : "") << "</h4>\n<div class=\"cols\">\n" << items.joinIntoString ("\n") << "\n</div>\n";
     }
 
-    html << "<p>Banque chargée : <b>" << esc (name) << "</b>, " << total << " sons et kits. "
-         << "Les numéros sont ceux de l'écran (programme + 1). Cette liste est faite au moment où vous cliquez sur MANUEL : "
-         << "avec une autre banque, rouvrez le manuel.</p>\n" << body;
+    if (fr)
+        html << "<p>Banque chargée : <b>" << esc (name) << "</b>, " << total << " sons et kits. "
+             << "Les numéros sont ceux de l'écran (programme + 1). Cette liste est faite au moment où vous cliquez sur MANUAL : "
+             << "avec une autre banque, rouvrez le manuel.</p>\n" << body;
+    else
+        html << "<p>Loaded bank: <b>" << esc (name) << "</b>, " << total << " sounds and kits. "
+             << "The numbers are those of the display (program + 1). This list is made when you click MANUAL: "
+             << "with another bank, open the manual again.</p>\n" << body;
     return html;
 }
 
-juce::String Mu50Manual::build (const Mu50Engine& engine)
+juce::String Mu50Manual::build (const Mu50Engine& engine, bool fr)
 {
-    auto html = juce::String::fromUTF8 (BinaryData::MU50Manuel_html, BinaryData::MU50Manuel_htmlSize);
+    auto html = fr ? juce::String::fromUTF8 (BinaryData::MU50Manuel_html, BinaryData::MU50Manuel_htmlSize)
+                   : juce::String::fromUTF8 (BinaryData::MU50Manual_html, BinaryData::MU50Manual_htmlSize);
     return html.replace ("<!--VERSION-->", JucePlugin_VersionString)
-               .replace ("<!--SOUNDFONT-->", soundFontSection (engine));
+               .replace ("<!--SOUNDFONT-->", soundFontSection (engine, fr));
 }
 
 bool Mu50Manual::open (const Mu50Engine& engine)
@@ -80,10 +88,13 @@ bool Mu50Manual::open (const Mu50Engine& engine)
                             .getChildFile ("Venus Audio").getChildFile ("MU50");
    #endif
 
-    const auto file = folder.getChildFile ("MU50-Manuel.html");
+    const auto english = folder.getChildFile ("MU50-Manual.html");
+    const auto french  = folder.getChildFile ("MU50-Manuel.html");   // linked from the English one
 
-    if (! folder.createDirectory() || ! file.replaceWithText (build (engine), false, false, "\n"))
+    if (! folder.createDirectory()
+        || ! english.replaceWithText (build (engine, false), false, false, "\n")
+        || ! french.replaceWithText (build (engine, true), false, false, "\n"))
         return false;
 
-    return file.startAsProcess();
+    return english.startAsProcess();
 }

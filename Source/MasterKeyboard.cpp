@@ -896,7 +896,7 @@ void MasterKeyboard::paint (juce::Graphics& g)
     label ("CANAL", channelButton.getBounds().translated (8, 0));
     label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()).translated (4, 0));
     label ("VELOCITE", velocity.getBounds().translated (0, 8));
-    label ("AFTERTOUCH", aftertouch.getBounds().translated (0, 8));
+    label ("AFTERTOUCH", aftertouch.getBounds().translated (0, 4));
 
     g.setFont (Skin::font (14.0f, Skin::Weight::extraBold));
     Skin::paintPrint (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
@@ -938,7 +938,7 @@ void MasterKeyboard::resized()
     octaveUp.setBounds (180, 77, 29, 29);
 
     velocity.setBounds (margin + 2, 121, 236, 22);
-    aftertouch.setBounds (margin + 2, 156, 236, 22);
+    aftertouch.setBounds (margin + 2, 160, 236, 22);   // its ball clear of the caption at 0
 
     holdButton.setBounds (40, 191, 90, 29);
     polyButton.setBounds (142, 191, 89, 29);

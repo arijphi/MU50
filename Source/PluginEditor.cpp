@@ -625,10 +625,10 @@ void EditorContent::paint (juce::Graphics& g)
     area = area.withTrimmedTop (-5);
 
     // Status lines, printed like the panel labels
-    g.setFont (Skin::font (14.2f, Skin::Weight::semiBold));
+    g.setFont (Skin::font (13.8f, Skin::Weight::semiBold));
     auto status = [&g, &area] (const juce::String& t)
     {
-        Skin::paintPrint (g, t, area.removeFromTop (14).toFloat().withTrimmedLeft (10.0f), juce::Justification::centredLeft);
+        Skin::paintPrint (g, t, area.removeFromTop (13).toFloat().withTrimmedLeft (10.0f), juce::Justification::centredLeft);
     };
 
     const auto ports = processor.getListeningPorts();

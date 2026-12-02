@@ -23,6 +23,8 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 
 L'interface reprend au plus près la maquette « vieillie » : métal sombre patiné avec ses vis cruciformes, plaque dorée brossée du Tone Generator, écran LCD vert à cadre bronze, boutons ronds nacrés et noirs dans leur collerette, prises jack INPUT / PHONES et molettes à crans du bloc de gauche, inserts gravés, barre d'onglets en bronze avec ses touches à LED, et la police Nunito Sans partout. Les volets (clavier, mixeur, RPN / NRPN, moniteur) sont recalés sur la maquette. Les noms d'accords longs (septièmes en mineur harmonique) s'écrivent en abrégé (maj7 → M7) au lieu d'être coupés. La disposition des commandes et les réglages enregistrés ne changent pas.
 
+- 1.4.1 : le mot « TYPE » du moniteur ne touche plus la ligne Side Chain, la boule du curseur AFTERTOUCH ne cache plus son titre.
+
 Police : Nunito Sans, © The Nunito Sans Project Authors, sous licence SIL Open Font License 1.1 (texte complet dans `Resources/fonts/OFL.txt`).
 
 ## Nouveau graphisme (1.3.0)

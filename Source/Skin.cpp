@@ -34,8 +34,8 @@ struct Skin::FontScope::Shared : public juce::LookAndFeel_V4
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font& f) override
     {
         if (f.getTypefaceName() == juce::Font::getDefaultSansSerifFontName())
-            if (auto& face = faces[f.isBold() ? 2u : 0u]; face != nullptr)
-                return face;
+            if (auto& typeface = faces[f.isBold() ? 2u : 0u]; typeface != nullptr)
+                return typeface;
 
         return juce::LookAndFeel_V4::getTypefaceForFont (f);
     }
@@ -59,8 +59,8 @@ Skin::FontScope::~FontScope() = default;
 juce::Font Skin::font (float height, Weight weight)
 {
     if (auto* s = FontScope::Shared::instance)
-        if (auto& face = s->faces[(size_t) weight]; face != nullptr)
-            return juce::Font (juce::FontOptions (face).withHeight (height));
+        if (auto& typeface = s->faces[(size_t) weight]; typeface != nullptr)
+            return juce::Font (juce::FontOptions (typeface).withHeight (height));
 
     return juce::Font (juce::FontOptions (height, weight >= Weight::bold ? juce::Font::bold : juce::Font::plain));
 }

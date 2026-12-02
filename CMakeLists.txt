@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "" FORCE)
 
-project(MU50Emu VERSION 1.3.4)
+project(MU50Emu VERSION 1.4.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -69,10 +69,17 @@ target_sources(MU50Emu PRIVATE
     Source/MasterKeyboard.cpp
     Source/ControlMixer.cpp
     Source/RpnPanel.cpp
-    Source/Mu50Manual.cpp)
+    Source/Mu50Manual.cpp
+    Source/Skin.cpp)
 
-# The user manual, built into the plugin (MANUEL button)
-juce_add_binary_data(MU50Data SOURCES docs/MU50-Manuel.html)
+# The user manual, built into the plugin (MANUEL button), and the Nunito Sans
+# typeface of the panels (SIL Open Font License, see Resources/fonts/OFL.txt)
+juce_add_binary_data(MU50Data SOURCES
+    docs/MU50-Manuel.html
+    Resources/fonts/NunitoSans-Medium.ttf
+    Resources/fonts/NunitoSans-SemiBold.ttf
+    Resources/fonts/NunitoSans-Bold.ttf
+    Resources/fonts/NunitoSans-ExtraBold.ttf)
 
 target_compile_definitions(MU50Emu PUBLIC
     JUCE_WEB_BROWSER=0

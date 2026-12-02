@@ -5,6 +5,7 @@
 #include "MasterKeyboard.h"
 #include "ControlMixer.h"
 #include "RpnPanel.h"
+#include "Skin.h"
 #include <deque>
 #include <array>
 #include <vector>
@@ -53,10 +54,10 @@ private:
     int logRows() const noexcept;
 
     MU50EmuProcessor& processor;
+    Skin::FontScope fonts;   // first: the panels below are drawn with its fonts
     FrontPanel frontPanel;
     juce::TooltipWindow tooltips { this };
     juce::Rectangle<int> monitorArea, logArea, partsArea, footerArea;
-    juce::Image caseTexture;
     std::unique_ptr<juce::LookAndFeel_V4> look;
     // The panels' settings, kept in the processor (saved with the project, and
     // still there when the window is reopened). shown: the processor's text
@@ -79,8 +80,9 @@ private:
     RpnPanel rpn;
     juce::Rectangle<int> keyboardArea, mixerArea, rpnArea;
 
-    static constexpr int toggleHeight = 28;
-    static constexpr int monitorHeight = 470;
+    static constexpr int toggleHeight = 36;
+    static constexpr int monitorMargin = 36;
+    static constexpr int monitorHeight = 428;
     static constexpr int maxHistory = 2000;
     void updateSize();
 

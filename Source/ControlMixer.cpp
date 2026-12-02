@@ -2,10 +2,11 @@
 #include "FrontPanel.h"
 #include "MotorFader.h"
 #include "Mu50Panel.h"
+#include "Skin.h"
 
 namespace
 {
-    const juce::Colour lcdGreen { 0xffc4ec5a };
+    const juce::Colour lcdGreen { Skin::lime };
 }
 
 //==============================================================================
@@ -108,62 +109,70 @@ public:
     {
         const auto r = slot().toFloat();
 
-        // the slot in the case
-        g.setColour (juce::Colour (0xff0b0b0d));
-        g.fillRoundedRectangle (r.expanded (3.0f), 5.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.08f));
-        g.drawRoundedRectangle (r.expanded (3.5f), 5.0f, 1.0f);
+        // a framed opening in the case: thin taupe frame, black inside
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillRoundedRectangle (r.expanded (6.0f).translated (0.0f, 1.5f), 8.0f);
+        g.setColour (juce::Colour (0xff0a0908));
+        g.fillRoundedRectangle (r.expanded (5.0f), 7.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffb4aa9e), 0, r.getY() - 4.0f, juce::Colour (0xff6e6258), 0, r.getBottom() + 4.0f, false));
+        g.drawRoundedRectangle (r.expanded (3.6f), 6.0f, 1.6f);
+        g.setColour (juce::Colour (0xff030303));
+        g.fillRoundedRectangle (r.expanded (2.2f), 4.5f);
 
-        // the cylinder: dark at the top and bottom, lit in the middle
-        auto wheel = r.reduced (2.0f, 1.0f);
-        juce::ColourGradient body (juce::Colour (0xff101012), wheel.getX(), wheel.getY(),
-                                   juce::Colour (0xff101012), wheel.getX(), wheel.getBottom(), false);
-        body.addColour (0.5, juce::Colour (0xff4a4a50));
-        body.addColour (0.3, juce::Colour (0xff2e2e33));
-        body.addColour (0.7, juce::Colour (0xff2e2e33));
-        g.setGradientFill (body);
-        g.fillRoundedRectangle (wheel, 3.0f);
-
-        // the ridges, turning with the value (up when the value goes up),
-        // spaced by the cosine of their angle
+        // the cylinder's ridged slats, turning with the value (up when the
+        // value goes up), lit in the middle, in the shade at the top and bottom
         const double travel = (double) value / (double) maximum();     // 0..1
         const double turn = (travel - 0.5) * juce::MathConstants<double>::pi * 0.9;
-        const double radius = wheel.getHeight() * 0.5, centreY = wheel.getCentreY();
-        const int ridges = 28;
+        const double radius = r.getHeight() * 0.5, centreY = r.getCentreY();
+        constexpr int slats = 22;
+        const double step = juce::MathConstants<double>::twoPi / slats;
 
-        for (int i = 0; i < ridges; ++i)
+        for (int i = 0; i < slats; ++i)
         {
-            const double a = (double) i / ridges * juce::MathConstants<double>::twoPi + turn;
-            if (std::cos (a) <= 0.05)
+            const double a = std::remainder ((double) i * step + turn, juce::MathConstants<double>::twoPi);   // -pi..pi, 0 = facing us
+            const double a0 = a - step * 0.5, a1 = a + step * 0.5;
+            if (std::cos (a) <= 0.0)
                 continue;   // behind the cylinder
 
-            const float y = (float) (centreY - radius * std::sin (a));
+            const float yTop = (float) (centreY - radius * std::sin (juce::jmin (a1, juce::MathConstants<double>::halfPi)));
+            const float yBot = (float) (centreY - radius * std::sin (juce::jmax (a0, -juce::MathConstants<double>::halfPi)));
+            if (yBot - yTop < 1.5f)
+                continue;
+
             const float light = (float) std::cos (a);
-            g.setColour (juce::Colours::black.withAlpha (0.75f * light));
-            g.drawLine (wheel.getX() + 1.0f, y, wheel.getRight() - 1.0f, y, 1.6f);
-            g.setColour (juce::Colours::white.withAlpha (0.16f * light));
-            g.drawLine (wheel.getX() + 1.0f, y + 1.2f, wheel.getRight() - 1.0f, y + 1.2f, 0.8f);
+            const auto slat = juce::Rectangle<float> (r.getX() + 2.0f, yTop + 0.8f, r.getWidth() - 4.0f, yBot - yTop - 1.6f);
+            const auto base = juce::Colour (0xff141312).interpolatedWith (juce::Colour (0xff8c857c), light * light * 0.75f);
+            g.setGradientFill (juce::ColourGradient (base.brighter (0.25f), 0, slat.getY(), base.darker (0.4f), 0, slat.getBottom(), false));
+            g.fillRoundedRectangle (slat, 1.5f);
+            g.setColour (juce::Colours::white.withAlpha (0.12f * light));
+            g.drawLine (slat.getX() + 1.0f, slat.getY() + 0.6f, slat.getRight() - 1.0f, slat.getY() + 0.6f, 0.8f);
         }
 
-        // a mark on the wheel (the centre, for the pitch wheel)
+        // shade at the top and the bottom of the cylinder
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.65f), 0, r.getY(), juce::Colours::black.withAlpha (0.0f), 0, r.getY() + r.getHeight() * 0.25f, false));
+        g.fillRect (r.withHeight (r.getHeight() * 0.25f));
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), 0, r.getBottom() - r.getHeight() * 0.25f, juce::Colours::black.withAlpha (0.65f), 0, r.getBottom(), false));
+        g.fillRect (r.withTop (r.getBottom() - r.getHeight() * 0.25f));
+
+        // a lime mark on the wheel (the centre, for the pitch wheel)
         const double markA = turn;
         if (std::cos (markA) > 0.1)
         {
             const float y = (float) (centreY - radius * std::sin (markA));
-            g.setColour (juce::Colour (0xffc4ec5a).withAlpha (0.9f * (float) std::cos (markA)));
-            g.fillRect (wheel.getX() + 3.0f, y - 1.5f, wheel.getWidth() - 6.0f, 3.0f);
+            const float k = (float) std::cos (markA);
+            const auto mark = juce::Rectangle<float> (r.getX() + 3.0f, y - 2.0f, r.getWidth() - 6.0f, 4.0f);
+            Skin::paintLitTrack (g, mark, true, lcdGreen.withMultipliedAlpha (0.4f + 0.6f * k));
         }
 
         // value under the wheel
-        g.setColour (FrontPanel::caseText());
-        g.setFont (FrontPanel::panelFont (10.0f, false));
+        g.setFont (Skin::font (13.5f, Skin::Weight::extraBold));
         const auto text = pitch ? juce::String (value - 8192) : juce::String (value);
-        g.drawText (text, getLocalBounds().removeFromBottom (16), juce::Justification::centred);
+        Skin::paintPrint (g, text, getLocalBounds().removeFromBottom (16).toFloat(), juce::Justification::centred);
     }
 
 private:
     int maximum() const noexcept { return pitch ? 16383 : 127; }
-    juce::Rectangle<int> slot() const { return getLocalBounds().withTrimmedBottom (20).reduced (4, 4); }
+    juce::Rectangle<int> slot() const { return getLocalBounds().withTrimmedBottom (22).reduced (6, 6); }
 
     bool pitch;
     std::function<void (int)> onChange;
@@ -182,7 +191,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
     {
         a->toggle = std::make_unique<juce::TextButton> ("ON");
         a->toggle->setClickingTogglesState (true);
-        a->toggle->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
+        a->toggle->setColour (juce::TextButton::textColourOffId, Skin::keyText.withAlpha (0.8f));
         a->toggle->setTooltip ("Interrupteur : envoie 127 (allume) ou 0 (eteint)");
         a->toggle->onClick = [this, raw] { sendCc (raw->cc, raw->toggle->getToggleState() ? 127 : 0); };
         a->toggle->setLookAndFeel (look.get());
@@ -194,7 +203,7 @@ void ControlMixer::addAssignable (const juce::String& title, int cc, int default
         slider->setSliderStyle (style == 0 || style == 4 ? juce::Slider::LinearHorizontal
                               : style == 1 ? juce::Slider::LinearVertical
                                            : juce::Slider::RotaryHorizontalVerticalDrag);
-        slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 36, 16);
+        slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 20);
         slider->setRange (0, 127, 1);
         slider->setValue (defaultValue, juce::dontSendNotification);
         slider->setDoubleClickReturnValue (true, defaultValue);
@@ -227,7 +236,7 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
     look->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff101012));
     look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
     look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
-    look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
+    look->setColour (juce::Slider::textBoxTextColourId, Skin::keyText);
     look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
     look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
@@ -258,7 +267,7 @@ ControlMixer::ControlMixer (std::function<void (const juce::uint8*, int)> s)
 
     quickSlider = std::make_unique<AssignSlider> (64, false);
     quickSlider->setSliderStyle (juce::Slider::LinearHorizontal);
-    quickSlider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 36, 18);
+    quickSlider->setTextBoxStyle (juce::Slider::TextBoxRight, false, 38, 20);
     quickSlider->setRange (0, 127, 1);
     quickSlider->setValue (64, juce::dontSendNotification);
     quickSlider->setDoubleClickReturnValue (true, 64);
@@ -584,100 +593,106 @@ void ControlMixer::showCcMenu (juce::TextButton& target, int current, std::funct
 
 void ControlMixer::paint (juce::Graphics& g)
 {
-    const auto text = FrontPanel::caseText();
-    auto area = getLocalBounds().reduced (24, 8);
+    auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (-3);
 
     FrontPanel::paintSectionTitle (g, "MIXEUR", area);
 
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> over)
+    g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
+    auto label = [&g] (const juce::String& t, juce::Rectangle<int> over)
     {
-        FrontPanel::paintEngraved (g, t, over.withHeight (11).translated (0, -12).toFloat(), juce::Justification::centredLeft, text.withAlpha (0.8f));
+        Skin::paintPrint (g, t, over.withHeight (13).translated (0, -15).toFloat(), juce::Justification::centredLeft);
     };
 
-    label ("CANAL", channelButton.getBounds());
-    label ("PITCH", pitchWheel->getBounds().withY (channelButton.getY()));
-    label ("MOD (CC1)", modWheel->getBounds().withY (channelButton.getY()).withWidth (70));
+    label ("CANAL", channelButton.getBounds().translated (4, 0));
+    label ("PITCH", pitchWheel->getBounds().translated (2, 0).withWidth (60).withY (controlsTop));
+    label ("MOD (CC1)", modWheel->getBounds().translated (-6, 0).withWidth (80).withY (controlsTop));
 
     for (auto& a : assignables)
-        label (a->title, a->ccButton.getBounds().withWidth (80));
+        label (a->title, a->ccButton.getBounds().withWidth (90));
 
-    g.setFont (FrontPanel::panelFont (9.5f, false));
-    const auto help = channelButton.getBounds().translated (0, 34).withSize (220, 14);
-    FrontPanel::paintEngraved (g, "Bouton CC : choisir le controleur.", help.toFloat(), juce::Justification::centredLeft, text.withAlpha (0.7f));
-    FrontPanel::paintEngraved (g, "Alt-clic ou double-clic : valeur par defaut.", help.translated (0, 15).toFloat(),
-                               juce::Justification::centredLeft, text.withAlpha (0.7f));
+    g.setFont (Skin::font (13.6f, Skin::Weight::semiBold));
+    const auto help = juce::Rectangle<int> (margin + 10, 100, 230, 14);
+    Skin::paintPrint (g, "Bouton CC : choisir le controleur.", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
+    Skin::paintPrint (g, "Alt-clic ou double-clic : valeur par defaut.", help.translated (0, 14).toFloat(),
+                      juce::Justification::centredLeft, Skin::printDim);
 
     // Quick SysEx: the template in a little LCD (click to edit), the slider below
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    FrontPanel::paintEngraved (g, "QUICK SYSEX  (clic : modele, xx = slider)", quickLcd.withHeight (11).translated (0, -16).toFloat(),
-                               juce::Justification::centredLeft, text.withAlpha (0.8f));
+    g.setFont (Skin::font (13.6f, Skin::Weight::extraBold));
+    Skin::paintPrint (g, "QUICK SYSEX  (clic : modele, xx = slider)", quickLcd.withHeight (13).translated (0, -17).toFloat(),
+                      juce::Justification::centredLeft);
     FrontPanel::paintLcdWindow (g, quickLcd.toFloat().reduced (5.0f, 4.0f));
 
     const bool valid = ! parseQuickTemplate().empty();
     g.setColour (valid ? FrontPanel::lcdInk() : juce::Colour (0xffb02a1a));
-    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 11.0f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::bold)));
     g.drawFittedText (valid ? quickTemplate.toUpperCase().replace ("XX", "xx") : juce::String (quick14Button.getToggleState() ? "14 bits : il faut deux xx" : "modele invalide : F0 ... xx ... F7"),
                       quickLcd.reduced (12, 2), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void ControlMixer::resized()
 {
-    auto area = getLocalBounds().reduced (24, 8);
-    area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
+    // As on the design: the channel, the help and the Quick SysEx on the left,
+    // then each control under its CC button.
+    channelButton.setBounds (margin + 4, 65, 100, 28);
+    quickLcd = { margin, 158, 226, 28 };
+    quick14Button.setBounds (margin, 192, 68, 26);
+    quickSlider->setBounds (margin + 72, 193, 154, 24);
 
-    auto left = area.removeFromLeft (220);
-    channelButton.setBounds (left.removeFromTop (22).withWidth (84));
-    left.removeFromTop (70);   // the help lines, the Quick SysEx label
-    quickLcd = left.removeFromTop (24).withTrimmedRight (6);
-    left.removeFromTop (6);
-    auto quickRow = left.removeFromTop (22).withTrimmedRight (6);
-    quick14Button.setBounds (quickRow.removeFromLeft (54));
-    quickRow.removeFromLeft (4);
-    quickSlider->setBounds (quickRow);
-    area.removeFromLeft (20);
+    const int top = controlsTop;   // the CC buttons of the controls
+    auto area = juce::Rectangle<int> (margin + 243, top, getWidth() - 2 * margin - 243, getHeight() - top - 18);
 
     // one control: its CC button on top, the control below
     auto place = [] (Assignable& a, juce::Rectangle<int> cell)
     {
-        a.ccButton.setBounds (cell.removeFromTop (22).withWidth (64));
-        cell.removeFromTop (4);
+        const bool knob = a.slider != nullptr && a.slider->getSliderStyle() != juce::Slider::LinearVertical
+                                               && ! a.slider->isHorizontal();
+        const bool wide = a.toggle != nullptr || (a.slider != nullptr && a.slider->isHorizontal());
+        const auto cc = cell.removeFromTop (25);
+        a.ccButton.setBounds (knob ? cc.withSizeKeepingCentre (68, 25) : cc.withWidth (wide ? 71 : 66));
 
         if (a.toggle != nullptr)
-            a.toggle->setBounds (cell.removeFromTop (34).withWidth (64));
+        {
+            cell.removeFromTop (7);
+            a.toggle->setBounds (cell.removeFromTop (31).withWidth (71));
+        }
         else if (a.slider->isHorizontal())
-            a.slider->setBounds (cell.removeFromTop (44));
+        {
+            cell.removeFromTop (5);
+            a.slider->setBounds (cell.removeFromTop (46));
+        }
         else
+        {
+            cell.removeFromTop (1);
             a.slider->setBounds (cell);
+        }
     };
 
-    // two horizontal faders, one under the other
-    auto stacked = [&area, &place] (Assignable& top, Assignable& bottom, int width, int height)
+    // two controls, one under the other
+    auto stacked = [&area, &place] (Assignable& top_, Assignable& bottom, int width, int height, int gap)
     {
         auto column = area.removeFromLeft (width);
-        place (top, column.removeFromTop (height));
-        column.removeFromTop (14);   // room for the second label
+        place (top_, column.removeFromTop (height));
+        column.removeFromTop (gap);   // room for the second label
         place (bottom, column.removeFromTop (height));
     };
 
     auto& a = assignables;
-    stacked (*a[0], *a[1], 240, 70);
-    area.removeFromLeft (28);
+    stacked (*a[0], *a[1], 233, 76, 16);
+    area.removeFromLeft (18);
 
     // two vertical faders side by side, then the two knobs
     for (int i = 2; i < 6; ++i)
     {
         const bool knob = a[(size_t) i]->slider->getSliderStyle() != juce::Slider::LinearVertical;
-        place (*a[(size_t) i], area.removeFromLeft (knob ? 80 : 64));
-        area.removeFromLeft (i == 3 || i == 5 ? 28 : 16);
+        place (*a[(size_t) i], area.removeFromLeft (knob ? 88 : 66));
+        area.removeFromLeft (i == 3 ? 22 : i == 5 ? 19 : i == 4 ? 8 : 14);
     }
 
     // the two switches, one under the other
-    stacked (*a[6], *a[7], 80, 60);
-    area.removeFromLeft (24);
+    stacked (*a[6], *a[7], 71, 63, 22);
 
-    // the two wheels, side by side
-    pitchWheel->setBounds (area.removeFromLeft (44));
-    area.removeFromLeft (12);
-    modWheel->setBounds (area.removeFromLeft (44));
+    // the two wheels, side by side (a little beyond the margin, as on the design)
+    const int wheelX = area.getX() + 27, wheelW = 47;
+    pitchWheel->setBounds (wheelX, top + 2, wheelW, area.getHeight() - 2);
+    modWheel->setBounds (wheelX + wheelW + 14, top + 2, wheelW, area.getHeight() - 2);
 }

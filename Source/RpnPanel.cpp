@@ -1,5 +1,6 @@
 #include "RpnPanel.h"
 #include "FrontPanel.h"
+#include "Skin.h"
 #include "MotorFader.h"
 
 namespace
@@ -38,7 +39,7 @@ public:
     Fader (int lo, int hi, int defaultValue) : def (defaultValue)
     {
         setSliderStyle (juce::Slider::LinearVertical);
-        setTextBoxStyle (juce::Slider::TextBoxBelow, false, 40, 16);
+        setTextBoxStyle (juce::Slider::TextBoxBelow, false, 38, 20);
         setRange (lo, hi, 1);
         setValue (defaultValue, juce::dontSendNotification);
         setDoubleClickReturnValue (true, defaultValue);
@@ -78,7 +79,7 @@ RpnPanel::RpnPanel (std::function<void (const juce::uint8*, int)> s)
     look->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff101012));
     look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
     look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
-    look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
+    look->setColour (juce::Slider::textBoxTextColourId, Skin::keyText);
     look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
     look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
@@ -175,7 +176,7 @@ void RpnPanel::addDrumStrip (int param, int note)
     setup (d->noteButton, "Instrument de batterie : sa note (LSB du NRPN)");
     d->noteButton.onClick = [this, raw] { showDrumNoteMenu (*raw); };
     setup (d->noteDown, "Note precedente");
-    d->noteDown.setButtonText ("-");
+    d->noteDown.setButtonText (juce::String::fromUTF8 ("\xe2\x88\x92"));   // a real minus sign, as wide as the plus
     d->noteDown.onClick = [this, raw] { raw->note = juce::jmax (0, raw->note - 1); updateLabels(); };
     setup (d->noteUp, "Note suivante");
     d->noteUp.setButtonText ("+");
@@ -380,8 +381,8 @@ void RpnPanel::showIncoming (const SysExMonitor::Entry& e)
 
 juce::Rectangle<int> RpnPanel::faderSlot (int index) const
 {
-    auto area = getLocalBounds().reduced (24, 8);
-    area.removeFromTop (24 + 12 + 28);   // title, subtitle, group titles and labels
+    auto area = getLocalBounds().reduced (margin, 10).translated (0, -6).withTrimmedBottom (2);
+    area.removeFromTop (FrontPanel::titleHeight + 18);   // title, subtitle, group titles and labels
 
     int x = area.getX() + leftWidth + index * slot;
     if (index >= 3)
@@ -392,33 +393,37 @@ juce::Rectangle<int> RpnPanel::faderSlot (int index) const
 
 void RpnPanel::paint (juce::Graphics& g)
 {
-    const auto text = FrontPanel::caseText();
-    auto area = getLocalBounds().reduced (24, 8);
+    auto area = getLocalBounds().reduced (margin, 10).translated (0, -6);
 
     FrontPanel::paintSectionTitle (g, "RPN / NRPN", area);
 
-    const int titleY = area.getY(), labelY = titleY + 14;
+    // The drum group sits a little higher than the others: its strips are taller.
+    const int titleY = area.getY() - 3, labelY = titleY + 17;
+    const int drumTitleY = titleY - 7, drumLabelY = labelY - 9;
 
     // Group titles
-    g.setFont (FrontPanel::panelFont (10.5f));
-    auto title = [&g, text, titleY] (const juce::String& t, int x, int w)
+    g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
+    auto title = [&g] (const juce::String& t, int x, int y, int w)
     {
-        FrontPanel::paintEngraved (g, t, juce::Rectangle<int> (x, titleY, w, 13).toFloat(), juce::Justification::centredLeft, text);
+        Skin::paintPrint (g, t, juce::Rectangle<int> (x, y, w, 14).toFloat(), juce::Justification::centredLeft);
     };
 
     const auto rpnX = faderSlot (0).getX(), partX = faderSlot (3).getX();
     const int drumX = faderSlot (10).getRight() + groupGap;
-    title ("RPN  (CC101 / 100)", rpnX, 3 * slot + groupGap);
-    title ("NRPN PARTIE  (CC99 = 01, CC98)", partX, 8 * slot);
-    title ("NRPN BATTERIE  (CC99 = parametre, CC98 = note)", drumX, numDrums * (drumWidth + drumGap));
+    title ("RPN  (CC101 / 100)", rpnX, titleY, 3 * slot + groupGap);
+    title ("NRPN PARTIE  (CC99 = 01, CC98)", partX, titleY, 8 * slot);
+    title ("NRPN BATTERIE  (CC99 = parametre, CC98 = note)", drumX, drumTitleY, numDrums * (drumWidth + drumGap));
 
     // Fader labels
-    g.setFont (FrontPanel::panelFont (8.0f, false));
-    auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> r)
+    auto label = [&g] (const juce::String& t, juce::Rectangle<int> r)
     {
-        FrontPanel::paintEngraved (g, t, r.toFloat(), juce::Justification::centred, text.withAlpha (0.8f));
+        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        g.drawFittedText (t, r.translated (0, 1), juce::Justification::centred, 1, 0.8f);
+        g.setColour (Skin::printDim);
+        g.drawFittedText (t, r, juce::Justification::centred, 1, 0.8f);
     };
 
+    g.setFont (Skin::font (10.8f, Skin::Weight::extraBold));
     for (size_t i = 0; i < controls.size(); ++i)
     {
         const auto& c = *controls[i];
@@ -426,58 +431,60 @@ void RpnPanel::paint (juce::Graphics& g)
         label (c.label, { x - 4, labelY, slot + 8, 12 });
     }
 
-
-    auto leftLabel = [&g, text] (const juce::String& t, juce::Rectangle<int> over)
+    g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
+    auto leftLabel = [&g] (const juce::String& t, juce::Rectangle<int> over)
     {
-        FrontPanel::paintEngraved (g, t, over.withHeight (11).translated (0, -12).toFloat(), juce::Justification::centredLeft, text.withAlpha (0.8f));
+        Skin::paintPrint (g, t, over.withHeight (13).translated (2, -15).toFloat(), juce::Justification::centredLeft);
     };
 
     leftLabel ("CANAL", channelButton.getBounds());
-    leftLabel ("CANAL BATTERIE", drumChannelButton.getBounds());
+    leftLabel ("CANAL BATTERIE", drumChannelButton.getBounds().withWidth (130));
 
     // each drum strip: its labels, and the instrument of its note in the GM drum map
     for (size_t i = 0; i < drums.size(); ++i)
     {
         const auto& d = *drums[i];
         const auto x = d.paramButton.getX();
-        label ("BATTERIE " + juce::String ((int) i + 1), { x, labelY, drumWidth, 12 });
+        g.setFont (Skin::font (10.8f, Skin::Weight::extraBold));
+        label ("BATTERIE " + juce::String ((int) i + 1), { x, drumLabelY, drumWidth, 12 });
 
-        g.setFont (FrontPanel::panelFont (8.0f, false));
+        g.setFont (Skin::font (11.5f, Skin::Weight::bold));
         const auto name = noteName (d.note) + (drumName (d.note).isNotEmpty() ? " " + drumName (d.note) : juce::String());
-        FrontPanel::paintEngraved (g, name, juce::Rectangle<int> (x - 4, d.noteButton.getBottom() + 1, drumWidth + 8, 12).toFloat(),
-                                   juce::Justification::centred, text.withAlpha (0.8f));
+        label (name, { x - 4, d.noteButton.getBottom() + 3, drumWidth + 8, 12 });
     }
 
     // Help and the last sequence sent
-    g.setFont (FrontPanel::panelFont (9.0f, false));
-    auto help = juce::Rectangle<int> (channelButton.getX(), drumChannelButton.getBottom() + 8, leftWidth - 8, 13);
+    g.setFont (Skin::font (12.5f, Skin::Weight::semiBold));
+    auto help = juce::Rectangle<int> (channelButton.getX(), drumChannelButton.getBottom() + 5, leftWidth - 4, 13);
 
     if (lastSent.isNotEmpty())
     {
-        FrontPanel::paintEngraved (g, "Dernier envoi :", help.toFloat(), juce::Justification::centredLeft, text.withAlpha (0.7f));
+        Skin::paintPrint (g, "Dernier envoi :", help.toFloat(), juce::Justification::centredLeft, Skin::printDim);
         help.translate (0, 13);
-        g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.0f, juce::Font::bold)));
+        g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)));
         g.setColour (lcdGreen.withAlpha (0.9f));
 
-        for (const auto& line : juce::StringArray::fromLines (lastSent))
-        {
-            g.drawText (line, help, juce::Justification::centredLeft, false);
-            help.translate (0, 11);
-        }
+        // up to five messages (with RPN NUL): two columns of three lines
+        const auto lines = juce::StringArray::fromLines (lastSent);
+        const int columnWidth = help.getWidth() / 2;
+
+        for (int i = 0; i < lines.size(); ++i)
+            g.drawText (lines[i], help.translated ((i / 3) * columnWidth, (i % 3) * 11).withWidth (columnWidth),
+                        juce::Justification::centredLeft, false);
     }
 }
 
 void RpnPanel::resized()
 {
-    auto area = getLocalBounds().reduced (24, 8);
-    area.removeFromTop (24 + 12 + 28);
+    auto area = getLocalBounds().reduced (margin, 10).translated (0, -6).withTrimmedBottom (2);
+    area.removeFromTop (FrontPanel::titleHeight + 18);
 
-    auto left = area.withWidth (leftWidth);
-    channelButton.setBounds (left.removeFromTop (22).withWidth (84));
-    left.removeFromTop (6);
-    nullButton.setBounds (left.removeFromTop (22).withWidth (84));
-    left.removeFromTop (18);
-    drumChannelButton.setBounds (left.removeFromTop (22).withWidth (84));
+    auto left = area.withWidth (leftWidth).withTrimmedTop (6);
+    channelButton.setBounds (left.removeFromTop (25).withWidth (94).translated (4, 0));
+    left.removeFromTop (8);
+    nullButton.setBounds (left.removeFromTop (25).withWidth (94).translated (4, 0));
+    left.removeFromTop (22);
+    drumChannelButton.setBounds (left.removeFromTop (25).withWidth (94).translated (4, 0));
 
     for (size_t i = 0; i < controls.size(); ++i)
         controls[i]->fader->setBounds (faderSlot ((int) i).reduced (4, 0));
@@ -486,16 +493,16 @@ void RpnPanel::resized()
 
     for (auto& d : drums)
     {
-        auto strip = area.withX (x).withWidth (drumWidth);
+        auto strip = area.withX (x).withWidth (drumWidth).withTrimmedTop (-4);
         x += drumWidth + drumGap;
 
         d->paramButton.setBounds (strip.removeFromTop (22));
         strip.removeFromTop (4);
-        auto noteRow = strip.removeFromTop (22);
-        d->noteDown.setBounds (noteRow.removeFromLeft (22));
-        d->noteUp.setBounds (noteRow.removeFromRight (22));
+        auto noteRow = strip.removeFromTop (23);
+        d->noteDown.setBounds (noteRow.removeFromLeft (23));
+        d->noteUp.setBounds (noteRow.removeFromRight (23));
         d->noteButton.setBounds (noteRow.reduced (3, 0));
-        strip.removeFromTop (14);   // the instrument's name
+        strip.removeFromTop (17);   // the instrument's name
         d->fader->setBounds (strip.withSizeKeepingCentre (slot - 8, strip.getHeight()));
     }
 }

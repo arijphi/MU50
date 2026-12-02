@@ -23,7 +23,9 @@ public:
     // A CC received from outside on the mixer's channel moves its control.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 230;
+    static constexpr int preferredHeight = 240;
+    static constexpr int controlsTop = 52;   // the CC buttons of the controls
+    static constexpr int margin = 36;   // left and right, inside the panel's rim
 
     // Quick SysEx: a SysEx template where "xx" is the slider's value. In 14 bits,
     // two xx: the first gets the MSB, the second the LSB (0..16383). On an

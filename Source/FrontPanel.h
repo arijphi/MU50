@@ -34,19 +34,18 @@ public:
     static constexpr int preferredWidth = 1140;
     static constexpr int preferredHeight = 240;
 
-    // The look of the unit, for the other parts of the window (MIDI monitor):
-    // the brushed metal of the case, an LCD window (black frame + backlight),
-    // the LCD ink, and the light grey of the printing on the case.
-    static juce::Image makeCaseTexture (int width, int height);
-    static void paintCase (juce::Graphics&, juce::Rectangle<int> bounds, const juce::Image& texture);
+    // The look of the unit, for the other parts of the window: a panel of the
+    // case, an LCD window (black frame + backlight), the LCD ink, the cream
+    // printing on the case.
+    static void paintCase (juce::Graphics&, juce::Rectangle<int> bounds, bool bottomScrews = true);
     static std::unique_ptr<juce::LookAndFeel_V4> makeLook();
     static juce::Font panelFont (float height, bool bold = true);
-    static void paintCaseShading (juce::Graphics&, juce::Rectangle<float> area);
     static void paintLcdWindow (juce::Graphics&, juce::Rectangle<float> glass);
     static juce::Colour lcdInk();
     static juce::Colour caseText();
     static juce::Colour bronze();
-    // A section's italic embossed title and its "VENUS AUDIO" line; consumes them from area.
+    // A section's title and its "VENUS AUDIO" line; consumes titleHeight from area.
+    static constexpr int titleHeight = 46;
     static void paintSectionTitle (juce::Graphics&, const juce::String& title, juce::Rectangle<int>& area);
     static void paintEngraved (juce::Graphics&, const juce::String& text, juce::Rectangle<float> r,
                                juce::Justification, juce::Colour);
@@ -129,10 +128,18 @@ private:
     juce::TextButton copyButton { "Copier" };
     juce::Slider volumeKnob, inputKnob;
 
-    juce::Image bodyTexture, plateTexture;   // brushed metal, made in resized()
+    juce::Image plateTexture;   // brushed metal, made in resized()
 
+    // lcdBounds is the glass, in the panel's coordinates. What the LCD shows
+    // is laid out in its own coordinates (3 px per dot, origin at the glass'
+    // top left), then drawn scaled by lcdScale: dotBounds and iconRow are in
+    // those LCD coordinates.
     juce::Rectangle<int> plateBounds, lcdBounds, dotBounds;
     juce::Rectangle<float> iconRow;
+    float lcdScale = 1.0f;
+    juce::Point<float> toLcd (juce::Point<float> p) const    { return (p - lcdBounds.getPosition().toFloat()) / lcdScale; }
+    bool overDots (juce::Point<float> p) const              { return dotBounds.toFloat().contains (toLcd (p)); }
+    juce::Rectangle<float> fromLcd (juce::Rectangle<float> r) const { return r * lcdScale + lcdBounds.getPosition().toFloat(); }
 
     juce::String iconAt (juce::Point<float>) const;
     juce::String dragIcon;

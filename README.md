@@ -19,6 +19,12 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Graphisme fidèle à la maquette (1.4.0)
+
+L'interface reprend au plus près la maquette « vieillie » : métal sombre patiné avec ses vis cruciformes, plaque dorée brossée du Tone Generator, écran LCD vert à cadre bronze, boutons ronds nacrés et noirs dans leur collerette, prises jack INPUT / PHONES et molettes à crans du bloc de gauche, inserts gravés, barre d'onglets en bronze avec ses touches à LED, et la police Nunito Sans partout. Les volets (clavier, mixeur, RPN / NRPN, moniteur) sont recalés sur la maquette. Les noms d'accords longs (septièmes en mineur harmonique) s'écrivent en abrégé (maj7 → M7) au lieu d'être coupés. La disposition des commandes et les réglages enregistrés ne changent pas.
+
+Police : Nunito Sans, © The Nunito Sans Project Authors, sous licence SIL Open Font License 1.1 (texte complet dans `Resources/fonts/OFL.txt`).
+
 ## Nouveau graphisme (1.3.0)
 
 Boîtier en métal brossé presque noir, chaque volet dans son propre panneau avec un biseau et des vis bronze, plaque champagne, écrans LCD plus vifs avec un cadre bronze, titres en italique embossés, boutons noirs brillants à liseré bronze et LED ronde, curseurs à piste verte lumineuse et bille nacrée. La disposition et les commandes ne changent pas.

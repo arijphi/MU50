@@ -24,7 +24,8 @@ public:
     // RPN / NRPN received from outside on our channels move the faders.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 250;
+    static constexpr int preferredHeight = 240;
+    static constexpr int margin = 36;   // left and right, inside the panel's rim
     // The panel's settings as text, saved with the project ("" = keep the current ones).
     juce::String getUiState() const;
     void setUiState (const juce::String&);

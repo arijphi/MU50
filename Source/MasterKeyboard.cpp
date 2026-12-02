@@ -1,5 +1,6 @@
 #include "MasterKeyboard.h"
 #include "FrontPanel.h"
+#include "Skin.h"
 
 namespace
 {
@@ -15,7 +16,7 @@ namespace
         return juce::String (names[n % 12]) + juce::String (n / 12 - 2);
     }
 
-    const juce::Colour lcdGreen { 0xffc4ec5a };
+    const juce::Colour lcdGreen { Skin::lime };
 }
 
 //==============================================================================
@@ -30,9 +31,11 @@ public:
         const auto area = getLocalBounds().toFloat();
         const float w = area.getWidth() / (float) numWhiteKeys;
 
-        // shadow of the case under the keys
+        // shadow of the case under the keys, and the dark keybed between them
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.fillRoundedRectangle (area.expanded (3.0f, 2.0f).translated (0.0f, 2.0f), 4.0f);
+        g.setColour (juce::Colour (0xff20150c));
+        g.fillRect (area);
 
         int white = 0;
         for (int note = owner.lowestNote; white < numWhiteKeys; ++note)
@@ -40,20 +43,32 @@ public:
             if (isBlack (note))
                 continue;
 
-            auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.5f, 0.0f);
+            auto r = juce::Rectangle<float> (area.getX() + (float) white * w, area.getY(), w, area.getHeight()).reduced (0.75f, 0.0f);
             const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note] || owner.chordCount[(size_t) note] > 0;
 
-            g.setGradientFill (juce::ColourGradient (on ? lcdGreen : juce::Colour (0xfff2ead4), 0, r.getY(),
-                                                     on ? lcdGreen.darker (0.25f) : juce::Colour (0xffd6c9a8), 0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 3.0f);
-            g.setColour (juce::Colours::black.withAlpha (0.55f));
-            g.drawRoundedRectangle (r, 3.0f, 0.8f);
+            // warm ivory, a little darker towards the front, and a front lip
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen.brighter (0.2f) : juce::Colour (0xfff3e8d4), 0, r.getY(),
+                                                     on ? lcdGreen.darker (0.2f) : juce::Colour (0xffdcc5a0), 0, r.getBottom() - 8.0f, false));
+            g.fillRoundedRectangle (r, 2.5f);
+
+            auto lip = r.withTop (r.getBottom() - 8.0f);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (on ? 0x60000000 : 0x5a3a2410), 0, lip.getY(),
+                                                     juce::Colour (on ? 0x10000000 : 0x10fff4e0), 0, lip.getBottom(), false));
+            g.fillRect (lip.withTrimmedBottom (2.0f));
+            g.setColour (on ? lcdGreen.brighter (0.3f) : juce::Colour (0xfff2e2c8));
+            g.drawLine (lip.getX() + 1.0f, lip.getY() + 0.5f, lip.getRight() - 1.0f, lip.getY() + 0.5f, 1.0f);
+
+            // shade under the black keys' edge, along the top
+            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.28f), 0, r.getY(),
+                                                     juce::Colours::black.withAlpha (0.0f), 0, r.getY() + 10.0f, false));
+            g.fillRect (r.withHeight (10.0f));
 
             if (note % 12 == 0)
             {
-                g.setColour (juce::Colour (0xff15210a).withAlpha (0.7f));
-                g.setFont (FrontPanel::panelFont (9.0f));
-                g.drawText (noteName (note), r.removeFromBottom (16.0f), juce::Justification::centred);
+                g.setColour (juce::Colour (0xff2a2016));
+                g.setFont (Skin::font (13.5f, Skin::Weight::extraBold));
+                g.drawText (noteName (note), r.withTrimmedBottom (9.0f).removeFromBottom (16.0f).withTrimmedLeft (2.0f),
+                            juce::Justification::centredLeft);
             }
 
             ++white;
@@ -68,17 +83,29 @@ public:
                 continue;
             }
 
-            const float bw = w * 0.62f;
-            auto r = juce::Rectangle<float> (area.getX() + (float) white * w - bw * 0.5f, area.getY(), bw, area.getHeight() * 0.6f);
+            const float bw = w * 0.6f;
+            auto r = juce::Rectangle<float> (area.getX() + (float) white * w - bw * 0.5f, area.getY(), bw, area.getHeight() * 0.56f);
             const bool on = owner.held[(size_t) note] || owner.externalHeld[(size_t) note] || owner.chordCount[(size_t) note] > 0;
 
-            g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.3f) : juce::Colour (0xff3a3a3e), 0, r.getY(),
-                                                     on ? lcdGreen.darker (0.6f) : juce::Colour (0xff0a0a0b), 0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 2.0f);
-            g.setColour (juce::Colours::white.withAlpha (on ? 0.0f : 0.12f));
-            g.drawLine (r.getX() + 2.0f, r.getY() + 1.0f, r.getX() + 2.0f, r.getBottom() - 4.0f, 1.0f);
-            g.setColour (juce::Colours::black);
-            g.drawRoundedRectangle (r, 2.0f, 0.8f);
+            // shadow on the white keys
+            g.setColour (juce::Colours::black.withAlpha (0.35f));
+            g.fillRoundedRectangle (r.translated (1.6f, 1.6f), 2.5f);
+
+            // glossy black body, its front face a little brown, lighter sides
+            g.setColour (juce::Colour (0xff050404));
+            g.fillRoundedRectangle (r, 2.5f);
+            const auto top = r.reduced (1.6f, 0.0f).withTrimmedBottom (r.getHeight() * 0.14f);
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.2f) : juce::Colour (0xff383533), 0, top.getY(),
+                                                     on ? lcdGreen.darker (0.55f) : juce::Colour (0xff121110), 0, top.getBottom(), false));
+            g.fillRoundedRectangle (top, 2.0f);
+            const auto front = r.reduced (1.0f, 0.0f).withTop (top.getBottom());
+            g.setGradientFill (juce::ColourGradient (on ? lcdGreen.darker (0.7f) : juce::Colour (0xff2a2016), 0, front.getY(),
+                                                     juce::Colour (0xff0c0806), 0, front.getBottom(), false));
+            g.fillRoundedRectangle (front.withTrimmedBottom (1.0f), 2.0f);
+            g.setColour (juce::Colours::white.withAlpha (on ? 0.1f : 0.16f));
+            g.drawLine (top.getX() + 1.5f, top.getY() + 2.0f, top.getX() + 1.5f, top.getBottom() - 3.0f, 1.0f);
+            g.setColour (juce::Colour (0x40a09080));
+            g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, 0.8f);
         }
     }
 
@@ -235,11 +262,11 @@ public:
 
     juce::Rectangle<float> boxBounds (int which) const
     {
-        auto r = getLocalBounds().toFloat();
-        const auto t = r.removeFromLeft (44.0f);
-        const auto m = r.removeFromLeft (76.0f);
-        const auto k = r.removeFromLeft (40.0f);
-        return (which == tonicBox ? t : which == modeBox ? m : k).reduced (1.0f, 0.0f);
+        const auto r = getLocalBounds().toFloat();
+        const auto t = r.withX (0.0f).withWidth (48.0f);
+        const auto m = r.withX (52.0f).withWidth (60.0f);
+        const auto k = r.withX (113.0f).withWidth (52.0f);
+        return (which == tonicBox ? t : which == modeBox ? m : k).reduced (2.0f, 0.0f);
     }
 
     juce::Rectangle<float> padBounds (int pad) const
@@ -264,28 +291,43 @@ public:
     {
         auto button = [&g] (juce::Rectangle<float> r, const juce::String& text, bool lit, bool lcd)
         {
-            // Glossy black keys with a bronze outline; the tonic and mode in green, like a small LCD
-            r = r.reduced (lcd ? 1.0f : 2.0f, 0.0f);
-            if (lit)
-                g.setGradientFill (juce::ColourGradient (lcdGreen, 0, r.getY(), lcdGreen.darker (0.3f), 0, r.getBottom(), false));
-            else
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2e2d2a), 0, r.getY(), juce::Colour (0xff080808), 0, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 4.0f);
+            // Black keys; the tonic and the mode written in lime, like on an LCD;
+            // the chord sounding: a green key.
+            r = r.reduced (lcd ? 0.0f : 2.0f, 0.0f);
+            Skin::paintKey (g, r, false, lit, 6.0f);
 
-            if (! lit)
+            if (lit)
             {
-                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), 0, r.getY(),
-                                                         juce::Colours::white.withAlpha (0.0f), 0, r.getCentreY(), false));
-                g.fillRoundedRectangle (r.reduced (1.5f, 1.0f).withHeight (r.getHeight() * 0.45f), 3.0f);
+                g.setColour (lcdGreen.withAlpha (0.55f));
+                g.fillRoundedRectangle (r.reduced (1.5f), 5.0f);
+            }
+            else if (lcd)
+            {
+                const auto face = r.reduced (1.5f);
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0x5a2e7a0a), 0, face.getY(), juce::Colour (0x102e7a0a), 0, face.getBottom(), false));
+                g.fillRoundedRectangle (face, 5.0f);
             }
 
-            g.setColour (juce::Colours::black);
-            g.drawRoundedRectangle (r.expanded (0.5f), 4.5f, 1.0f);
-            g.setColour (FrontPanel::bronze().withAlpha (0.85f));
-            g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
-            g.setColour (lit ? FrontPanel::lcdInk() : lcd ? lcdGreen : FrontPanel::caseText().withAlpha (0.95f));
-            g.setFont (FrontPanel::panelFont (10.0f));
-            g.drawFittedText (text, r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+            // A long chord name (sevenths in harmonic minor) is written the
+            // short way (maj7 -> M7) and smaller, rather than cut with "..."
+            auto font = Skin::font (16.5f, Skin::Weight::extraBold);
+            const auto box = r.toNearestInt().reduced (3, 0);
+            const float room = (float) box.getWidth() / 0.8f;
+            auto label = text;
+
+            if (juce::GlyphArrangement::getStringWidth (font, label) > room * 1.3f)
+                label = label.replace ("maj7", "M7").replace ("Maj7", "M7");
+
+            const float needed = juce::GlyphArrangement::getStringWidth (font, label);
+
+            if (needed > room)
+                font = font.withHeight (juce::jmax (10.0f, font.getHeight() * room / needed));
+
+            g.setFont (font);
+            g.setColour (juce::Colours::black.withAlpha (0.8f));
+            g.drawFittedText (label, box.translated (0, 1), juce::Justification::centred, 1, 0.75f);
+            g.setColour (lit ? FrontPanel::lcdInk() : lcd ? lcdGreen : Skin::keyText);
+            g.drawFittedText (label, box, juce::Justification::centred, 1, 0.75f);
         };
 
         button (boxBounds (tonicBox), tonicLabel(), false, true);
@@ -377,9 +419,9 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
 
     // Sliders in the panel's colours: a dark slot, a green bar like the LCD.
     look->setColour (juce::Slider::backgroundColourId, juce::Colour (0xff101012));
-    look->setColour (juce::Slider::trackColourId, lcdGreen.withAlpha (0.85f));
+    look->setColour (juce::Slider::trackColourId, lcdGreen);
     look->setColour (juce::Slider::thumbColourId, juce::Colour (0xffd8d8dc));
-    look->setColour (juce::Slider::textBoxTextColourId, FrontPanel::caseText());
+    look->setColour (juce::Slider::textBoxTextColourId, Skin::keyText);
     look->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colour (0xff0a0a0a));
     look->setColour (juce::Slider::textBoxOutlineColourId, FrontPanel::bronze().withAlpha (0.8f));
 
@@ -392,7 +434,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     auto setupSlider = [this] (juce::Slider& sl, int lo, int value, const juce::String& tip)
     {
         sl.setSliderStyle (juce::Slider::LinearHorizontal);
-        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 40, 18);
+        sl.setTextBoxStyle (juce::Slider::TextBoxRight, false, 36, 20);
         sl.setRange (lo, 127, 1);
         sl.setValue (value, juce::dontSendNotification);
         sl.setDoubleClickReturnValue (true, value);
@@ -417,7 +459,7 @@ MasterKeyboard::MasterKeyboard (std::function<void (const juce::uint8*, int)> s)
     for (auto* b : { &holdButton, &polyButton })
     {
         b->setClickingTogglesState (true);
-        b->setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
+        b->setColour (juce::TextButton::textColourOffId, Skin::keyText.withAlpha (0.8f));
     }
 
     holdButton.setTooltip ("HOLD : un clic tient la note, un second clic la relache (pour jouer avec l'aftertouch)");
@@ -822,44 +864,50 @@ void MasterKeyboard::showChannelMenu()
 void MasterKeyboard::paint (juce::Graphics& g)
 {
     // The case is painted by the editor; here only the printing and the LCD.
-    const auto text = FrontPanel::caseText();
-    auto area = getLocalBounds().reduced (24, 8);
+    auto area = getLocalBounds().reduced (margin, 8).withTrimmedTop (4);
 
     FrontPanel::paintSectionTitle (g, "CLAVIER MAITRE", area);
 
     if (localOff)
     {
-        // Like a warning LED: the keys no longer play the MU50
-        auto badge = juce::Rectangle<float> (224.0f, 10.0f, 210.0f, 18.0f);
-        g.setColour (juce::Colour (0xffe0503c));
-        g.fillEllipse (badge.getX(), badge.getCentreY() - 4.0f, 8.0f, 8.0f);
-        g.setFont (FrontPanel::panelFont (11.0f));
-        g.drawText ("LOCAL OFF (CC122)", badge.withTrimmedLeft (14.0f), juce::Justification::centredLeft);
+        // A red warning light: the keys no longer play the MU50
+        const auto badge = juce::Rectangle<float> (300.0f, 21.0f, 230.0f, 18.0f);
+        const juce::Point<float> led { badge.getX() + 6.0f, badge.getCentreY() };
+        const float r = 4.2f;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0x90ff5030), led.x, led.y,
+                                                 juce::Colour (0x00ff5030), led.x + r * 3.2f, led.y, true));
+        g.fillEllipse (led.x - r * 3.2f, led.y - r * 3.2f, r * 6.4f, r * 6.4f);
+        g.setColour (juce::Colours::black.withAlpha (0.8f));
+        g.fillEllipse (led.x - r - 1.2f, led.y - r - 0.8f, 2.0f * r + 2.4f, 2.0f * r + 2.6f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffffd8c8), led.x - r * 0.35f, led.y - r * 0.45f,
+                                                 juce::Colour (0xffb42814), led.x + r * 0.6f, led.y + r, true));
+        g.fillEllipse (led.x - r, led.y - r, 2.0f * r, 2.0f * r);
+        g.setFont (Skin::font (14.0f, Skin::Weight::extraBold));
+        Skin::paintPrint (g, "LOCAL OFF (CC122)", badge.withTrimmedLeft (17.0f), juce::Justification::centredLeft);
     }
 
     // Labels over the controls
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    auto label = [&g, text] (const juce::String& t, juce::Rectangle<int> over)
+    g.setFont (Skin::font (15.0f, Skin::Weight::extraBold));
+    auto label = [&g] (const juce::String& t, juce::Rectangle<int> over)
     {
-        FrontPanel::paintEngraved (g, t, over.withHeight (11).translated (0, -12).toFloat(), juce::Justification::centredLeft, text.withAlpha (0.8f));
+        Skin::paintPrint (g, t, over.withHeight (13).translated (0, -15).toFloat(), juce::Justification::centredLeft);
     };
 
-    label ("CANAL", channelButton.getBounds());
-    label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()));
-    label ("VELOCITE", velocity.getBounds());
-    label ("AFTERTOUCH", aftertouch.getBounds());
+    label ("CANAL", channelButton.getBounds().translated (8, 0));
+    label ("OCTAVE", octaveDown.getBounds().getUnion (octaveUp.getBounds()).translated (4, 0));
+    label ("VELOCITE", velocity.getBounds().translated (0, 8));
+    label ("AFTERTOUCH", aftertouch.getBounds().translated (0, 8));
 
-
-    g.setFont (FrontPanel::panelFont (10.0f));
-    FrontPanel::paintEngraved (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
-                               octaveUp.getBounds().translated (octaveUp.getWidth() + 8, 0).withWidth (80).toFloat(),
-                               juce::Justification::centredLeft, text.withAlpha (0.85f));
+    g.setFont (Skin::font (14.0f, Skin::Weight::extraBold));
+    Skin::paintPrint (g, noteName (lowestNote) + " - " + noteName (lowestNote + 36),
+                      octaveUp.getBounds().translated (octaveUp.getWidth() + 12, 0).withWidth (80).toFloat(),
+                      juce::Justification::centredLeft);
 
     // The little monitor
     FrontPanel::paintLcdWindow (g, lcdArea.toFloat().reduced (4.0f));
     auto lcd = lcdArea.reduced (14, 10);
     g.setColour (FrontPanel::lcdInk());
-    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)));
+    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::bold)));
 
     if (sent.empty())
     {
@@ -874,39 +922,26 @@ void MasterKeyboard::paint (juce::Graphics& g)
 
 void MasterKeyboard::resized()
 {
-    auto area = getLocalBounds().reduced (24, 8);
-    area.removeFromTop (24 + 12 + 14);   // title, subtitle, labels
-
-    controlsArea = area.removeFromLeft (236);
-    area.removeFromLeft (14);
-    lcdArea = area.removeFromRight (300);
-    area.removeFromRight (14);
-    keysArea = area.withTrimmedBottom (4);
+    // As on the design: the chords over the keys, the keys in the middle,
+    // the controls on the left, the little LCD on the right.
+    keysArea = { 285, 76, 523, 134 };
     keys->setBounds (keysArea);
 
-    // Chord memory: in the band over the keys
-    padsArea = keysArea.withY (keysArea.getY() - 28).withHeight (22);
+    padsArea = { 285, 44, 523, 24 };
     pads->setBounds (padsArea);
 
-    auto c = controlsArea;
-    auto row1 = c.removeFromTop (24);
-    channelButton.setBounds (row1.removeFromLeft (84));
-    row1.removeFromLeft (12);
-    octaveDown.setBounds (row1.removeFromLeft (28));
-    row1.removeFromLeft (4);
-    octaveUp.setBounds (row1.removeFromLeft (28));
+    lcdArea = { 822, 75, 286, 134 };
+    controlsArea = { margin, 60, 240, 160 };
 
-    c.removeFromTop (14);
-    velocity.setBounds (c.removeFromTop (22));
-    c.removeFromTop (14);
-    aftertouch.setBounds (c.removeFromTop (22));
+    channelButton.setBounds (38, 77, 92, 29);
+    octaveDown.setBounds (148, 77, 29, 29);
+    octaveUp.setBounds (180, 77, 29, 29);
 
-    c.removeFromTop (14);
-    auto row4 = c.removeFromTop (24);
-    holdButton.setBounds (row4.removeFromLeft (80));
-    row4.removeFromLeft (8);
-    polyButton.setBounds (row4.removeFromLeft (80));
+    velocity.setBounds (margin + 2, 121, 236, 22);
+    aftertouch.setBounds (margin + 2, 156, 236, 22);
 
+    holdButton.setBounds (40, 191, 90, 29);
+    polyButton.setBounds (142, 191, 89, 29);
 }
 
 // Folded away, the keyboard missed the note offs from outside: start clean

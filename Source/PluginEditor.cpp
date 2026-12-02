@@ -124,7 +124,7 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
         b.setClickingTogglesState (true);
         b.setToggleState (true, juce::dontSendNotification);
         b.setTooltip (tip);
-        b.setColour (juce::TextButton::textColourOffId, FrontPanel::caseText().withAlpha (0.72f));
+        b.setColour (juce::TextButton::textColourOffId, Skin::keyText.withAlpha (0.8f));
         b.onClick = [this] { filtersChanged(); };
     };
 
@@ -286,6 +286,10 @@ EditorContent::EditorContent (MU50EmuProcessor& p)
                                                     "Le manuel n'a pas pu etre ouvert.");
     };
     addAndMakeVisible (manualButton);
+
+    // the six keys of the tray: their LED sits in a little bezel
+    for (auto* b : { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle, &midiOutButton, &manualButton })
+        b->getProperties().set ("trayKey", true);
 
     filtersChanged();
     updateSize();
@@ -598,33 +602,33 @@ void EditorContent::paint (juce::Graphics& g)
     g.fillAll (juce::Colour (0xff050505));
     auto below = getLocalBounds().withTrimmedTop (FrontPanel::preferredHeight);
 
-    if (caseTexture.getWidth() != below.getWidth() || caseTexture.getHeight() != below.getHeight())
-        caseTexture = FrontPanel::makeCaseTexture (below.getWidth(), below.getHeight());
+    // The tray of the fold-out keys
+    Skin::paintTray (g, below.withHeight (toggleHeight).withTrimmedTop (2));
 
-    // The tab strip: a recessed bronze-edged rail
-    {
-        auto strip = below.withHeight (toggleHeight).reduced (0, 1);
-        FrontPanel::paintCase (g, strip, caseTexture);
-    }
+    // Screws along the top of each panel, at the bottom too on the last one
+    juce::Rectangle<int> lastPanel;
 
     for (auto area : { keyboardArea, mixerArea, rpnArea, monitorArea })
         if (area.getHeight() > 40)
-            FrontPanel::paintCase (g, area.withTrimmedTop (2), caseTexture);
+            lastPanel = area;
+
+    for (auto area : { keyboardArea, mixerArea, rpnArea, monitorArea })
+        if (area.getHeight() > 40)
+            FrontPanel::paintCase (g, area, area == lastPanel);
 
     if (! processor.monitorVisible)
         return;
 
-    auto area = monitorArea.reduced (24, 8);
-    const auto caseText = FrontPanel::caseText();
+    auto area = monitorArea.reduced (monitorMargin, 10).withTrimmedTop (-8);
 
     FrontPanel::paintSectionTitle (g, "MONITEUR MIDI", area);
-    area.removeFromTop (4);
+    area = area.withTrimmedTop (-5);
 
     // Status lines, printed like the panel labels
-    g.setFont (FrontPanel::panelFont (10.5f));
-    auto status = [&g, &area, caseText] (const juce::String& t)
+    g.setFont (Skin::font (14.2f, Skin::Weight::semiBold));
+    auto status = [&g, &area] (const juce::String& t)
     {
-        FrontPanel::paintEngraved (g, t, area.removeFromTop (15).toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
+        Skin::paintPrint (g, t, area.removeFromTop (14).toFloat().withTrimmedLeft (10.0f), juce::Justification::centredLeft);
     };
 
     const auto ports = processor.getListeningPorts();
@@ -638,12 +642,12 @@ void EditorContent::paint (juce::Graphics& g)
                     + ", silence signalee = " + juce::String (processor.sideChainSilentFlag.load() ? "oui" : "non")
                     + ", fiche INPUT = " + juce::String (processor.inputConnected.load() ? "branchee" : "debranchee"));
 
-    // Engraved labels over the filter groups
-    g.setFont (FrontPanel::panelFont (8.5f, false));
-    auto label = [&g, caseText] (const juce::String& t, juce::Button& first, juce::Button& last)
+    // Labels over the filter groups
+    g.setFont (Skin::font (12.5f, Skin::Weight::extraBold));
+    auto label = [&g] (const juce::String& t, juce::Button& first, juce::Button& last)
     {
-        auto r = first.getBounds().getUnion (last.getBounds()).withHeight (11).translated (0, -12);
-        FrontPanel::paintEngraved (g, t, r.toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.8f));
+        auto r = first.getBounds().getUnion (last.getBounds()).withHeight (12).translated (2, -12);
+        Skin::paintPrint (g, t, r.toFloat(), juce::Justification::centredLeft, Skin::printDim);
     };
     label ("TYPE", *kindButtons.getFirst(), *kindButtons.getLast());
     label ("SOURCE", *sourceButtons.getFirst(), *sourceButtons.getLast());
@@ -705,8 +709,8 @@ void EditorContent::paint (juce::Graphics& g)
     foot << "      Notes " << counts[0] << "  CC " << counts[1] << "  Prog " << counts[2] << "  Pitch " << counts[3]
          << "  AT " << counts[4] << "  SysEx " << counts[5] << "  Autres " << counts[6];
 
-    g.setFont (FrontPanel::panelFont (10.0f));
-    FrontPanel::paintEngraved (g, foot, footerArea.toFloat(), juce::Justification::centredLeft, caseText.withAlpha (0.85f));
+    g.setFont (Skin::font (12.5f, Skin::Weight::semiBold));
+    Skin::paintPrint (g, foot, footerArea.toFloat(), juce::Justification::centredLeft, Skin::printDim);
 }
 
 void EditorContent::paintParts (juce::Graphics& g, juce::Rectangle<int> area)
@@ -750,20 +754,16 @@ void EditorContent::resized()
 {
     auto bounds = getLocalBounds();
     frontPanel.setBounds (bounds.removeFromTop (FrontPanel::preferredHeight));
-    // The fold-out keys, MIDI OUT and MANUEL, side by side, centred
-    constexpr int keyWidth = 190, outWidth = 100, gap = 12;
-    auto strip = bounds.removeFromTop (toggleHeight).reduced (0, 4)
-                       .withSizeKeepingCentre (keyWidth * 4 + outWidth * 2 + gap * 5, toggleHeight - 8);
-
-    for (auto* b : { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle })
+    // The fold-out keys, MIDI OUT and MANUEL, each as wide as on the drawing
     {
-        b->setBounds (strip.removeFromLeft (keyWidth));
-        strip.removeFromLeft (gap);
-    }
+        const auto strip = bounds.removeFromTop (toggleHeight);
+        constexpr int keyX[] = { 62, 268, 459, 656, 861, 979 };
+        constexpr int keyW[] = { 196, 180, 186, 194, 108, 110 };
+        juce::Component* keys[] = { &keyboardToggle, &mixerToggle, &rpnToggle, &monitorToggle, &midiOutButton, &manualButton };
 
-    midiOutButton.setBounds (strip.removeFromLeft (outWidth));
-    strip.removeFromLeft (gap);
-    manualButton.setBounds (strip.removeFromLeft (outWidth));
+        for (int i = 0; i < 6; ++i)
+            keys[i]->setBounds (keyX[i], strip.getY() + 9, keyW[i], toggleHeight - 9);
+    }
 
     keyboardArea = bounds.removeFromTop (processor.keyboardVisible ? MasterKeyboard::preferredHeight : 0);
     keyboard.setBounds (keyboardArea);
@@ -773,41 +773,52 @@ void EditorContent::resized()
     rpn.setBounds (rpnArea);
     monitorArea = bounds;
 
-    auto area = monitorArea.reduced (24, 8);
-    area.removeFromTop (24 + 12 + 4 + 4 * 15 + 16);   // title, subtitle, status lines, group labels
+    auto area = monitorArea.reduced (monitorMargin, 10).withTrimmedTop (-8);
+    area.removeFromTop (FrontPanel::titleHeight - 5 + 4 * 14 + 7);   // title, subtitle, status lines, group labels
 
-    // Filter row
-    auto filters = area.removeFromTop (26);
-    allButton.setBounds (filters.removeFromLeft (64).reduced (1, 0));
-    filters.removeFromLeft (14);
+    // Filter row: each key as wide as its name
+    auto filters = area.removeFromTop (26).withTrimmedLeft (15);
+    allButton.setBounds (filters.removeFromLeft (67).reduced (1, 0));
+    filters.removeFromLeft (16);
+
+    const int kindWidths[] = { 67, 57, 64, 64, 54, 65, 66 };
+    int i = 0;
 
     for (auto* b : kindButtons)
-        b->setBounds (filters.removeFromLeft (b == kindButtons.getLast() ? 78 : 70).reduced (1, 0));
+    {
+        b->setBounds (filters.removeFromLeft (kindWidths[juce::jmin (i++, 6)]).reduced (1, 0));
+        filters.removeFromLeft (8);
+    }
 
     filters.removeFromLeft (14);
+    const int sourceWidths[] = { 70, 66, 69, 74 };
+    i = 0;
 
     for (auto* b : sourceButtons)
-        b->setBounds (filters.removeFromLeft (76).reduced (1, 0));
+    {
+        b->setBounds (filters.removeFromLeft (sourceWidths[juce::jmin (i++, 3)]).reduced (1, 0));
+        filters.removeFromLeft (8);
+    }
 
-    filters.removeFromLeft (14);
-    channelButton.setBounds (filters.removeFromLeft (120).reduced (1, 0));
+    filters.removeFromLeft (9);
+    channelButton.setBounds (filters.removeFromLeft (122).reduced (1, 0));
 
-    area.removeFromTop (4);
+    area.removeFromTop (10);
 
     // Bottom row: buttons and the status text
-    auto bottom = area.removeFromBottom (30).reduced (0, 2);
-    area.removeFromBottom (2);
+    auto bottom = area.removeFromBottom (34).withTrimmedBottom (8).withTrimmedLeft (2);
+    area.removeFromBottom (7);
     pauseButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
-    bottom.removeFromLeft (6);
-    copyButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
-    bottom.removeFromLeft (6);
-    clearButton.setBounds (bottom.removeFromLeft (90).reduced (1, 0));
+    bottom.removeFromLeft (9);
+    copyButton.setBounds (bottom.removeFromLeft (82).reduced (1, 0));
+    bottom.removeFromLeft (10);
+    clearButton.setBounds (bottom.removeFromLeft (82).reduced (1, 0));
     bottom.removeFromLeft (16);
     footerArea = bottom;
 
     // Screens: the log on the left, the 16 parts on the right
-    partsArea = area.removeFromRight (400);
-    area.removeFromRight (8);
+    partsArea = area.removeFromRight (405);
+    area.removeFromRight (11);
     logArea = area;
 }
 

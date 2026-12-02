@@ -33,7 +33,8 @@ public:
     // little LCD lists it. Message thread.
     void showIncoming (const SysExMonitor::Entry&);
 
-    static constexpr int preferredHeight = 204;
+    static constexpr int preferredHeight = 240;
+    static constexpr int margin = 36;   // left and right, inside the panel's rim
 
     // Local Control off (CC122 = 0): shown next to the title.
     void setLocalOff (bool off) { if (off != localOff) { localOff = off; repaint(); } }
@@ -96,7 +97,7 @@ private:
     void timerCallback() override;
     void addLine (const juce::String& source, const SysExMonitor::Entry&);
 
-    juce::TextButton channelButton, octaveDown { "-" }, octaveUp { "+" };
+    juce::TextButton channelButton, octaveDown { juce::String::fromUTF8 ("\xe2\x88\x92") }, octaveUp { "+" };
     juce::TextButton holdButton { "HOLD" }, polyButton { "POLY" };
     juce::Slider velocity, aftertouch;
 

@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Lecture des SoundFonts (1.6.3)
+
+Correction d'une opération non conforme au C++ dans la lecture des SoundFonts (chargement de GeneralUser-GS), sans effet audible.
+
 ## Changement de banque sans bruit (1.6.2)
 
 Quand on passe de XG à TG300B (ou l'inverse) pendant que des notes sonnent, elles sont maintenant coupées net. Avant, elles restaient figées dans l'autre banque et ressortaient d'un coup, en un petit bruit, au retour dans ce mode.

@@ -1410,26 +1410,15 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     const auto screen = panel.getScreen();
     const float mx = (float) lcdBounds.getRight() + 15.0f;
 
-    // "GM" and "XG" keys (our own drawing, not the official logos)
+    // "GM" and "XG" printed on the plate: marks, not keys (our own lettering,
+    // not the official logos)
     auto badge = [&g] (juce::Rectangle<float> r, const juce::String& big, const juce::String& small)
     {
-        softShadow (g, r, 4.0f, 2.5f, 0.8f, 2.0f);
-        g.setColour (juce::Colour (0xff3a2614));
-        g.fillRoundedRectangle (r, 4.0f);
-        const auto face = r.reduced (1.2f);
-        juce::ColourGradient key (juce::Colour (0xfffaeedc), 0, face.getY(), juce::Colour (0xffcfb698), 0, face.getBottom(), false);
-        key.addColour (0.45, juce::Colour (0xffe6d3b8));
-        g.setGradientFill (key);
-        g.fillRoundedRectangle (face, 3.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.85f));
-        g.drawLine (face.getX() + 3, face.getY() + 0.8f, face.getRight() - 3, face.getY() + 0.8f, 1.0f);
-        g.setColour (juce::Colour (0xff8a6c4c).withAlpha (0.8f));
-        g.drawLine (face.getX() + 3, face.getBottom() - 0.8f, face.getRight() - 3, face.getBottom() - 0.8f, 1.0f);
         g.setColour (plateText);
-        g.setFont (Skin::font (19.0f, Skin::Weight::extraBold));
-        g.drawText (big, face.withTrimmedBottom (8.0f).translated (0.0f, 1.0f), juce::Justification::centred);
-        g.setFont (Skin::font (7.2f, Skin::Weight::extraBold));
-        g.drawText (small, face.withTrimmedTop (face.getHeight() - 10.0f).withTrimmedBottom (1.5f), juce::Justification::centred);
+        g.setFont (Skin::font (21.0f, Skin::Weight::extraBold));
+        g.drawText (big, r.withTrimmedBottom (9.0f).translated (0.0f, 1.0f), juce::Justification::centred);
+        g.setFont (Skin::font (7.6f, Skin::Weight::extraBold));
+        g.drawText (small, r.withTrimmedTop (r.getHeight() - 11.0f).withTrimmedBottom (1.0f), juce::Justification::centred);
     };
 
     badge ({ mx, 54.0f, 50.0f, 35.0f }, "GM", "GENERAL MIDI");

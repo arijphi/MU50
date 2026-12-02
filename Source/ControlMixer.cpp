@@ -583,6 +583,7 @@ void ControlMixer::updateLabels()
         a->ccButton.setButtonText (a->fine ? "CC " + juce::String (a->cc) + "+" + juce::String (a->cc + 32)
                                            : "CC " + juce::String (a->cc));
 
+    resized();   // the horizontals' CC buttons follow their text
     repaint();
 }
 
@@ -724,14 +725,22 @@ void ControlMixer::resized()
     const int top = controlsTop;   // the CC buttons of the controls
     auto area = juce::Rectangle<int> (margin + 243, top, getWidth() - 2 * margin - 243, getHeight() - top - 18);
 
+    // horizontals: the CC button keeps the same margin as its neighbours ("CC 7" in 66 px)
+    auto fittedWidth = [this] (juce::TextButton& b)
+    {
+        const auto font = look->getTextButtonFont (b, 25);
+        const auto w = juce::GlyphArrangement::getStringWidth (font, b.getButtonText());
+        return juce::jmax (66, (int) std::ceil (w) + 30);
+    };
+
     // one control: its CC button on top, the control below
-    auto place = [] (Assignable& a, juce::Rectangle<int> cell)
+    auto place = [&fittedWidth] (Assignable& a, juce::Rectangle<int> cell)
     {
         const bool knob = a.slider != nullptr && a.slider->getSliderStyle() != juce::Slider::LinearVertical
                                                && ! a.slider->isHorizontal();
         const bool wide = a.toggle != nullptr || (a.slider != nullptr && a.slider->isHorizontal());
         const auto cc = cell.removeFromTop (25);
-        a.ccButton.setBounds (knob ? cc.withSizeKeepingCentre (68, 25) : cc.withWidth (a.fineButton != nullptr ? 112 : wide ? 71 : 66));
+        a.ccButton.setBounds (knob ? cc.withSizeKeepingCentre (68, 25) : cc.withWidth (a.fineButton != nullptr ? fittedWidth (a.ccButton) : wide ? 71 : 66));
 
         if (a.toggle != nullptr)
         {
@@ -741,7 +750,7 @@ void ControlMixer::resized()
         else if (a.slider->isHorizontal())
         {
             if (a.fineButton != nullptr)
-                a.fineButton->setBounds (cc.withTrimmedLeft (120).withWidth (82).reduced (0, 1));
+                a.fineButton->setBounds (cc.withTrimmedLeft (98).withWidth (82).reduced (0, 1));
             cell.removeFromTop (5);
             a.slider->setBounds (cell.removeFromTop (46));
         }

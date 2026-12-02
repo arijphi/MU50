@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Bouton CC des horizontaux ajusté (1.5.3)
+
+Le bouton CC de HORIZONTAL 1 et 2 prend la largeur de son texte, avec la même marge que les boutons CC voisins. Le bouton 14 BITS reste à sa place.
+
 ## Bouton 14 BITS fixe (1.5.2)
 
 Le bouton 14 BITS et l'afficheur de valeur ne bougent plus quand on active le mode 14 bits : leur place est réservée dès le départ.

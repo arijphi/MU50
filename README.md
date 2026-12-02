@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Corrections (1.6.1)
+
+Le manuel liste maintenant les deux banques (XG et GS), même s'il est ouvert en mode TG300B ; avant, il pouvait afficher les sons GS sous le nom de la banque XG. En mode 14 bits, la bulle d'aide des curseurs horizontaux donne la bonne valeur par défaut (8192 au lieu de 64).
+
 ## Banque GS pour TG300B et C/M, marque GS (1.6.0)
 
 Si le dossier MU50Emu contient aussi une banque rangée à la façon GS (par exemple GeneralUser-GS.sf2), le plugin la charge en plus de la banque XG et la joue dans les modes TG300B et C/M : les variations GS, les kits GS et le kit CM-64 sont justes. Les autres modes gardent la banque XG. Le moniteur MIDI affiche les deux banques. Une marque « GS » (TG300B) rejoint GM et XG à droite de l'écran.

@@ -1509,16 +1509,17 @@ juce::String Mu50Engine::getVoiceName (int p) const
     return name != nullptr ? juce::String (name) : juce::String();
 }
 
-std::vector<int> Mu50Engine::getSoundFontBanks() const
+std::vector<int> Mu50Engine::getSoundFontBanks (Bank which) const
 {
     std::vector<int> banks;
+    const auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth;
 
-    if (synth == nullptr)
+    if (sf == nullptr)
         return banks;
 
-    for (int i = 0; i < synth->presetNum; ++i)
+    for (int i = 0; i < sf->presetNum; ++i)
     {
-        const int b = synth->presets[i].bank;
+        const int b = sf->presets[i].bank;
 
         if (std::find (banks.begin(), banks.end(), b) == banks.end())
             banks.push_back (b);
@@ -1528,12 +1529,14 @@ std::vector<int> Mu50Engine::getSoundFontBanks() const
     return banks;
 }
 
-juce::String Mu50Engine::getPresetName (int bank, int program) const
+juce::String Mu50Engine::getPresetName (int bank, int program, Bank which) const
 {
-    if (synth == nullptr)
+    auto* sf = which == Bank::main ? mainSynth : which == Bank::gs ? gsSynth : synth;
+
+    if (sf == nullptr)
         return {};
 
-    const char* name = tsf_bank_get_presetname (synth, bank, program);
+    const char* name = tsf_bank_get_presetname (sf, bank, program);
     return name != nullptr ? juce::String (name).trim() : juce::String();
 }
 

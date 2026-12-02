@@ -167,8 +167,11 @@ public:
     // What the loaded SoundFont offers (read-only after load; message thread).
     // Banks are SoundFont banks: XG LSB for normal voices, 64 = SFX voices,
     // 126/127 = XG kits, 128 = GS kits.
-    std::vector<int> getSoundFontBanks() const;
-    juce::String getPresetName (int bank, int program) const;
+    // Which SoundFont: the one playing now (TG300B / C/M: the GS one), the main
+    // one, or the GS one.
+    enum class Bank { playing, main, gs };
+    std::vector<int> getSoundFontBanks (Bank which = Bank::playing) const;
+    juce::String getPresetName (int bank, int program, Bank which = Bank::playing) const;
 
     // Name of the drum sound a drum part plays on a key ("" if unknown).
     juce::String getDrumSoundName (int partIndex, int key) const;

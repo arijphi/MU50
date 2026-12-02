@@ -559,6 +559,7 @@ void ControlMixer::setFine (Assignable& a, bool on, bool notify)
     slider.setScale (scale, a.defaultValue * scale);
     slider.setRange (0, on ? 16383 : 127, 1);
     slider.setDoubleClickReturnValue (true, a.defaultValue * scale);
+    slider.setTooltip ("Alt-click or double-click: default value (" + juce::String (a.defaultValue * scale) + ")");
     slider.setValue (on ? v << 7 : v >> 7, juce::dontSendNotification);
     updateLabels();
     resized();

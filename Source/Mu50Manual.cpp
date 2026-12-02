@@ -32,7 +32,7 @@ juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine, bool fr)
         return fr ? "<p>Aucune banque de sons n'est chargée pour l'instant.</p>\n"
                   : "<p>No sound bank is loaded at the moment.</p>\n";
 
-    auto banks = engine.getSoundFontBanks();
+    auto banks = engine.getSoundFontBanks (Mu50Engine::Bank::main);
     std::sort (banks.begin(), banks.end());
     const bool hasXgKits = std::find (banks.begin(), banks.end(), 127) != banks.end();
 
@@ -45,7 +45,7 @@ juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine, bool fr)
 
         for (int prg = 0; prg < 128; ++prg)
         {
-            const auto preset = engine.getPresetName (b, prg);
+            const auto preset = engine.getPresetName (b, prg, Mu50Engine::Bank::main);
 
             if (preset.isNotEmpty())
                 items.add ("<div>" + juce::String (prg + 1).paddedLeft ('0', 3) + " " + esc (preset) + "</div>");
@@ -67,6 +67,41 @@ juce::String Mu50Manual::soundFontSection (const Mu50Engine& engine, bool fr)
         html << "<p>Loaded bank: <b>" << esc (name) << "</b>, " << total << " sounds and kits. "
              << "The numbers are those of the display (program + 1). This list is made when you click MANUAL: "
              << "with another bank, open the manual again.</p>\n" << body;
+
+    // The GS bank of the TG300B and C/M modes
+    if (engine.hasGsSoundFont())
+    {
+        juce::String gsBody;
+        int gsTotal = 0;
+
+        for (int b : engine.getSoundFontBanks (Mu50Engine::Bank::gs))
+        {
+            juce::StringArray items;
+
+            for (int prg = 0; prg < 128; ++prg)
+            {
+                const auto preset = engine.getPresetName (b, prg, Mu50Engine::Bank::gs);
+
+                if (preset.isNotEmpty())
+                    items.add ("<div>" + juce::String (prg + 1).paddedLeft ('0', 3) + " " + esc (preset) + "</div>");
+            }
+
+            if (items.isEmpty())
+                continue;
+
+            gsTotal += items.size();
+            const auto title = b == 0   ? (fr ? juce::String ("Sons de base : Bank MSB 0") : juce::String ("Capital tones: Bank MSB 0"))
+                             : b == 128 ? (fr ? juce::String ("Kits de batterie GS (le programme choisit le kit)") : juce::String ("GS drum kits (the program chooses the kit)"))
+                             : b >= 120 ? (fr ? "Banque " + juce::String (b) + " de la SoundFont (non utilisée)" : "SoundFont bank " + juce::String (b) + " (not used)")
+                                        : (fr ? "Variations GS : Bank MSB " : "GS variations: Bank MSB ") + juce::String (b);
+            gsBody << "<h4>" << esc (title) << " &middot; " << items.size() << (fr ? " son" : " sound")
+                   << (items.size() > 1 ? "s" : "") << "</h4>\n<div class=\"cols\">\n" << items.joinIntoString ("\n") << "\n</div>\n";
+        }
+
+        html << (fr ? "<p>Banque GS des modes TG300B et C/M : <b>" : "<p>GS bank of the TG300B and C/M modes: <b>")
+             << esc (engine.getGsSoundFontName()) << "</b>, " << gsTotal << (fr ? " sons et kits.</p>\n" : " sounds and kits.</p>\n") << gsBody;
+    }
+
     return html;
 }
 

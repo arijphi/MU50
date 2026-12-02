@@ -197,6 +197,7 @@ private:
     juce::TimedCallback idleApply { [this] { if (audioIdle()) applyWhileIdle(); } };
 
     void loadSoundFont();
+    void loadGsSoundFont (const juce::File* folders);
     std::vector<std::vector<juce::uint8>> buildSetupMessages() const;
 
     // UTIL > DumpOut: the whole setup as XG Bulk Dump blocks, sent to the

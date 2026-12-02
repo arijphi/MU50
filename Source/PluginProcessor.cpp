@@ -62,6 +62,28 @@ void MU50EmuProcessor::loadSoundFont()
 
         for (const auto& f : files)
             if (engine.load (f))
+            {
+                loadGsSoundFont (folders);
+                return;
+            }
+    }
+}
+
+void MU50EmuProcessor::loadGsSoundFont (const juce::File* folders)
+{
+    // TG300B / C/M: a GS-style bank, preferably one with "GS" in its name.
+    // loadGs refuses XG-style banks, so the main bank is never taken twice.
+    for (int i = 0; i < 2; ++i)
+    {
+        auto files = folders[i].findChildFiles (juce::File::findFiles, false, "*.sf2");
+        files.sort();
+        std::stable_partition (files.begin(), files.end(), [] (const juce::File& f)
+        {
+            return f.getFileNameWithoutExtension().containsIgnoreCase ("GS");
+        });
+
+        for (const auto& f : files)
+            if (f.getFileNameWithoutExtension() != engine.getSoundFontName() && engine.loadGs (f))
                 return;
     }
 }
@@ -69,7 +91,9 @@ void MU50EmuProcessor::loadSoundFont()
 juce::String MU50EmuProcessor::getSoundFontStatus() const
 {
     if (engine.isLoaded())
-        return "Sound bank: " + engine.getSoundFontName();
+        return "Sound bank: " + engine.getSoundFontName()
+             + (engine.hasGsSoundFont() ? "   -   TG300B and C/M modes (GS): " + engine.getGsSoundFontName()
+                                        : juce::String ("   -   no GS bank for TG300B and C/M: put one with \"GS\" in its name next to it"));
 
     return "No sound bank: put a .sf2 file in " + getSoundFontFolder().getFullPathName();
 }

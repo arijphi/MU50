@@ -65,15 +65,88 @@ Mu50Engine::Mu50Engine()
 
 Mu50Engine::~Mu50Engine()
 {
-    if (synth != nullptr)
-        tsf_close (synth);
+    if (mainSynth != nullptr)
+        tsf_close (mainSynth);
+
+    if (gsSynth != nullptr)
+        tsf_close (gsSynth);
+}
+
+bool Mu50Engine::hasXgLayout (tsf* sf) noexcept
+{
+    // An XG SoundFont numbers its variation banks the XG way (bank = LSB) and has
+    // XG-only banks (64 SFX, 126 SFX kits). Its bank numbers then mean nothing in GS.
+    for (int prg = 0; prg < 128; ++prg)
+        if (tsf_get_presetindex (sf, 64, prg) >= 0 || tsf_get_presetindex (sf, 126, prg) >= 0)
+            return true;
+
+    return false;
+}
+
+bool Mu50Engine::loadGs (const juce::File& soundFont)
+{
+    jassert (gsSynth == nullptr && mainSynth != nullptr);
+    auto* sf = tsf_load_filename (soundFont.getFullPathName().toRawUTF8());
+
+    if (sf == nullptr)
+        return false;
+
+    if (hasXgLayout (sf))
+    {
+        tsf_close (sf);   // not a GS bank
+        return false;
+    }
+
+    gsDrumNames = Sf2DrumNames::read (soundFont, 120);
+    tsf_set_max_voices (sf, maxPolyphony * 2);
+    tsf_set_output (sf, TSF_STEREO_INTERLEAVED, juce::roundToInt (outputSampleRate > 0 ? outputSampleRate : 44100.0), 0.0f);
+    gsSoundFontName = soundFont.getFileNameWithoutExtension();
+    gsSynth = sf;
+    return true;
+}
+
+tsf* Mu50Engine::synthForMode() const noexcept
+{
+    // GS modes: TG300B, and C/M (its MT-32 sounds map to GM, its kit is the GS CM-64 kit).
+    const int mode = soundMode.load();
+    return (mode == tg300bMode || mode == cmMode) && gsSynth != nullptr ? gsSynth : mainSynth;
+}
+
+void Mu50Engine::followModeSoundFont() noexcept
+{
+    auto* wanted = synthForMode();
+
+    if (wanted == synth || wanted == nullptr)
+        return;
+
+    // Cut what the old SoundFont plays, then set every part up again on the new one.
+    for (int p = 0; p < numParts; ++p)
+        tsf_channel_sounds_off_all (synth, p);
+
+    std::fill (voiceOrigin.begin(), voiceOrigin.end(), nullptr);
+    synth = wanted;
+    xgLayout = synth == mainSynth ? mainXgLayout : false;
+    applyMasterVolume();
+
+    for (int p = 0; p < numParts; ++p)
+    {
+        playingKey[(size_t) p].fill (-1);
+        tsf_channel_sounds_off_all (synth, p);
+        tsf_channel_midi_control (synth, p, 121, 0);
+        tsf_channel_set_pitchwheel (synth, p, 8192);
+        applyVoice (p);
+        applyVolume (p);
+        applyPan (p);
+        applyTuning (p);
+        applyPitchBendRange (p);
+    }
 }
 
 bool Mu50Engine::load (const juce::File& soundFont)
 {
     jassert (synth == nullptr);
 
-    synth = tsf_load_filename (soundFont.getFullPathName().toRawUTF8());
+    synth = mainSynth = tsf_load_filename (soundFont.getFullPathName().toRawUTF8());
 
     if (synth == nullptr)
         return false;
@@ -81,11 +154,7 @@ bool Mu50Engine::load (const juce::File& soundFont)
     soundFontName = soundFont.getFileNameWithoutExtension();
     drumNames = Sf2DrumNames::read (soundFont, 120); // drum kit banks: 126-128
 
-    // An XG SoundFont numbers its variation banks the XG way (bank = LSB) and has
-    // XG-only banks (64 SFX, 126 SFX kits). Its bank numbers then mean nothing in GS.
-    xgLayout = false;
-    for (int prg = 0; prg < 128 && ! xgLayout; ++prg)
-        xgLayout = tsf_get_presetindex (synth, 64, prg) >= 0 || tsf_get_presetindex (synth, 126, prg) >= 0;
+    xgLayout = mainXgLayout = hasXgLayout (synth);
 
     // Pre-allocate everything the audio thread will need.
     tsf_set_max_voices (synth, maxPolyphony * 2); // one note can use 2 voices (stereo samples)
@@ -132,11 +201,12 @@ void Mu50Engine::prepare (double sampleRate, int maxBlockSize)
     chorusFx.reset();
     appliedReverbType = appliedChorusType = appliedVariationType = -1;
 
+    for (auto* sf : { mainSynth, gsSynth })
+        if (sf != nullptr)
+            tsf_set_output (sf, TSF_STEREO_INTERLEAVED, (int) sampleRate, 0.0f);
+
     if (synth != nullptr)
-    {
-        tsf_set_output (synth, TSF_STEREO_INTERLEAVED, (int) sampleRate, 0.0f);
         applyMasterVolume(); // set_output resets the global gain
-    }
 }
 
 void Mu50Engine::loadEffectDefaults (int block) noexcept
@@ -285,6 +355,7 @@ void Mu50Engine::render (juce::AudioBuffer<float>& buffer, int startSample, int 
     if (synth == nullptr || partBuffers[0].empty() || numSamples <= 0)
         return;
 
+    followModeSoundFont();   // a mode restored with the project, for instance
     updateEffectTypes();
 
     auto* left  = buffer.getWritePointer (0) + startSample;
@@ -1114,6 +1185,9 @@ void Mu50Engine::systemOnReceived (int kind) noexcept
 
 void Mu50Engine::resetAll() noexcept
 {
+    if (synth != nullptr)
+        followModeSoundFont();   // TG300B and C/M play the GS SoundFont, the other modes the main one
+
     masterVolume = 127;
     masterTranspose = 0x40;
     reverbReturn = 0x40;
@@ -1474,8 +1548,9 @@ juce::String Mu50Engine::getDrumSoundName (int p, int key) const
         return {};
 
     const auto& preset = synth->presets[index];
-    const auto it = drumNames.find (preset.bank * 128 + preset.preset);
-    return it != drumNames.end() ? it->second[(size_t) (key & 0x7F)] : juce::String();
+    const auto& table = synth == gsSynth ? gsDrumNames : drumNames;
+    const auto it = table.find (preset.bank * 128 + preset.preset);
+    return it != table.end() ? it->second[(size_t) (key & 0x7F)] : juce::String();
 }
 
 //==============================================================================

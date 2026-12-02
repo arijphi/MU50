@@ -52,8 +52,13 @@ public:
 
     // Message thread. Returns true if the SoundFont loaded.
     bool load (const juce::File& soundFont);
+    // Message thread, after load(): a second, GS-style SoundFont played in
+    // TG300B and C/M modes (GS variations by bank MSB, CM-64 kit). Returns true if it loaded.
+    bool loadGs (const juce::File& soundFont);
     bool isLoaded() const noexcept { return synth != nullptr; }
     juce::String getSoundFontName() const { return soundFontName; }
+    juce::String getGsSoundFontName() const { return gsSoundFontName; }
+    bool hasGsSoundFont() const noexcept { return gsSynth != nullptr; }
 
     // Audio thread.
     void prepare (double sampleRate, int maxBlockSize);
@@ -195,9 +200,15 @@ private:
     void updateEffectTypes() noexcept;
     void renderChunk (float* left, float* right, int n) noexcept;
 
-    tsf* synth = nullptr;
-    juce::String soundFontName;
-    bool xgLayout = false;   // the SoundFont uses XG bank numbers (see load)
+    tsf* synth = nullptr;      // the SoundFont playing now: mainSynth, or gsSynth in TG300B / C/M
+    tsf* mainSynth = nullptr;
+    tsf* gsSynth = nullptr;
+    juce::String soundFontName, gsSoundFontName;
+    bool xgLayout = false;     // the playing SoundFont uses XG bank numbers (see load)
+    bool mainXgLayout = false;
+    tsf* synthForMode() const noexcept;
+    void followModeSoundFont() noexcept; // switch SoundFont when the mode asks for the other one
+    static bool hasXgLayout (tsf*) noexcept;
     int chunkSize = 512;
 
     // Audio thread: one interleaved buffer per part, and the effect buses.
@@ -221,7 +232,7 @@ private:
 
     using RawBlock = std::array<std::atomic<int>, 128>;
     std::array<std::array<std::array<std::atomic<int>, 16>, 128>, 2> drumRaw;
-    Sf2DrumNames::Table drumNames;
+    Sf2DrumNames::Table drumNames, gsDrumNames;
     void resetDrumSetup() noexcept;
     void applyDrumNote (int partIndex, int key, unsigned int firstPlayIndex) noexcept;
     void clearVoiceSends (int partIndex, unsigned int firstPlayIndex) noexcept;

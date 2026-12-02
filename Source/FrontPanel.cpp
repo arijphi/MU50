@@ -1424,19 +1424,20 @@ void FrontPanel::paintPlate (juce::Graphics& g)
     const auto screen = panel.getScreen();
     const float mx = (float) lcdBounds.getRight() + 15.0f;
 
-    // "GM" and "XG" printed on the plate: marks, not keys (our own lettering,
-    // not the official logos)
+    // "GM", "XG" and "GS" printed on the plate: marks, not keys (our own
+    // lettering, not the official logos). GS: the TG300B mode.
     auto badge = [&g] (juce::Rectangle<float> r, const juce::String& big, const juce::String& small)
     {
         g.setColour (plateText);
-        g.setFont (Skin::font (21.0f, Skin::Weight::extraBold));
+        g.setFont (Skin::font (19.5f, Skin::Weight::extraBold));
         g.drawText (big, r.withTrimmedBottom (9.0f).translated (0.0f, 1.0f), juce::Justification::centred);
         g.setFont (Skin::font (7.6f, Skin::Weight::extraBold));
         g.drawText (small, r.withTrimmedTop (r.getHeight() - 11.0f).withTrimmedBottom (1.0f), juce::Justification::centred);
     };
 
-    badge ({ mx, 54.0f, 50.0f, 35.0f }, "GM", "GENERAL MIDI");
-    badge ({ mx, 98.0f, 50.0f, 35.0f }, "XG", "TONE GEN.");
+    badge ({ mx, 46.0f, 50.0f, 31.0f }, "GM", "GENERAL MIDI");
+    badge ({ mx, 79.0f, 50.0f, 31.0f }, "XG", "TONE GEN.");
+    badge ({ mx, 112.0f, 50.0f, 31.0f }, "GS", "TG300B");
 
     g.setFont (Skin::font (12.4f, Skin::Weight::extraBold));
     const char* modes[] = { "XG", "TG300B", "C/M", "DOC", "PERFORM" };

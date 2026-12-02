@@ -117,6 +117,7 @@
   <li><code>~/Library/Audio/Sounds/Banks/</code></li>
 </ol>
 <p>Si un fichier a « XG » dans son nom, il est choisi en priorité ; sinon, le premier par ordre alphabétique. Banque libre conseillée : <b>GeneralUser GS</b>. Avec une banque XG, le plugin utilise ses variations (banques LSB), ses sons SFX (MSB 64) et ses kits XG (MSB 126 / 127). Sans banque, le moniteur MIDI l'indique et le plugin reste muet.</p>
+<p><b>Deuxième banque, au format GS.</b> Si le dossier contient aussi une banque rangée à la façon GS (de préférence avec « GS » dans son nom, par exemple <b>GeneralUser-GS.sf2</b>), le plugin la charge en plus et la joue dans les modes <b>TG300B</b> et <b>C/M</b> : les variations GS (Bank MSB 8, 16…), les kits GS et le kit CM-64 sont alors justes. Les autres modes gardent la banque XG. Changer de mode coupe les notes en cours. Le moniteur MIDI indique les deux banques.</p>
 
 <h3 id="install-logic">Brancher le MU50 dans Logic</h3>
 <p>Le plus simple : créez une piste d'instrument logiciel avec le MU50, et jouez ou enregistrez des notes dessus. Les notes, contrôleurs, programmes, pitch bend et aftertouch passent normalement.</p>
@@ -154,7 +155,7 @@
 <tr><td><span class="key">EFFECT</span></td><td>Menu des effets : Reverb, Chorus, Variation.</td></tr>
 <tr><td><span class="key">UTIL</span></td><td>Réglages de l'appareil, initialisation, DumpOut, démo.</td></tr>
 <tr><td><span class="key">MODE</span></td><td>Choix du mode : XG, TG300B, C/M, DOC, PERFORM.</td></tr>
-<tr><td>GM / XG</td><td>Logos imprimés sur la plaque (dessinés pour le plugin, ce ne sont pas les logos officiels).</td></tr>
+<tr><td>GM / XG / GS</td><td>Marques imprimées sur la plaque (dessinées pour le plugin, ce ne sont pas les logos officiels). GS rappelle le mode TG300B, compatible Roland GS ; le vrai MU50 n'a pas cette marque.</td></tr>
 <tr><td><span class="key">MUTE/SOLO</span></td><td>Chaque appui : partie muette, puis solo, puis normale.</td></tr>
 <tr><td><span class="key">PART − / +</span></td><td>Choisir la partie (1 à 16). Les deux ensemble (ou Maj + clic sur l'un) : <b>All Part</b>, les réglages communs à tout l'appareil. Dans EFFECT, passe d'un effet à l'autre ; dans Drum Setup, choisit la note.</td></tr>
 <tr><td><span class="key">SELECT ◀ / ▶</span></td><td>Choisir le paramètre (ou la rubrique d'un menu).</td></tr>
@@ -233,7 +234,7 @@
 <table>
 <tr><th>Mode</th><th>Usage</th></tr>
 <tr><td>XG</td><td>Le mode normal : banques XG, batterie sur la partie 10.</td></tr>
-<tr><td>TG300B</td><td>Compatible GS (morceaux Roland) : le Bank Select MSB choisit la variation GS, le LSB est ignoré (avec une banque .sf2 au format XG, dont les numéros de banque ne correspondent pas au GS, les variations jouent le son de base), les SysEx GS courants sont reçus. Un <b>GS Reset</b> reçu passe dans ce mode.</td></tr>
+<tr><td>TG300B</td><td>Compatible GS (morceaux Roland) : le Bank Select MSB choisit la variation GS, le LSB est ignoré. Ce mode joue la banque GS si elle est présente (voir <a href="#install-sf2">La banque de sons</a>) ; sinon, avec une banque XG, les variations jouent le son de base. Les SysEx GS courants sont reçus. Un <b>GS Reset</b> reçu passe dans ce mode.</td></tr>
 <tr><td>C/M</td><td>Morceaux pour MT-32 / CM-64 : programmes MT-32 joués avec le son GM le plus proche, partie 1 muette, partie 10 kit CM-64.</td></tr>
 <tr><td>DOC</td><td>Disk Orchestra : batterie sur la partie 15, banque fixe. Le message <code>F0 43 73 01 14 F7</code> passe dans ce mode.</td></tr>
 <tr><td>PERFORM</td><td>4 parties jouées depuis un seul canal (voir ci-dessous).</td></tr>

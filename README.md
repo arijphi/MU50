@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## TG300B et moniteur MIDI (1.5.4)
+
+En mode TG300B avec une banque .sf2 au format XG, une variation GS joue le son de base au lieu d'une variation XG sans rapport. Le moniteur MIDI n'affiche plus que deux lignes d'état utiles : les ports MIDI écoutés et la banque de sons chargée (ou l'endroit où la mettre).
+
 ## Bouton CC des horizontaux ajusté (1.5.3)
 
 Le bouton CC de HORIZONTAL 1 et 2 prend la largeur de son texte, avec la même marge que les boutons CC voisins. Le bouton 14 BITS reste à sa place.

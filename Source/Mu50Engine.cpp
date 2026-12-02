@@ -81,6 +81,12 @@ bool Mu50Engine::load (const juce::File& soundFont)
     soundFontName = soundFont.getFileNameWithoutExtension();
     drumNames = Sf2DrumNames::read (soundFont, 120); // drum kit banks: 126-128
 
+    // An XG SoundFont numbers its variation banks the XG way (bank = LSB) and has
+    // XG-only banks (64 SFX, 126 SFX kits). Its bank numbers then mean nothing in GS.
+    xgLayout = false;
+    for (int prg = 0; prg < 128 && ! xgLayout; ++prg)
+        xgLayout = tsf_get_presetindex (synth, 64, prg) >= 0 || tsf_get_presetindex (synth, 126, prg) >= 0;
+
     // Pre-allocate everything the audio thread will need.
     tsf_set_max_voices (synth, maxPolyphony * 2); // one note can use 2 voices (stereo samples)
     tsf_set_output (synth, TSF_STEREO_INTERLEAVED, 44100, 0.0f);
@@ -1375,10 +1381,12 @@ void Mu50Engine::applyVoiceOtherModes (int p) noexcept
     if (mode == tg300bMode)
     {
         // GS: bank MSB = variation number; a missing variation plays the
-        // capital voice (bank 0), like the GS "capital tone" fallback.
+        // capital voice (bank 0), like the GS "capital tone" fallback. With an
+        // XG SoundFont, bank n is an XG variation unrelated to GS variation n:
+        // play the capital voice rather than a wrong sound.
         const int msb = part.bankMsb.load();
 
-        if (! (msb > 0 && msb < 120 && trySet (msb, program)))
+        if (! (! xgLayout && msb > 0 && msb < 120 && trySet (msb, program)))
             tsf_channel_set_bank_preset (synth, p, 0, program);
         return;
     }

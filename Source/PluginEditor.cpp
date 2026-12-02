@@ -627,8 +627,8 @@ void EditorContent::paint (juce::Graphics& g)
 
     // Status lines, printed like the panel labels
     g.setFont (Skin::font (13.8f, Skin::Weight::semiBold));
-    // Two columns: the left one under the subtitle, aligned with it, the
-    // right one in the free space beside the title, at the same rows.
+    // Two lines under the subtitle, aligned with it (a third or fourth line
+    // would go in the free space on the right, at the same rows).
     const auto statusTop = area.getY();
     int statusLine = 0;
     auto status = [&] (const juce::String& t)
@@ -643,13 +643,7 @@ void EditorContent::paint (juce::Graphics& g)
     const auto ports = processor.getListeningPorts();
     status ("Also listening to: " + (ports.isEmpty() ? juce::String ("no MIDI port") : ports.joinIntoString (", ")));
 
-    status ("MIDI events received  -  from Logic: " + juce::String (processor.hostMidiEvents.load())
-                    + "   -  from a MIDI port: " + juce::String (processor.portMidiEvents.load()));
-
     status (processor.getSoundFontStatus());
-    status ("Side Chain: linked = " + juce::String (processor.sideChainPullOk.load() ? "yes" : "no")
-                    + ", silence flagged = " + juce::String (processor.sideChainSilentFlag.load() ? "yes" : "no")
-                    + ", INPUT plug = " + juce::String (processor.inputConnected.load() ? "plugged" : "unplugged"));
 
     // Labels over the filter groups
     g.setFont (Skin::font (12.5f, Skin::Weight::extraBold));

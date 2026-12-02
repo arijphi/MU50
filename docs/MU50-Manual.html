@@ -232,7 +232,7 @@
 <table>
 <tr><th>Mode</th><th>Use</th></tr>
 <tr><td>XG</td><td>The normal mode: XG banks, drums on part 10.</td></tr>
-<tr><td>TG300B</td><td>GS compatible (Roland songs): Bank Select MSB chooses the GS variation, LSB is ignored, common GS SysEx are received. A received <b>GS Reset</b> switches to this mode.</td></tr>
+<tr><td>TG300B</td><td>GS compatible (Roland songs): Bank Select MSB chooses the GS variation, LSB is ignored (with an XG-style .sf2, whose bank numbers do not match GS, variations play the capital tone), common GS SysEx are received. A received <b>GS Reset</b> switches to this mode.</td></tr>
 <tr><td>C/M</td><td>Songs for MT-32 / CM-64: MT-32 programs played with the closest GM sound, part 1 muted, part 10 CM-64 kit.</td></tr>
 <tr><td>DOC</td><td>Disk Orchestra: drums on part 15, fixed bank. The message <code>F0 43 73 01 14 F7</code> switches to this mode.</td></tr>
 <tr><td>PERFORM</td><td>4 parts played from a single channel (see below).</td></tr>

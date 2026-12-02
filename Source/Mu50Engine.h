@@ -197,6 +197,7 @@ private:
 
     tsf* synth = nullptr;
     juce::String soundFontName;
+    bool xgLayout = false;   // the SoundFont uses XG bank numbers (see load)
     int chunkSize = 512;
 
     // Audio thread: one interleaved buffer per part, and the effect buses.

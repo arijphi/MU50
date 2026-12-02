@@ -233,7 +233,7 @@
 <table>
 <tr><th>Mode</th><th>Usage</th></tr>
 <tr><td>XG</td><td>Le mode normal : banques XG, batterie sur la partie 10.</td></tr>
-<tr><td>TG300B</td><td>Compatible GS (morceaux Roland) : le Bank Select MSB choisit la variation GS, le LSB est ignoré, les SysEx GS courants sont reçus. Un <b>GS Reset</b> reçu passe dans ce mode.</td></tr>
+<tr><td>TG300B</td><td>Compatible GS (morceaux Roland) : le Bank Select MSB choisit la variation GS, le LSB est ignoré (avec une banque .sf2 au format XG, dont les numéros de banque ne correspondent pas au GS, les variations jouent le son de base), les SysEx GS courants sont reçus. Un <b>GS Reset</b> reçu passe dans ce mode.</td></tr>
 <tr><td>C/M</td><td>Morceaux pour MT-32 / CM-64 : programmes MT-32 joués avec le son GM le plus proche, partie 1 muette, partie 10 kit CM-64.</td></tr>
 <tr><td>DOC</td><td>Disk Orchestra : batterie sur la partie 15, banque fixe. Le message <code>F0 43 73 01 14 F7</code> passe dans ce mode.</td></tr>
 <tr><td>PERFORM</td><td>4 parties jouées depuis un seul canal (voir ci-dessous).</td></tr>

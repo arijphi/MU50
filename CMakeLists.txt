@@ -41,7 +41,7 @@ endif()
 juce_add_plugin(MU50Emu
     COMPANY_NAME "Venus Audio"
     BUNDLE_ID "org.mu50emu.plugin"
-    PLUGIN_MANUFACTURER_CODE Mu5e
+    PLUGIN_MANUFACTURER_CODE Vnus
     PLUGIN_CODE Mu50
     FORMATS AU VST3 AAX Standalone
     VST3_CATEGORIES Instrument Synth

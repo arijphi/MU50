@@ -1228,7 +1228,7 @@ void FrontPanel::paintBody (juce::Graphics& g)
         static const auto logo = juce::ImageCache::getFromMemory (BinaryData::VenusAudiologo_png, BinaryData::VenusAudiologo_pngSize);
         g.setOpacity (1.0f);   // drawImage uses the current colour's alpha
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (logo, { 36.0f, 3.0f, 144.0f, 32.0f }, juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid);
+        g.drawImage (logo, { 36.0f, 5.0f, 135.0f, 30.0f }, juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid);
     }
     g.setFont (Skin::font (9.6f, Skin::Weight::bold));
     print ("TECHNOLOGY COLLEGE EDITION", { 50.0f, 34.0f, 180.0f, 10.0f }, juce::Justification::centredLeft, Skin::printDim);

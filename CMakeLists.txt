@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "" FORCE)
 
-project(MU50Emu VERSION 1.6.3)
+project(MU50Emu VERSION 1.7.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,6 +48,7 @@ juce_add_plugin(MU50Emu
     AAX_IDENTIFIER org.mu50emu.plugin
     AAX_CATEGORY AAX_ePlugInCategory_SWGenerators
     PRODUCT_NAME "MU50"
+    ICON_BIG Resources/logo/VenusAudio-icon.png
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -73,14 +74,16 @@ target_sources(MU50Emu PRIVATE
     Source/Skin.cpp)
 
 # The user manual in English and French, built into the plugin (MANUAL button), and the Nunito Sans
-# typeface of the panels (SIL Open Font License, see Resources/fonts/OFL.txt)
+# typeface of the panels (SIL Open Font License, see Resources/fonts/OFL.txt), and the Venus Audio logo and icon
 juce_add_binary_data(MU50Data SOURCES
     docs/MU50-Manual.html
     docs/MU50-Manuel.html
     Resources/fonts/NunitoSans-Medium.ttf
     Resources/fonts/NunitoSans-SemiBold.ttf
     Resources/fonts/NunitoSans-Bold.ttf
-    Resources/fonts/NunitoSans-ExtraBold.ttf)
+    Resources/fonts/NunitoSans-ExtraBold.ttf
+    Resources/logo/VenusAudio-logo.png
+    Resources/logo/VenusAudio-icon.png)
 
 target_compile_definitions(MU50Emu PUBLIC
     JUCE_WEB_BROWSER=0

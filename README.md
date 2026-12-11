@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Logo Venus Audio (1.7.0)
+
+Le logo Venus Audio remplace le texte en haut à gauche de la façade, et figure en tête des deux manuels. L'icône carrée sert d'icône à l'application autonome (Standalone) et d'icône d'onglet du manuel. Les fichiers sont dans `Resources/logo/`.
+
 ## Lecture des SoundFonts (1.6.3)
 
 Correction d'une opération non conforme au C++ dans la lecture des SoundFonts (chargement de GeneralUser-GS), sans effet audible.

@@ -1,4 +1,5 @@
 #include "FrontPanel.h"
+#include "BinaryData.h"
 #include <limits>
 #include "LcdFont.h"
 #include "Skin.h"
@@ -1222,14 +1223,19 @@ void FrontPanel::paintBody (juce::Graphics& g)
         Skin::paintPrint (g, t, r, j, colour);
     };
 
-    // Brand
-    Skin::paintTitle (g, "VENUS AUDIO", { 46.0f, 28.5f }, 12.2f);
-    g.setFont (Skin::font (11.8f, Skin::Weight::bold));
-    print ("TECHNOLOGY COLLEGE EDITION", { 45.0f, 33.0f, 190.0f, 12.0f }, juce::Justification::centredLeft, Skin::printDim);
+    // Brand: the Venus Audio logo (Resources/logo), the edition under it
+    {
+        static const auto logo = juce::ImageCache::getFromMemory (BinaryData::VenusAudiologo_png, BinaryData::VenusAudiologo_pngSize);
+        g.setOpacity (1.0f);   // drawImage uses the current colour's alpha
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImage (logo, { 36.0f, 3.0f, 144.0f, 32.0f }, juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid);
+    }
+    g.setFont (Skin::font (9.6f, Skin::Weight::bold));
+    print ("TECHNOLOGY COLLEGE EDITION", { 50.0f, 34.0f, 180.0f, 10.0f }, juce::Justification::centredLeft, Skin::printDim);
 
     // The version, at the right of the brand: to see it at a glance
     g.setFont (Skin::font (14.5f, Skin::Weight::extraBold));
-    print ("v" JucePlugin_VersionString, { 150.0f, 15.0f, 78.0f, 16.0f }, juce::Justification::centredRight);
+    print ("v" JucePlugin_VersionString, { 176.0f, 12.0f, 52.0f, 16.0f }, juce::Justification::centredRight);
 
     // The MIDI port of this instance, under the left group
     g.setFont (Skin::font (13.5f, Skin::Weight::bold));

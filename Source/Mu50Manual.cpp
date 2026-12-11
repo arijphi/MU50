@@ -109,7 +109,17 @@ juce::String Mu50Manual::build (const Mu50Engine& engine, bool fr)
 {
     auto html = fr ? juce::String::fromUTF8 (BinaryData::MU50Manuel_html, BinaryData::MU50Manuel_htmlSize)
                    : juce::String::fromUTF8 (BinaryData::MU50Manual_html, BinaryData::MU50Manual_htmlSize);
-    return html.replace ("<!--VERSION-->", JucePlugin_VersionString)
+    // The Venus Audio logo and icon, embedded so that the page stays one file
+    auto dataUri = [] (const char* data, int size)
+    {
+        return "data:image/png;base64," + juce::Base64::toBase64 (data, (size_t) size);
+    };
+    const auto logo = "<img class=\"logo\" alt=\"Venus Audio\" src=\"" + dataUri (BinaryData::VenusAudiologo_png, BinaryData::VenusAudiologo_pngSize) + "\">";
+    const auto icon = "<link rel=\"icon\" href=\"" + dataUri (BinaryData::VenusAudioicon_png, BinaryData::VenusAudioicon_pngSize) + "\">";
+
+    return html.replace ("<!--LOGO-->", logo)
+               .replace ("<!--FAVICON-->", icon)
+               .replace ("<!--VERSION-->", JucePlugin_VersionString)
                .replace ("<!--SOUNDFONT-->", soundFontSection (engine, fr));
 }
 

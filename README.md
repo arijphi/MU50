@@ -21,7 +21,7 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 
 ## Icône de l'application autonome (1.7.3)
 
-L'application MU50 (Standalone) a sa propre icône : le logo Venus Audio en haut, la façade du MU50 (écran et touches) en bas. Le fichier est `Resources/logo/MU50-app-icon.png`.
+L'application MU50 (Standalone) a sa propre icône : le logo Venus Audio en haut, la façade beige du MU50 (écran et touches) occupe tout le bas, jusqu'aux bords. Le fichier est `Resources/logo/MU50-app-icon.png`.
 
 ## Code fabricant Vnus (1.7.2)
 

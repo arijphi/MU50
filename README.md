@@ -19,6 +19,10 @@ Logic ne transmet pas aux instruments logiciels les SysEx placés dans les régi
 2. Créez une piste **MIDI externe** dont la sortie est **MU50** (l'entrée MIDI virtuelle créée par le plugin).
 3. Mettez notes et SysEx sur cette piste MIDI externe.
 
+## Icône de l'application autonome (1.7.3)
+
+L'application MU50 (Standalone) a sa propre icône : le logo Venus Audio en haut, la façade du MU50 (écran et touches) en bas. Le fichier est `Resources/logo/MU50-app-icon.png`.
+
 ## Code fabricant Vnus (1.7.2)
 
 Le code fabricant passe de « Mu5e » à « Vnus » (Venus Audio), celui déclaré à PACE pour la signature AAX et commun à tous les futurs plugins. Logic voit le MU50 comme un nouveau plugin (aumu Mu50 Vnus) : dans les anciens projets, il faut le réinsérer.

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "" FORCE)
 
-project(MU50Emu VERSION 1.7.2)
+project(MU50Emu VERSION 1.7.3)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,7 +48,7 @@ juce_add_plugin(MU50Emu
     AAX_IDENTIFIER org.mu50emu.plugin
     AAX_CATEGORY AAX_ePlugInCategory_SWGenerators
     PRODUCT_NAME "MU50"
-    ICON_BIG Resources/logo/VenusAudio-icon.png
+    ICON_BIG Resources/logo/MU50-app-icon.png
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
